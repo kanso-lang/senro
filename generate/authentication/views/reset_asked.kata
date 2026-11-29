@@ -13,7 +13,7 @@ div.row.justify-content-center
             if problems["email"] != none
               p.problem = problems["email"]
           if bot_key != ""
-            div.cf-turnstile.mb-3 data-sitekey=bot_key data-owned-by="turnstile"
+            div.cf-turnstile.mb-4 data-sitekey=bot_key data-owned-by="turnstile"
           if problems["bot"] != none
             p.problem = problems["bot"]
           button.btn.btn-primary.w-100 Send me a link
