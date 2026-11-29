@@ -21,7 +21,7 @@ div.row.justify-content-center
                 label for="website" Website
                 input id="website" name="website" tabindex="-1" autocomplete="off"
               if bot_key != ""
-                div.cf-turnstile.mb-3 data-sitekey=bot_key data-owned-by="turnstile"
+                div.cf-turnstile.mb-4 data-sitekey=bot_key data-owned-by="turnstile"
               if problems["bot"] != none
                 p.problem = problems["bot"]
             if signing_in
@@ -46,7 +46,7 @@ div.row.justify-content-center
                   label for="website" Website
                   input id="website" name="website" tabindex="-1" autocomplete="off"
                 if bot_key != ""
-                  div.cf-turnstile.mb-3 data-sitekey=bot_key data-owned-by="turnstile"
+                  div.cf-turnstile.mt-3 data-sitekey=bot_key data-owned-by="turnstile"
                 if problems["bot"] != none
                   p.problem = problems["bot"]
               button.btn.btn-primary.w-100 data-passkey="create" Make it with a passkey
