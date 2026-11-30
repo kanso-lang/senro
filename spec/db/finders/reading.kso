@@ -16,6 +16,12 @@ pub fn comments viewer db id
   models/where viewer db comment/comment_model "post_id" id
     .> (cs -> said db "as [{viewer}]: {bodies cs}")
 
+# The same read through the comment model's own finder, as an action makes
+# it: `comment/where db field value`.
+pub fn by_post db id
+  comment/where db "post_id" id
+    .> (cs -> said db "{comment/noun}s on post {id}: {bodies cs}")
+
 fn bodies cs
   list/to_list (list/map cs (c -> c.body))
 

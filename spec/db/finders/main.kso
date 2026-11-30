@@ -10,7 +10,8 @@ derive models/tables
 # Two posts and their comments, read through the models: a post by its id,
 # one no row has, a post's comments as nobody and as the one viewer the
 # model shows all of them to, and a field held in a variable that is no
-# column, which the derivation cannot see and the call refuses.
+# column, which the derivation cannot see and the call refuses. Last, a
+# post's comments through the comment model's own `where`.
 fresh = """
   drop schema if exists senro_spec cascade;
   create schema senro_spec;
@@ -34,3 +35,4 @@ pg/connect "127.0.0.1" 54329 "postgres" "postgres" ""
   .> (db -> reading/comments "" db 1)
   .> (db -> reading/comments "eve" db 1)
   .> (db -> reading/unread db)
+  .> (db -> reading/by_post db 2)

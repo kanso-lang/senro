@@ -1,3 +1,5 @@
+import "../../../models"
+
 # A comment on a post. Eve's comments show only to her.
 pub type comment
   id
@@ -7,3 +9,8 @@ pub type comment
 
 pub fn visible? viewer c
   c.author != "eve" or viewer == "eve"
+
+# What a comment is called in a sentence, from its table's name. A model's
+# module that imports `models` holds a twin of `models/where`, and the
+# derived `comment/where` below is still the module's own (kanso#2522).
+pub noun = models/singular "comments"
