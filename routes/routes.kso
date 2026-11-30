@@ -159,14 +159,10 @@ fn laid_out apps
 # app's mail, as a Rails mailer does, and its pub functions are called by
 # actions in other modules; none of them is a route either. Nor is the
 # `perform` of a module whose name ends in `_job`, which a worker calls
-# (`jobs/performers`). A module whose name ends in `_helper` holds functions
-# that actions in several modules call, as a Rails helper does, and none of
-# them is a route.
+# (`jobs/performers`).
 fn routed? m
-  aside = list/any? set_aside (s -> text/ends_with? m.name s)
+  aside = text/ends_with? m.name "_mailer" or text/ends_with? m.name "_job"
   not templated? m and not aside
-
-set_aside = ["_mailer" "_job" "_helper"]
 
 fn templated? m
   list/any? (keys m.files) (f -> text/ends_with? f ".kata")

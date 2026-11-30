@@ -1,0 +1,7 @@
+import "../lib/format"
+
+pub fn index _ _
+  format/titled "every post"
+
+pub fn show _ _ id:int
+  format/titled "post {id}"

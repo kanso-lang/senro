@@ -1,7 +1,0 @@
-import "./format_helper"
-
-pub fn index _ _
-  format_helper/titled "every post"
-
-pub fn show _ _ id:int
-  format_helper/titled "post {id}"
