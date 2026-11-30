@@ -1,0 +1,5 @@
+# Business logic the app's actions share, kept in lib/ as a Rails app keeps
+# its own. The entry does not import it, so no convention describes it, and
+# none of its functions is a route.
+pub fn titled name
+  "« {name} »"

@@ -1,0 +1,10 @@
+import "../../../routes"
+import "./posts"
+import "std/list"
+
+derive routes/rest
+
+# posts' actions call lib/format; the routes are posts' alone.
+print (list/sort (keys routes))
+  .> (_ -> print (posts/index "" ""))
+  .> (_ -> print (posts/show "" "" 3))
