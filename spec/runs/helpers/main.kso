@@ -1,0 +1,12 @@
+import "../../../routes"
+import "./format_helper"
+import "./posts"
+import "std/list"
+
+derive routes/rest
+
+# A module whose name ends in `_helper` holds functions other modules call;
+# its pub functions place no route, and the actions that call them do.
+print (list/sort (keys routes))
+  .> (_ -> print (posts/index "" ""))
+  .> (_ -> print (posts/show "" "" 3))

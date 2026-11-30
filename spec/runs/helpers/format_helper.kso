@@ -1,0 +1,3 @@
+# Called by actions in other modules, as a Rails helper is, and no route.
+pub fn titled name
+  "« {name} »"

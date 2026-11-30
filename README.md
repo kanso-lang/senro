@@ -465,7 +465,9 @@ handed the event's `detail` as text (kata/README.md, Components).
   `_mailer` makes the app's mail, as a Rails mailer does: its pub functions
   are called by actions in other modules, and none of them is a route. Nor
   is the `perform` of a module whose name ends in `_job`, which a worker
-  calls (see `jobs` below). A
+  calls (see `jobs` below), or a function of a module whose name ends in
+  `_helper`, which holds what actions in several modules call, as a Rails
+  helper does (`spec/runs/helpers`). A
   module whose member actions (`show`, `edit`, `update`, `destroy`) take no
   `id` is a singular resource:
   `profile/show` answers GET /profile, and the module has no `index`. A
