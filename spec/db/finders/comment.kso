@@ -12,5 +12,6 @@ pub fn visible? viewer c
 
 # What a comment is called in a sentence, from its table's name. A model's
 # module that imports `models` holds a twin of `models/where`, and the
-# derived `comment/where` below is still the module's own (kanso#2522).
+# `comment/where` the derivation writes is still the module's own
+# (kanso#2522).
 pub noun = models/singular "comments"
