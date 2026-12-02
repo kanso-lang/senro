@@ -223,8 +223,12 @@ A passkey comes first (kanso#2515). The sign-up page asks for an address
 and makes the account with a passkey: senro's page script asks the
 device's authenticator for a new key, `passkeys/registered` checks what it
 answers, and the account is made with the key kept in `credentials`
-(`credential`, its model). The sign-in page signs in with a passkey in one
-press, since the key lives on the authenticator and names its account.
+(`credential`, its model). The sign-in page is one form: an address and a
+password, and a button that signs in with a passkey in one press, since the
+key lives on the authenticator and names its account. Its address field is
+marked `autocomplete="username webauthn"`, so a browser that can offers the
+visitor's saved passkeys in that field's autofill (conditional mediation),
+and choosing one signs in with no button pressed (senro#179).
 Each page makes a challenge with `passkeys/challenge` and keeps it in the
 session for the answer to match. WebAuthn takes the app's origin from
 `SENRO_URL` or, without it, the request's host, and it takes a host name
@@ -232,8 +236,8 @@ and not an address, so an app tried on its own machine is visited at
 localhost. A passkey account still confirms its address before it signs
 in, and a wrong password does not lock it out of its passkey.
 
-A password is the fallback, behind "Use a password instead"
-(`?with=password`), and nobody chooses one. Signing up that way asks for an
+Signing up with a password is the fallback, behind "Use a password
+instead" (`?with=password`), and nobody chooses one. Signing up that way asks for an
 address, and the app chooses the password and shows it once, on the page
 that answers:
 `passwords/chosen` gives three words from the EFF's large list, one

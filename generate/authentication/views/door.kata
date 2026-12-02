@@ -9,67 +9,67 @@ div.row.justify-content-center
       p.notice = notice
     div.card
       div.card-body.p-4
-        if by_password
+        if signing_in
+          form method="post" action=path data-challenge=challenge
+            div.mb-3
+              label.form-label for="email" Email
+              input.form-control id="email" type="email" name="email" required="required" autocomplete="username webauthn" value=email
+              if problems["email"] != none
+                p.problem = problems["email"]
+            div.mb-4
+              label.form-label for="password" Password
+              input.form-control id="password" type="password" name="password" required="required" autocomplete="current-password"
+              if problems["password"] != none
+                p.problem = problems["password"]
+            button.btn.btn-primary.w-100 Sign in
+            button.btn.btn-outline-secondary.w-100.mt-2 data-passkey="get" formnovalidate="formnovalidate" Sign in with a passkey
+            if problems["passkey"] != none
+              p.problem = problems["passkey"]
+            p.problem data-passkey-said="said"
+        if not signing_in and by_password
           form method="post" action="{path}?with=password"
             div.mb-3
               label.form-label for="email" Email
               input.form-control id="email" type="email" name="email" required="required" value=email
               if problems["email"] != none
                 p.problem = problems["email"]
-            if not signing_in
+            div.honey aria-hidden="true"
+              label for="website" Website
+              input id="website" name="website" tabindex="-1" autocomplete="off"
+            if bot_key != ""
+              div.cf-turnstile.mb-4 data-sitekey=bot_key data-owned-by="turnstile"
+            if problems["bot"] != none
+              p.problem = problems["bot"]
+            button.btn.btn-primary.w-100 Make an account
+        if not signing_in and not by_password
+          form method="post" action=path data-challenge=challenge
+            div.mb-4
+              label.form-label for="email" Email
+              input.form-control id="email" type="email" name="email" required="required" value=email
+              if problems["email"] != none
+                p.problem = problems["email"]
               div.honey aria-hidden="true"
                 label for="website" Website
                 input id="website" name="website" tabindex="-1" autocomplete="off"
               if bot_key != ""
-                div.cf-turnstile.mb-4 data-sitekey=bot_key data-owned-by="turnstile"
+                div.cf-turnstile.mt-3 data-sitekey=bot_key data-owned-by="turnstile"
               if problems["bot"] != none
                 p.problem = problems["bot"]
-            if signing_in
-              div.mb-4
-                label.form-label for="password" Password
-                input.form-control id="password" type="password" name="password" required="required"
-                if problems["password"] != none
-                  p.problem = problems["password"]
-            if signing_in
-              button.btn.btn-primary.w-100 Sign in
-            if not signing_in
-              button.btn.btn-primary.w-100 Make an account
-        if not by_password
-          form method="post" action=path data-challenge=challenge
-            if not signing_in
-              div.mb-4
-                label.form-label for="email" Email
-                input.form-control id="email" type="email" name="email" required="required" value=email
-                if problems["email"] != none
-                  p.problem = problems["email"]
-                div.honey aria-hidden="true"
-                  label for="website" Website
-                  input id="website" name="website" tabindex="-1" autocomplete="off"
-                if bot_key != ""
-                  div.cf-turnstile.mt-3 data-sitekey=bot_key data-owned-by="turnstile"
-                if problems["bot"] != none
-                  p.problem = problems["bot"]
-              button.btn.btn-primary.w-100 data-passkey="create" Make it with a passkey
-            if signing_in
-              button.btn.btn-primary.w-100 data-passkey="get" Sign in with a passkey
+            button.btn.btn-primary.w-100 data-passkey="create" Make it with a passkey
             if problems["passkey"] != none
               p.problem = problems["passkey"]
             p.problem data-passkey-said="said"
-    p.mt-4.text-center
-      if by_password and signing_in
-        a href=(path_to "session/new") Use a passkey instead
-      if by_password and not signing_in
-        a href=(path_to "registration/new") Use a passkey instead
-      if not by_password and signing_in
-        a href="{path_to "session/new"}?with=password" Use a password instead
-      if not by_password and not signing_in
-        a href="{path_to "registration/new"}?with=password" Use a password instead
-    if signing_in
-      p.text-center
-        a href=(path_to "registration/new") Make an account
+    if not signing_in
+      p.mt-4.text-center
         if by_password
-          span.text-secondary.mx-2 ·
-          a href=(path_to "resets/new") Forgot your password?
+          a href=(path_to "registration/new") Use a passkey instead
+        if not by_password
+          a href="{path_to "registration/new"}?with=password" Use a password instead
+    if signing_in
+      p.mt-4.text-center
+        a href=(path_to "registration/new") Make an account
+        span.text-secondary.mx-2 ·
+        a href=(path_to "resets/new") Forgot your password?
     if not signing_in
       p.text-center
         a href=(path_to "session/new") Sign in instead

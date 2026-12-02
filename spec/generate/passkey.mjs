@@ -21,8 +21,19 @@ const at = (path) => `http://localhost:${port}${path}`;
 const browser = await chromium.launch();
 const said = [];
 
+// A virtual authenticator answers a request the page offers in a field's
+// autofill (conditional mediation) at once, as a visitor choosing the key
+// would. Each visitor's pages withdraw the offer, so the spec presses its
+// buttons.
+const withdrawn = `
+  if (window.PublicKeyCredential)
+    PublicKeyCredential.isConditionalMediationAvailable = async () => false;
+`;
+
 async function visitor() {
-  const page = await (await browser.newContext()).newPage();
+  const context = await browser.newContext();
+  await context.addInitScript(withdrawn);
+  const page = await context.newPage();
   page.on("pageerror", (e) => said.push(`page error: ${e.message}`));
   const cdp = await page.context().newCDPSession(page);
   await cdp.send("WebAuthn.enable");
@@ -62,7 +73,7 @@ const asks = (p) => p.evaluate(() =>
   [...document.querySelectorAll("form input:not([type=hidden])")]
     .filter((i) => !i.closest("[aria-hidden=true]")).map((i) => i.name).join(", "));
 
-// Each door offers a password, chosen by the app, to a visitor who follows
+// Sign-up offers a password, chosen by the app, to a visitor who follows
 // "Use a password instead".
 async function insteadOf(door) {
   await page.goto(at(door));
@@ -71,7 +82,15 @@ async function insteadOf(door) {
   console.log(`${door}, using a password instead, asks for: ${await asks(page) || "nothing"}`);
 }
 await insteadOf("/registration/new");
-await insteadOf("/session/new");
+
+// Sign-in is one form: an address and a password, a button for a passkey,
+// and the address field marked so the browser offers saved passkeys in its
+// autofill.
+await page.goto(at("/session/new"));
+const offers = await page.getAttribute("input[name=email]", "autocomplete");
+const buttons = await page.$$eval("form button", (bs) =>
+  bs.map((b) => b.textContent.trim()).join(", "));
+console.log(`the sign-in form asks for: ${await asks(page)}; its address field: ${offers}; buttons: ${buttons}`);
 
 await page.goto(at("/registration/new"));
 console.log(`the sign-up form asks for: ${await asks(page)}`);
@@ -112,6 +131,26 @@ console.log(`signing in again: ${await signedIn()}`);
 const after = (await cdp.send("WebAuthn.getCredentials", { authenticatorId })).credentials[0].signCount;
 console.log(`its count rose: ${after > counted}`);
 
+// A browser that can offers the visitor's saved passkeys in the sign-in
+// page's address field (conditional mediation). The page asks for a passkey
+// that way as it loads, with nothing pressed. The request is recorded and
+// left unanswered here, so the spec spends no sign-in on it: answered, it
+// signs in by the same steps as the passkey button.
+const offered = await browser.newContext();
+await offered.addInitScript(() => {
+  PublicKeyCredential.isConditionalMediationAvailable = async () => true;
+  window.asked = [];
+  navigator.credentials.get = (o) => {
+    window.asked.push(o.mediation || "modal");
+    return new Promise(() => {});
+  };
+});
+const offeredPage = await offered.newPage();
+await offeredPage.goto(at("/session/new"));
+await offeredPage.waitForFunction(() => window.asked.length > 0);
+const how = await offeredPage.evaluate(() => window.asked.join(", "));
+console.log(`the sign-in page asks for a passkey as it loads: ${how}`);
+
 // The account's page lists its passkeys. One is added from this device and
 // one removed, and a new password is shown once without ending the sign-in.
 const listed = () => page.evaluate(() =>
@@ -151,6 +190,7 @@ await stranger.cdp.send("WebAuthn.addCredential", {
 await stranger.page.click("button[data-passkey=get]");
 await stranger.page.waitForSelector("p.problem:not(:empty)");
 console.log(`a key the app never kept: ${await text(stranger.page, "p.problem")}`);
+
 
 for (const line of said) console.log(line);
 await browser.close();
