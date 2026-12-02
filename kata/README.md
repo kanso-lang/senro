@@ -24,6 +24,11 @@ that module, named after the file. `views/signed.kata` is called as
 its field accesses and its parameters, and both engines run it.
 `kanso derived` prints the source kata wrote.
 
+A page with nothing to interpolate can be plain HTML. A `.html` file in the
+same directory becomes a constant of the module, named after the file and
+holding its text as written: `views/about.html` is `views/about`, answered
+inside the layout as any page is (`spec/serve/error_pages`).
+
 ## The format
 
 ```

@@ -17,7 +17,7 @@ pub fn views p
   list/fold p.modules [] (acc m -> list/concat acc (templated p m))
 
 fn templated p m
-  return [] if not list/any? (keys m.files) (f -> text/ends_with? f ".kata")
+  return [] if not list/any? (keys m.files) viewed?
   v = viewed_of m
   return v.refused if length v.refused > 0
   templates p v
@@ -46,6 +46,7 @@ fn wrote acc _ _ _ none
   acc
 
 fn wrote acc m server f src
+  return as_html acc m f src if text/ends_with? f ".html"
   return acc if not text/ends_with? f ".kata"
   name = text/replace f ".kata" ""
   return push acc (derive/refuse m (reserved f name)) if taken? name
@@ -54,6 +55,41 @@ fn wrote acc m server f src
 
 fn bare? src
   length (actions src) == 0
+
+# A file a module of views holds as a page: a template, or plain HTML.
+fn viewed? f
+  text/ends_with? f ".kata" or text/ends_with? f ".html"
+
+# A plain `.html` file has nothing to interpolate, so it is no template: it
+# becomes a constant, named after the file, that holds the file's text as it
+# stands, to be answered inside the layout as any page is (senro#178).
+fn as_html acc m f src
+  name = text/replace f ".html" ""
+  return push acc (derive/refuse m (reserved f name)) if taken? name
+  push acc (derive/define m (html_source name (pieces_of (text/chars src) [])))
+
+# The page is a constant named after the file. Its source holds the text in
+# pieces short enough that each, escaped, keeps its line within kanso's 80
+# columns.
+fn html_source name pieces
+  return "pub {name} = \"\"\n" if length pieces == 0
+  strung = list/map pieces (p -> "  \"{html_literal p}\"")
+  lines = text/join (list/to_list strung) "\n"
+  held = "kata_{name}_pieces"
+  "pub {name} = text/join {held} \"\"\n\n{held} = [\n{lines}\n]\n"
+
+fn pieces_of cs acc
+  return acc if length cs == 0
+  piece = text/join (list/to_list (list/take cs 36)) ""
+  pieces_of (list/to_list (list/drop cs 36)) (push acc piece)
+
+# Text as a kanso string literal holds it: a backslash, a quote and a brace
+# are escaped, and a line's end is written `\n`.
+fn html_literal src
+  a = text/replace src "\\" "\\\\"
+  b = text/replace a "\"" "\\\""
+  c = text/replace b "\{" "\\\{"
+  text/replace c "\n" "\\n"
 
 # A template that binds actions is a component. Its state is the one value
 # it takes, and the function named after the file wraps what the template

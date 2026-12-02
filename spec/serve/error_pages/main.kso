@@ -1,0 +1,20 @@
+import "../../../kata"
+import "../../../pg"
+import "../../../routes"
+import "../../../web"
+import "./about"
+import "./broken"
+import "./missing"
+import "./nested"
+import "./views"
+
+derive kata/views
+derive routes/rest
+
+connected = pg/connect "127.0.0.1" 54329 "postgres" "postgres" ""
+
+# The app's error pages, each the plain HTML in views/ drawn in the layout.
+missing = (req -> views/answer req 404 "Not found" views/not_found)
+broken = (req -> views/answer req 500 "Something went wrong" views/server_error)
+
+web/serve 24432 (web/error_pages routes missing broken) connected

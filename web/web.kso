@@ -102,6 +102,9 @@ type request
 pub fn serve at routes connect
   os/env "SENRO_SECRET" .> (s -> serving at (secreted routes s) connect)
 
+fn serving _ none _
+  err "the server was handed no route table"
+
 fn serving at routes connect
   os/env "SENRO_ONLY" .> (only -> served only at routes connect)
 
@@ -286,7 +289,7 @@ fn heard c s req
   return crossed c req method if forged? method req
   action = matched s.routes method (unformatted req.path)
   by = sender req.headers["senro-page"]
-  answer = (db -> answered_by action req db)
+  answer = (db -> answered_by action req db .> (r -> dressed s.routes req r))
   answering = lending s (db -> responded c db req method by (answer db))
   turned = turned_away action req
     .> (r -> logged_as req method r)
@@ -726,6 +729,52 @@ fn sender none
 
 fn sender page
   page
+
+# The pages an app answers its errors with, inside its own layout (senro#178):
+# `missing req` for a path no route matches and for an action's bare
+# `http/not_found`, and `broken req` for the 500 the server answers when an
+# action fails. An app's entry names them:
+#
+#   missing = (req -> views/answer req 404 "Not found" views/not_found)
+#   broken = (req -> views/answer req 500 "Something went wrong" views/oops)
+#   app/run "notebook" (web/error_pages signed missing broken) connected d
+#
+# Each is kept in the route table under a key that no request's method and
+# path can spell, since a path begins with `/`.
+pub fn error_pages routes missing broken
+  with_missing = put routes "ERROR 404" (error_row "not_found" missing)
+  put with_missing "ERROR 500" (error_row "server_error" broken)
+
+# A row shaped as the routes convention shapes one, open to anyone.
+fn error_row name page
+  { "action":page "id":"" "name":"errors/{name}" "open":true }
+
+# Only the server's own plain answers are dressed: an action that answers a
+# 404 page of its own, or JSON, is left alone, and so is a request that did
+# not ask for a page, such as a script's. When drawing the page fails, the
+# plain answer goes out, since the layout may be what failed.
+fn dressed routes req r
+  return effect r if not plain? r or not paged? req
+  return page routes["ERROR 404"] req r if r.status == 404
+  return page routes["ERROR 500"] req r if r.status == 500
+  effect r
+
+fn plain? r
+  not list/any? r.headers typed?
+
+fn typed? h
+  text/starts_with? (text/lowercase h) "content-type"
+
+fn paged? req
+  accepts = blank_if_none req.headers["accept"]
+  asked = req.headers["senro-page"] != none
+  asked or length (text/split accepts "text/html") > 1
+
+fn page none _ r
+  effect r
+
+fn page row req r
+  effect r .> (_ -> effect (row["action"] req)) .? (_ -> effect r)
 
 # An action that fails is the app's failure, born in another hako, so the
 # server may rescue it: the reason goes to standard error, the browser gets a

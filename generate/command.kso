@@ -226,6 +226,8 @@ fn made_app app home senro name
     .> (_ -> written "{app}/migrations/.keep" "")
     .> (_ -> written "{app}/views/layout.kata" (app/layout name))
     .> (_ -> written "{app}/views/home.kata" app/home_view)
+    .> (_ -> written "{app}/views/not_found.html" app/not_found_page)
+    .> (_ -> written "{app}/views/server_error.html" app/server_error_page)
     .> (_ -> written "{app}/.gitignore" "/node_modules/\n")
     .> (_ -> written "{app}/package.json" (app/packages name))
     .> (_ -> os/make_dir "{app}/javascript")

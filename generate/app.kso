@@ -9,9 +9,11 @@ import "std/text"
 # migrations go in `migrations/`, which starts empty. Each function answers
 # a file's text.
 pub fn entry senro name
+  not_found_line = "not_found_page = (req -> views/answer req 404 \"Not found\""
   lines = [
     "import \"{senro}/app\""
     "import \"{senro}/pg\""
+    "import \"{senro}/web\""
     "import \"./home\""
     "import \"./migrations\""
     "import \"./views\""
@@ -23,9 +25,30 @@ pub fn entry senro name
     "# sets them."
     "connected = pg/from_env"
     ""
-    "app/run \"{name}\" routes connected derived"
+    "# A path no route matches, or an action's `http/not_found`, is answered"
+    "# with views/not_found.html in the layout, and an action that fails with"
+    "# views/server_error.html."
+    "{not_found_line} views/not_found)"
+    "went_wrong = \"Something went wrong\""
+    "failed_page = (req -> views/answer req 500 went_wrong views/server_error)"
+    "error_paged = web/error_pages routes not_found_page failed_page"
+    ""
+    "app/run \"{name}\" error_paged connected derived"
   ]
   "{text/join lines "\n"}\n"
+
+# The pages an app answers its errors with, plain HTML drawn in its layout.
+pub not_found_page = """
+  <h1 class="mb-3">Not found</h1>
+  <p class="lede">There is no page here. It may have moved.</p>
+  <p><a href="/">Back to the start</a></p>
+"""
+
+pub server_error_page = """
+  <h1 class="mb-3">Something went wrong</h1>
+  <p class="lede">The page could not be shown. Try again in a moment.</p>
+  <p><a href="/">Back to the start</a></p>
+"""
 
 pub fn home name
   lines = [

@@ -114,6 +114,26 @@ serves on the port `PORT` names, 3000 when it is unset. A worker runs beside
 the server for the app's jobs once it has one, and another sends its mail
 once it has a mailer.
 
+`new` also writes the app's two error pages, as plain HTML, since they have
+nothing to interpolate: `views/not_found.html` and `views/server_error.html`.
+The entry names them, and the server answers with them inside the layout
+(`spec/serve/error_pages`):
+
+```
+not_found_page = (req -> views/answer req 404 "Not found" views/not_found)
+went_wrong = "Something went wrong"
+failed_page = (req -> views/answer req 500 went_wrong views/server_error)
+error_paged = web/error_pages routes not_found_page failed_page
+```
+
+A path no route matches, and an action that answers `http/not_found`, get
+`not_found_page`, and an action that fails gets `failed_page`, with the reason
+on standard error. Only those plain answers are replaced: an action that
+draws its own 404 page, or answers JSON, is left alone, and so is a request
+that asked for something other than a page. Not finding a record stays a
+value an action returns; nothing is raised. If drawing an error page fails,
+the plain answer goes out (`spec/serve/error_page_fails`).
+
 `job` writes `tidy_job.kso` and adds its import to the entry. A module named
 `<name>_job` is the job `<name>`, and its `perform db args` is the work.
 Nothing lists the jobs: the entry's `derive app/conventions` finds each by

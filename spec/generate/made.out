@@ -4,6 +4,8 @@
   create spec/notebook/migrations/.keep
   create spec/notebook/views/layout.kata
   create spec/notebook/views/home.kata
+  create spec/notebook/views/not_found.html
+  create spec/notebook/views/server_error.html
   create spec/notebook/.gitignore
   create spec/notebook/package.json
   create spec/notebook/javascript/application.js

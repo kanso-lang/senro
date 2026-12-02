@@ -1,0 +1,5 @@
+import "std/net/http"
+
+# An action that finds nothing, and says so as it always has.
+pub fn index _ _
+  effect http/not_found

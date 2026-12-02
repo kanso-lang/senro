@@ -1,0 +1,42 @@
+import "std/list"
+import "std/net"
+import "std/net/http"
+import "std/text"
+
+# Asks the server for each page, as a browser asks for one, and prints its
+# status and its body: a plain page, a path no route matches, an action's
+# bare `http/not_found`, and an action that fails. Last, the path no route
+# matches, asked for by a client that wants no page, gets the plain answer.
+pub fn index _ _
+  pages = ["/about" "/nowhere" "/missing" "/broken" "plain /nowhere"]
+  list/fold pages (effect []) (acc p -> acc .> (got -> told got p))
+    .> (got -> effect (http/text_page (text/join got "\n")))
+
+fn told got path
+  asked path .> (raw -> effect (push got "{path}: {summary raw}"))
+
+fn asked path
+  net/dial "127.0.0.1" 24432 .> (c -> sent c path)
+
+fn sent c path
+  net/write c (request path)
+    .> (_ -> net/read c)
+    .> (raw -> net/close_conn c .> (_ -> effect raw))
+
+fn request "plain /nowhere"
+  "GET /nowhere HTTP/1.1\r\nhost: localhost\r\n\r\n"
+
+fn request path
+  wanted = "accept: text/html\r\n"
+  "GET {path} HTTP/1.1\r\nhost: localhost\r\n{wanted}\r\n"
+
+fn summary raw
+  parts = text/split raw "\r\n\r\n"
+  status = (text/split raw "\r\n")[1]
+  "{status} | {blank_if_none parts[2]}"
+
+fn blank_if_none none
+  ""
+
+fn blank_if_none v
+  v
