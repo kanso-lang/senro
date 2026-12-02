@@ -3,12 +3,27 @@ import "std/net"
 import "std/net/http"
 import "std/text"
 
-# Ends the server's database connections, then reads a page eight times. A
-# server that lends a dead session again answers 500 with it for as long as
-# it runs; one that replaces it answers 500 at most once for each session it
-# lost, and then reads.
+# Ends the server's database connections, sends a POST, then reads a page
+# eight times. A server that lends a dead session again answers 500 with it
+# for as long as it runs; one that replaces it answers 500 at most once for
+# each session it lost, and then reads.
 pub fn index _ _
-  asked "/ending" .> (ended -> reads 8 [] .> (got -> said (body ended) got))
+  asked "/ending"
+    .> (ended -> posted .> (p -> reads 8 [] .> (got -> said ended p got)))
+
+# A POST changes something, so the server announces it on Postgres after
+# the action has answered. The first one after the ending lands on a dead
+# session: its action answers, and its announcement fails.
+posted = net/dial "127.0.0.1" 24431 .> (c -> sent_post c)
+
+post_request = "POST /reading HTTP/1.1\r\nhost: localhost\r\n{empty}"
+
+empty = "content-length: 0\r\n\r\n"
+
+fn sent_post c
+  net/write c post_request
+    .> (_ -> net/read c)
+    .> (raw -> net/close_conn c .> (_ -> effect (code raw)))
 
 fn reads 0 got
   effect got
@@ -24,9 +39,10 @@ fn sent c path
     .> (_ -> net/read c)
     .> (raw -> net/close_conn c .> (_ -> effect raw))
 
-fn said ended got
-  last = list/to_list (list/drop got 4)
-  effect (http/text_page "{ended}; the last four reads: {text/join last " "}")
+fn said ended p got
+  last = text/join (list/to_list (list/drop got 4)) " "
+  told = "{body ended}; a POST after: {p}; the last four reads: {last}"
+  effect (http/text_page told)
 
 # The status code of a raw response, or "none" for no response at all.
 fn code raw

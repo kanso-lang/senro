@@ -490,11 +490,31 @@ fn tallied recent false _
   recent
 
 fn responded c db req method by answer
-  answer
-    .> (r -> told db method by r)
-    .> (r -> versioned by r)
-    .> (r -> logged_as req method r)
-    .> (r -> sent c (finished req r) .> (_ -> effect r))
+  going = (r lost -> answering c req method by r lost)
+  answer .> (r -> announced db method by .> (lost -> going r lost))
+
+fn answering c req method by r lost
+  versioned by r
+    .> (v -> logged_as req method v)
+    .> (v -> sent c (finished req v) .> (_ -> delivered v lost))
+
+# The change a request made is announced before its answer goes, as `told`
+# announces it. An announcement that fails, because the session's connection
+# has gone, still lets the answer go: the action ran and its answer is
+# owed. The failure is raised after it, so the session is checked and
+# replaced (`lending`, `spec/serve/reconnected`).
+fn announced _ "GET" _
+  effect none
+
+fn announced db _ by
+  asking = pg/query db "select pg_notify('senro', $1)" [by]
+  asking .> (_ -> effect none) .? (u -> effect u.reason)
+
+fn delivered r none
+  effect r
+
+fn delivered _ why
+  err why
 
 # A session is lent to one request and given back after it. A request that
 # failed, or answered 500, may have found the session's connection gone,

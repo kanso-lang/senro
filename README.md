@@ -778,7 +778,9 @@ handed the event's `detail` as text (kata/README.md, Components).
   when it has answered, and a request that finds them all lent waits. A
   session whose request failed or answered 500 is asked `select 1` before it
   goes back, and one whose connection has gone, because Postgres restarted,
-  is replaced by a new connection (`spec/serve/reconnected`). An action
+  is replaced by a new connection (`spec/serve/reconnected`). A request
+  whose change cannot be announced, on such a session, still gets its answer.
+  An action
   that fails is answered with a 500, its reason goes to standard error, and the
   server keeps serving. An action that answers something other than a
   response, such as a page's text on its own, is answered the same way. A
