@@ -415,7 +415,9 @@ of that name could mean either.
 senro's page script morphs each new page into the live one, which would
 redraw a library's element from the server's HTML. An element marked
 `data-owned-by` keeps its children through the morph, and its attributes are
-kept current, so the library's module hears of new data by watching them.
+kept current, so the library's module hears of new data by watching them. An
+element that comes to be owned, or changes owner, is replaced whole, so
+nothing of the element that stood there before stays inside it.
 The pantry's chart is the example: `views/shelf.kata` writes
 
 ```

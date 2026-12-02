@@ -280,9 +280,14 @@ script = """
     // An element marked `data-owned-by` belongs to a JavaScript library the
     // app drives, a chart or a map, which draws its children. The morph
     // keeps its attributes current, which is how the library hears of new
-    // data, and leaves its children to the library.
+    // data, and leaves its children to the library. An element that comes to
+    // be owned, or changes owner, is replaced: its children are some other
+    // element's, and a field among them would still be sent with its form.
+    const owner = (n) => n.dataset ? n.dataset.ownedBy : undefined;
     const morph = (from, to) => \{
-      if (from.nodeType !== to.nodeType || from.nodeName !== to.nodeName) \{
+      const other = from.nodeType !== to.nodeType ||
+        from.nodeName !== to.nodeName || owner(from) !== owner(to);
+      if (other) \{
         const fresh = document.importNode(to, true);
         from.replaceWith(fresh);
         if (fresh.nodeType === Node.ELEMENT_NODE) serve(fresh);

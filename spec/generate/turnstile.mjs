@@ -94,6 +94,21 @@ await page.waitForFunction(() => document.querySelector("[name=cf-turnstile-resp
 console.log(`the reset form carries a token: ${await tokens()}`);
 await page.goto(at("/session/new?with=password"));
 console.log(`the sign-in form carries one: ${await tokens()}`);
+
+// The reset form reached by its link from the password sign-in form is
+// morphed into that page in place. The widget's box stands where the
+// password field stood, and it holds the widget and nothing of the field,
+// so the form sends.
+await page.click('a[href="/resets/new"]');
+await page.waitForURL("**/resets/new");
+await page.waitForFunction(() => document.querySelector("[name=cf-turnstile-response]"));
+const held = await page.evaluate(() =>
+  [...document.querySelectorAll("form input")].map((i) => i.name).join(", "));
+console.log(`the reset form reached by its link holds: ${held}`);
+await page.fill("input[name=email]", `reset-${Date.now()}@example.test`);
+await page.click("form button");
+await page.waitForURL("**/session/new", { timeout: 5000 }).catch(() => {});
+console.log(`sent, it lands on: ${new URL(page.url()).pathname}`);
 console.log(`siteverify was asked about: ${asked.join(", ")}`);
 
 for (const line of said) console.log(line);

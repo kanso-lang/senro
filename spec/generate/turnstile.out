@@ -4,4 +4,6 @@ the widget is drawn afresh: true, its token: person; tokens: 1
 sent again: Your account is made
 the reset form carries a token: 1
 the sign-in form carries one: 0
-siteverify was asked about: robot, person
+the reset form reached by its link holds: email, cf-turnstile-response
+sent, it lands on: /session/new
+siteverify was asked about: robot, person, person
