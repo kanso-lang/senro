@@ -1,0 +1,29 @@
+import "../../../pg"
+import "std/net/http"
+
+# Ends every connection the server holds to this database from Postgres's
+# side, as a restart of Postgres would, the session lent to this request
+# among them. It asks over a connection of its own, which it closes after.
+pub fn index _ _
+  pg/connect "127.0.0.1" 54329 "postgres" "postgres" "" .> ending
+
+fn ending other
+  pg/query other ended []
+    .> (r -> pg/close other .> (_ -> effect (said r.rows[1]["n"])))
+
+ended = """
+  select count(pg_terminate_backend(pid)) as n from pg_stat_activity
+  where datname = current_database() and pid <> pg_backend_pid()
+"""
+
+fn said none
+  http/text_page "ended none"
+
+fn said n
+  http/text_page (ended_text n)
+
+fn ended_text 0
+  "ended none"
+
+fn ended_text _
+  "ended them"

@@ -1,0 +1,41 @@
+import "../../../jobs"
+import "../../../pg"
+
+# A session in the spec's schema, as the worker opens each of its own.
+pub connect = pg/connect "127.0.0.1" 54329 "postgres" "postgres" "" .> placed
+
+fn placed db
+  pg/run db "set search_path to senro_rejoined_spec" .> (_ -> effect db)
+
+ended = """
+  select count(pg_terminate_backend(pid)) from pg_stat_activity
+  where datname = current_database() and pid <> pg_backend_pid()
+"""
+
+fn queued w n
+  jobs/perform_later w "note" { "n":n } .> (_ -> effect w)
+
+fn turns _ db 0
+  effect db
+
+fn turns p db n
+  q = jobs/default_queue
+  jobs/turned connect db q p .> (d -> turns p d (n - 1))
+
+fn heard w n
+  asked = "select count(*) as c from heard where n = $1::int"
+  pg/query w asked ["{n}"] .> (r -> said n "{r.rows[1]["c"]}")
+
+fn said n "1"
+  print "job {n} ran"
+
+fn said n _
+  print "job {n} did not run"
+
+# The steps, with `w` the spec's own session and `db` the worker's.
+pub fn worked w db p
+  queued w "1"
+    .> (_ -> turns p db 1)
+    .> (d -> heard w 1 .> (_ -> pg/query w ended []) .> (_ -> effect d))
+    .> (d -> queued w "2" .> (_ -> turns p d 2))
+    .> (_ -> heard w 2)

@@ -1,0 +1,23 @@
+import "../../../jobs"
+import "../../../pg"
+import "./note_job"
+import "./steps"
+
+derive jobs/performers
+
+# A worker whose database connection is ended under it, as a restart of
+# Postgres would end it, driven a turn at a time. One job runs before the
+# connection goes and one is queued after. A worker that kept the dead
+# session fails every turn and never runs the second; one that opens
+# another runs it on the turn after the one that failed.
+fresh = """
+  drop schema if exists senro_rejoined_spec cascade;
+  create schema senro_rejoined_spec;
+  create table senro_rejoined_spec.heard (n int)
+"""
+
+pg/connect "127.0.0.1" 54329 "postgres" "postgres" ""
+  .> (db -> pg/run db fresh .> (_ -> pg/close db))
+  .> (_ -> steps/connect)
+  .> (w -> jobs/prepared w)
+  .> (w -> steps/connect .> (db -> steps/worked w db performers))
