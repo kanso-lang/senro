@@ -30,8 +30,16 @@ derive app/conventions
 # sets them.
 connected = pg/from_env
 
+# A path no route matches, or an action's `http/not_found`, is answered
+# with views/not_found.html in the layout, and an action that fails with
+# views/server_error.html.
+not_found_page = (req -> views/answer req 404 "Not found" views/not_found)
+went_wrong = "Something went wrong"
+failed_page = (req -> views/answer req 500 went_wrong views/server_error)
 # Every action asks for a sign-in unless its module lists it in
 # `without_sign_in`.
 signed = web/requiring_sign_in routes session/signed_against
 
-app/run "notebook" signed connected derived
+error_paged = web/error_pages signed not_found_page failed_page
+
+app/run "notebook" error_paged connected derived

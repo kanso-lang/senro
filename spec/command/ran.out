@@ -4,6 +4,8 @@
   create blog/migrations/.keep
   create blog/views/layout.kata
   create blog/views/home.kata
+  create blog/views/not_found.html
+  create blog/views/server_error.html
   create blog/.gitignore
   create blog/package.json
   create blog/javascript/application.js

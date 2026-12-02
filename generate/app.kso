@@ -9,6 +9,7 @@ import "std/text"
 # migrations go in `migrations/`, which starts empty. Each function answers
 # a file's text.
 pub fn entry senro name
+  not_found_line = "not_found_page = (req -> views/answer req 404 \"Not found\""
   lines = [
     "import \"{senro}/app\""
     "import \"{senro}/pg\""
@@ -27,12 +28,12 @@ pub fn entry senro name
     "# A path no route matches, or an action's `http/not_found`, is answered"
     "# with views/not_found.html in the layout, and an action that fails with"
     "# views/server_error.html."
-    "missing = (req -> views/answer req 404 \"Not found\" views/not_found)"
-    "oops = \"Something went wrong\""
-    "broken = (req -> views/answer req 500 oops views/server_error)"
-    "paged = web/error_pages routes missing broken"
+    "{not_found_line} views/not_found)"
+    "went_wrong = \"Something went wrong\""
+    "failed_page = (req -> views/answer req 500 went_wrong views/server_error)"
+    "error_paged = web/error_pages routes not_found_page failed_page"
     ""
-    "app/run \"{name}\" paged connected derived"
+    "app/run \"{name}\" error_paged connected derived"
   ]
   "{text/join lines "\n"}\n"
 

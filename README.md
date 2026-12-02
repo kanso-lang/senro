@@ -120,14 +120,14 @@ The entry names them, and the server answers with them inside the layout
 (`spec/serve/error_pages`):
 
 ```
-missing = (req -> views/answer req 404 "Not found" views/not_found)
-oops = "Something went wrong"
-broken = (req -> views/answer req 500 oops views/server_error)
-paged = web/error_pages routes missing broken
+not_found_page = (req -> views/answer req 404 "Not found" views/not_found)
+went_wrong = "Something went wrong"
+failed_page = (req -> views/answer req 500 went_wrong views/server_error)
+error_paged = web/error_pages routes not_found_page failed_page
 ```
 
 A path no route matches, and an action that answers `http/not_found`, get
-`missing`'s page, and an action that fails gets `broken`'s, with the reason
+`not_found_page`, and an action that fails gets `failed_page`, with the reason
 on standard error. Only those plain answers are replaced: an action that
 draws its own 404 page, or answers JSON, is left alone, and so is a request
 that asked for something other than a page. Not finding a record stays a

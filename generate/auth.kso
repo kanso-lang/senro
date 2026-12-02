@@ -90,7 +90,7 @@ pub fn entry_signed main
 fn run? line
   line == unsigned
 
-unsigned = "paged = web/error_pages routes missing broken"
+unsigned = "error_paged = web/error_pages routes not_found_page failed_page"
 
 fn with entry name
   answered (app/entry_with entry name) entry
@@ -112,7 +112,7 @@ walled_lines = [
   "# `without_sign_in`."
   signing
   ""
-  "paged = web/error_pages signed missing broken"
+  "error_paged = web/error_pages signed not_found_page failed_page"
 ]
 
 signing = "signed = web/requiring_sign_in routes session/signed_against"
