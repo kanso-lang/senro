@@ -225,11 +225,27 @@ kept = """
 
 # Works `queue` for as long as the process runs: a job when one is due, and
 # a second's sleep when none is. Each job's outcome goes to standard error.
-pub fn worker db queue table
-  time/now
-    .> (t -> worked db queue table t)
-    .> (said -> told said)
-    .> (_ -> worker db queue table)
+pub fn worker connect db queue table
+  turned connect db queue table .> (d -> worker connect d queue table)
+
+# One turn of a worker: a job when one is due, and a second's sleep when
+# none is. It answers the session the next turn works with, which is a new
+# one when this turn lost its connection.
+pub fn turned connect db queue table
+  turn = time/now .> (t -> worked db queue table t) .> (said -> told said)
+  turn .> (_ -> effect db) .? (_ -> renewed connect db)
+
+# A claim that fails has usually lost its connection, because Postgres
+# restarted or ended it. The worker closes the session and opens another,
+# waiting a second between tries while no new one can be made, so a worker
+# whose database restarted carries on with the jobs and the mail rather than
+# stopping for as long as the server runs (`spec/db/rejoined`).
+fn renewed connect db
+  closed = pg/close db .? (_ -> effect 0)
+  closed .> (_ -> time/sleep 1000) .> (_ -> reopened connect db)
+
+fn reopened connect db
+  connect .? (_ -> renewed connect db)
 
 # Runs `served`, such as `web/serve`, with a worker on `queue` beside it in a
 # fiber of its own, on a session `connect` opens. The worker makes the jobs
@@ -244,7 +260,7 @@ fn started "migrate" _ _ _ served
 # A table with no performers has nothing to work, so no worker starts.
 fn started _ connect queue table served
   return served if length (keys table) == 0
-  connect .> (db -> prepared db) .> (db -> worker db queue table)
+  connect .> (db -> prepared db) .> (db -> worker connect db queue table)
   served
 
 fn told none

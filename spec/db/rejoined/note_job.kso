@@ -1,0 +1,5 @@
+import "../../../pg"
+
+# Notes that it ran, where the spec looks for it.
+pub fn perform db args
+  pg/query db "insert into heard (n) values ($1::int)" [args["n"]]

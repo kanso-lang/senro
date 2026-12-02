@@ -775,7 +775,10 @@ handed the event's `detail` as text (kata/README.md, Components).
   Signature Version 4; `spec/runs/presigned` pins the example AWS publishes.
   A file input left empty reads as "". The server opens a pool of database sessions when it
   starts (`sessions` in `web.kso`); each request borrows one and gives it back
-  when it has answered, and a request that finds them all lent waits. An action
+  when it has answered, and a request that finds them all lent waits. A
+  session whose request failed or answered 500 is asked `select 1` before it
+  goes back, and one whose connection has gone, because Postgres restarted,
+  is replaced by a new connection (`spec/serve/reconnected`). An action
   that fails is answered with a 500, its reason goes to standard error, and the
   server keeps serving. An action that answers something other than a
   response, such as a page's text on its own, is answered the same way. A

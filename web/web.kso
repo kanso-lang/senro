@@ -61,6 +61,7 @@ type handed
 type site
   routes
   dbs
+  connect
   calls
   pages
   secret
@@ -133,7 +134,8 @@ fn served _ at routes connect
 
 fn watched at routes dbs connect calls
   secret = secret_in routes
-  watching .> (pages -> opening at connect (site routes dbs calls pages secret))
+  of_pages = (pages -> site routes dbs connect calls pages secret)
+  watching .> (pages -> opening at connect (of_pages pages))
 
 # The server's listener for changes and its heartbeat run beside the fiber
 # that accepts connections (live.kso).
@@ -285,7 +287,7 @@ fn heard c s req
   action = matched s.routes method (unformatted req.path)
   by = sender req.headers["senro-page"]
   answer = (db -> answered_by action req db)
-  answering = pool/with s.dbs (db -> responded c db req method by (answer db))
+  answering = lending s (db -> responded c db req method by (answer db))
   turned = turned_away action req
     .> (r -> logged_as req method r)
     .> (r -> effect (secured req r))
@@ -492,7 +494,44 @@ fn responded c db req method by answer
     .> (r -> told db method by r)
     .> (r -> versioned by r)
     .> (r -> logged_as req method r)
-    .> (r -> sent c (finished req r))
+    .> (r -> sent c (finished req r) .> (_ -> effect r))
+
+# A session is lent to one request and given back after it. A request that
+# failed, or answered 500, may have found the session's connection gone,
+# because Postgres restarted or ended it. Before such a session goes back it
+# is asked `select 1`, and one that cannot answer is closed and replaced by a
+# new connection, so the next request is not lent a dead one. Without this a
+# server whose database restarted answered every request that touched it
+# with 500, and every POST with a dropped connection, until it was itself
+# restarted. When no new connection can be made, the old session goes back,
+# and the next request that fails with it tries again.
+fn lending s work
+  pool/take s.dbs .> (db -> lent_out s db work)
+
+fn lent_out s db work
+  work db
+    .? (u -> returned s db true .> (_ -> effect u))
+    .> (r -> returned s db (troubled? r) .> (_ -> effect r))
+
+fn troubled? r:http/response
+  r.status >= 500
+
+fn troubled? _
+  false
+
+fn returned s db false
+  pool/give s.dbs db
+
+fn returned s db true
+  alive = pg/query db "select 1" [] .> (_ -> pool/give s.dbs db)
+  alive .? (_ -> renewed s db)
+
+fn renewed s db
+  pg/close db
+    .? (_ -> effect 0)
+    .> (_ -> s.connect)
+    .> (fresh -> pool/give s.dbs fresh)
+    .? (_ -> pool/give s.dbs db)
 
 # An answer as it leaves the server: without a session it would only set
 # again, with a shown notice forgotten, and with its cookies marked for

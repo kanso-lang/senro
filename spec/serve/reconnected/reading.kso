@@ -1,0 +1,7 @@
+import "../../../pg"
+import "std/net/http"
+
+# A page that reads the database.
+pub fn index _ db
+  pg/query db "select 1 as one" []
+    .> (r -> effect (http/text_page "read {r.rows[1]["one"]}"))
