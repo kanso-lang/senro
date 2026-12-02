@@ -1,0 +1,24 @@
+import "std/net"
+import "std/net/http"
+import "std/text"
+
+# Asks for a path no route matches, as a browser asks for a page.
+pub fn index _ _
+  net/dial "127.0.0.1" 24433 .> asked .> (raw -> effect (said raw))
+
+fn asked c
+  ask = "GET /nowhere HTTP/1.1\r\nhost: localhost\r\naccept: text/html\r\n\r\n"
+  net/write c ask
+    .> (_ -> net/read c)
+    .> (raw -> net/close_conn c .> (_ -> effect raw))
+
+fn said raw
+  status = (text/split raw "\r\n")[1]
+  parts = text/split raw "\r\n\r\n"
+  http/text_page "{status} | {blank_if_none parts[2]}"
+
+fn blank_if_none none
+  ""
+
+fn blank_if_none v
+  v

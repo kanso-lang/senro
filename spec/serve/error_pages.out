@@ -1,0 +1,13 @@
+/about: HTTP/1.1 200 OK | <!DOCTYPE html><html><head><title>About</title></head><body><header>The site</header><main><h1>About</h1>
+<p>A page with nothing to interpolate, "quoted", {braced} and \slashed.</p>
+</main></body></html>
+/nowhere: HTTP/1.1 404 Not Found | <!DOCTYPE html><html><head><title>Not found</title></head><body><header>The site</header><main><h1>No such page</h1>
+<p>It may have moved.</p>
+</main></body></html>
+/missing: HTTP/1.1 404 Not Found | <!DOCTYPE html><html><head><title>Not found</title></head><body><header>The site</header><main><h1>No such page</h1>
+<p>It may have moved.</p>
+</main></body></html>
+/broken: HTTP/1.1 500 Internal Server Error | <!DOCTYPE html><html><head><title>Something went wrong</title></head><body><header>The site</header><main><h1>Something went wrong</h1>
+<p>We have been told.</p>
+</main></body></html>
+plain /nowhere: HTTP/1.1 404 Not Found | not found

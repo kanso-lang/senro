@@ -86,11 +86,11 @@ pub fn entry_signed main
   own = text/join served "\n"
   list/fold imported own (e n -> with e n)
 
-# The line `new` ends the entry with, whatever the app is named.
+# The line `new` hands the app's routes to its error pages with.
 fn run? line
-  text/starts_with? line "app/run \"" and text/ends_with? line unsigned
+  line == unsigned
 
-unsigned = " routes connected derived"
+unsigned = "paged = web/error_pages routes missing broken"
 
 fn with entry name
   answered (app/entry_with entry name) entry
@@ -102,25 +102,17 @@ fn answered changed _
   changed
 
 fn signed_line line
-  return walled line if run? line
-  return "{line}\n{text/replace line "/pg\"" "/web\""}" if senro_pg? line
+  return walled if run? line
   line
 
-# The entry's import of senro's `pg`, which `web`, the module that signs,
-# goes after.
-fn senro_pg? line
-  own = text/starts_with? line "import \"./"
-  imports = text/starts_with? line "import \""
-  imports and text/ends_with? line "/pg\"" and not own
+walled = text/join walled_lines "\n"
 
-fn walled line
-  lines = [
-    "# Every action asks for a sign-in unless its module lists it in"
-    "# `without_sign_in`."
-    signing
-    ""
-    (text/replace line unsigned " signed connected derived")
-  ]
-  text/join lines "\n"
+walled_lines = [
+  "# Every action asks for a sign-in unless its module lists it in"
+  "# `without_sign_in`."
+  signing
+  ""
+  "paged = web/error_pages signed missing broken"
+]
 
 signing = "signed = web/requiring_sign_in routes session/signed_against"
