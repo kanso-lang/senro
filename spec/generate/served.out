@@ -1,5 +1,7 @@
 not signed in: 303 to /session/new
 making an account: a password is shown, of the chosen shape: yes
+saving another: 303 to /registration/new
+saving it: 303 to /session/new Your password is saved. Confirm your address, then sign in.
 the same address again: That address has an account.
 signing in before confirming: 403 Confirm your address first. We have sent the link again.
 its confirmation page: 200
@@ -49,6 +51,9 @@ a wrong password: 422
 asking for a link: 303 to /session/new
 its form: 200 
 making a new one: a password is shown, of the chosen shape: yes
+the old one still signs in until it is saved: 303
+saving another: 303 to its link
+saving it: 303 to /session/new Your new password is saved. Sign in with it.
 the link again: 303 /resets/new
 the old password: 422
 the new one: 303 to /notes

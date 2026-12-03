@@ -20,7 +20,7 @@ div.row.justify-content-center
       button.btn.btn-primary data-passkey="create" Add a passkey on this device
       p.problem data-passkey-said="said"
     h2.h4.mb-3 Password
-    p.text-secondary A new password is chosen for you and shown once.
+    p.text-secondary A new password is chosen for you. It takes over once saved.
     form method="post" action=(path_to "account/update")
       input type="hidden" name="_method" value="PATCH"
       button.btn.btn-outline-secondary Get a new password

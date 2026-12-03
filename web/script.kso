@@ -398,9 +398,13 @@ script = """
         passkey_signature: url64(used.response.signature) };
     };
 
+    // A form marked `data-native` is sent by the browser itself, as a plain
+    // POST that loads the page it answers. A password manager offers to save
+    // a password when such a form is sent (senro#180).
     addEventListener("submit", (e) => \{
       const form = e.target;
       const url = new URL(form.action);
+      if (form.hasAttribute("data-native")) return;
       if (e.defaultPrevented || !ours(url)) return;
       e.preventDefault();
       const fields = new FormData(form, e.submitter);

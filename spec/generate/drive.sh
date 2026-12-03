@@ -64,16 +64,20 @@ shaped() {
 # a form encodes.
 signed() { c -o /dev/null -w "%{http_code} to %{redirect_url}\n" -d "email=$email" --data-urlencode "password=$1" "$at/session" | sed "s|$at||" | ids; }
 echo "not signed in: $(curl -s -o /dev/null -w "%{http_code} to %{redirect_url}" "$at/notes" | sed "s|$at||")"
-first=$(c -d "email=$email" "$at/registration" | shown)
-echo "making an account: a password is shown, of the chosen shape: $(shaped "$first")"
+password1=$(c -d "email=$email" "$at/registration" | shown)
+echo "making an account: a password is shown, of the chosen shape: $(shaped "$password1")"
+# The page is a form a password manager offers to save, and the password is
+# set when it is sent, as the one the app chose and no other (senro#180).
+echo "saving another: $(sent /registration "_method=PATCH&email=$email&password=mine")"
+echo "saving it: $(c -o /dev/null -w "%{http_code} to %{redirect_url}" -d "_method=PATCH" -d "email=$email" --data-urlencode "password=$password1" "$at/registration" | sed "s|$at||") $(told)"
 echo "the same address again: $(curl -s -d "email=$email" "$at/registration" | grep -o 'That address has an account.')"
-early=$(c -w "\n%{http_code}" -d "email=$email" --data-urlencode "password=$first" "$at/session")
+early=$(c -w "\n%{http_code}" -d "email=$email" --data-urlencode "password=$password1" "$at/session")
 echo "signing in before confirming: $(echo "$early" | tail -1) $(echo "$early" | grep -o 'Confirm your address first[^<]*')"
 confirm=$(linked "Confirm your address")
 echo "its confirmation page: $(c -o /dev/null -w "%{http_code}" "$at$confirm")"
 echo "confirming: $(sent "${confirm%/edit}" "_method=PATCH") $(told)"
 echo "the link again: $(sent "${confirm%/edit}" "_method=PATCH") $(told)"
-echo "signing in: $(signed "$first")"
+echo "signing in: $(signed "$password1")"
 echo "the list: $(page /notes)"
 refused=$(c -w "\n%{http_code}" -d "title=First&pages=twelve" "$at/notes")
 echo "pages of twelve: $(echo "$refused" | tail -1) $(echo "$refused" | grep -o 'Give a whole number.')"
@@ -162,8 +166,13 @@ link=$(linked "Reset your password")
 echo "its form: $(asked "$at$link")"
 second=$(c -d "_method=PATCH" "$at${link%/edit}" | shown)
 echo "making a new one: a password is shown, of the chosen shape: $(shaped "$second")"
+other=$(mktemp)
+echo "the old one still signs in until it is saved: $(curl -s -b "$other" -c "$other" -o /dev/null -w "%{http_code}" -d "email=$email" --data-urlencode "password=$password1" "$at/session")"
+rm -f "$other"
+echo "saving another: $(sent "${link%/edit}" "_method=PATCH&password=mine" | sed "s|$link|its link|")"
+echo "saving it: $(c -o /dev/null -w "%{http_code} to %{redirect_url}" -d "_method=PATCH" --data-urlencode "password=$second" "$at${link%/edit}" | sed "s|$at||") $(told)"
 echo "the link again: $(asked "$at$link")"
-echo "the old password: $(c -o /dev/null -w "%{http_code}" -d "email=$email" --data-urlencode "password=$first" "$at/session")"
+echo "the old password: $(c -o /dev/null -w "%{http_code}" -d "email=$email" --data-urlencode "password=$password1" "$at/session")"
 echo "the new one: $(signed "$second")"
 
 # Runs of wrong passwords. The sign-in above ended the run before it, so

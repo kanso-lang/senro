@@ -16,8 +16,12 @@ import "std/net/http"
 pub fn show req db
   user/find_by db "email" (web/viewer req) .> (u -> opened req db u "")
 
-# A new password, chosen by the app and shown once. The session is signed
-# again with it, since a new password ends every sign-in made with the old.
+# A new password, which the app chooses (kanso#2515). Asking for one shows
+# it in a form a password manager offers to save, and keeps only its digest
+# in the session. The account keeps its old password until the form is
+# sent, so a password nobody saved never replaces one. Sending it sets the
+# digest and signs in again with it, since a new password ends every sign-in
+# made with the old (senro#180).
 pub fn update req db
   user/find_by db "email" (web/viewer req) .> (u -> renewing req db u)
 
@@ -25,22 +29,43 @@ fn renewing _ _ none
   effect http/not_found
 
 fn renewing req db u
-  passwords/chosen .> (p -> renewed req db u p)
+  given = web/value (web/input req) "password"
+  return saving req db u given if given != ""
+  passwords/chosen .> (p -> offered req u p)
 
-fn renewed req db u password
-  passwords/digested password .> (d -> digest_kept req db u password d)
+fn offered req u password
+  passwords/digested password .> (d -> effect (shown req u password d))
 
-fn digest_kept req db u password d
-  user/update (models/as_app db) "{u.id}" { "digest":d }
-    .> (_ -> effect (shown req u d password))
-
-fn shown req u digest password
+fn shown req u password d
   heading = "Your new password"
-  page = views/password_shown_view heading password renewed_told
+  path = "/account"
+  told = renewed_told
+  page = views/password_shown_view heading u.email password told path "PATCH"
   answer = views/answer req 200 heading page
-  web/signed_in req answer (web/session req) u.email digest
+  web/kept req answer (put (web/session req) "pending" d)
 
-renewed_told = "Save this password in your password manager: it is shown once."
+renewed_told = "Save it in your password manager. It takes over once saved."
+
+# The password the form sent, set when it is the one the app offered.
+fn saving req db u given
+  pending = blank_if_none (web/session req)["pending"]
+  return effect (unsaved req) if not passwords/matches? given pending
+  user/update (models/as_app db) "{u.id}" { "digest":pending }
+    .> (_ -> effect (saved req u pending))
+
+fn saved req u digest
+  back = web/redirect "/account" "Your new password is saved."
+  held = delete (web/session req) "pending"
+  web/signed_in req back held u.email digest
+
+fn unsaved _
+  web/redirect "/account" "That password was not the one offered. Ask again."
+
+fn blank_if_none none
+  ""
+
+fn blank_if_none v
+  v
 
 # The account's page, with a new challenge for adding a passkey, kept in the
 # session for the authenticator's answer to match.

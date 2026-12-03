@@ -238,13 +238,21 @@ in, and a wrong password does not lock it out of its passkey.
 
 Signing up with a password is the fallback, behind "Use a password
 instead" (`?with=password`), and nobody chooses one. Signing up that way asks for an
-address, and the app chooses the password and shows it once, on the page
-that answers:
+address, and the app chooses the password:
 `passwords/chosen` gives three words from the EFF's large list, one
 capitalized, joined by two symbols, with a two-digit number after one of
-them, about 54 bits. A reset link opens a page with one button, so a mail
-scanner that follows links changes nothing, and the button sets a new
-password and shows it the same way (kanso#2515).
+them, about 54 bits. The page that answers shows it in a form, with the
+address in a read-only `autocomplete="username"` field and the password in
+a read-only `autocomplete="new-password"` one, and a Save password button.
+The form is marked `data-native`, so the page script leaves it alone and
+the browser sends it itself, which is the submission a password manager
+offers to save. Until it is sent the session holds only the password's
+digest, and the account takes the password when the form sends back the
+one the app chose; any other value is refused (senro#180). A reset link
+opens a page with one button, so a mail scanner that follows links changes
+nothing, and the button shows a new password the same way. The account
+page's new password works alike, and in both the old password signs in
+until the new one is saved (kanso#2515).
 
 The sign-in it writes locks an account after five wrong passwords in a row,
 for an hour, as Devise's lockable does. A locked account answers a wrong
