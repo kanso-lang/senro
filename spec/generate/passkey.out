@@ -13,6 +13,10 @@ the sign-in page asks for a passkey as it loads: conditional
 the account page: Your account; names the visitor: true; passkeys: 1
 adding a passkey: Passkey added.; passkeys: 2
 removing one: Passkey removed.; passkeys: 1
-a new password: Your new password, shown
+a new password: Your new password, shown; the form holds: email (email, username, read-only), password (password, new-password, read-only)
+saving a password edited by hand: /account That password was not the one offered. Ask again.; a new page: true
+saving the one offered: /account Your new password is saved.; a new page: true
 still signed in after it: /account
+signing in with the one edited by hand: /session That address and password do not match.
+signing in with the one saved: / nothing
 a key the app never kept: That passkey is not one this app knows.

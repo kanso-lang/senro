@@ -140,7 +140,7 @@ a {
   --bs-list-group-action-hover-bg: var(--accent-soft);
 }
 
-/* A password the app chose, shown once. It stays on one line, since a
+/* A password the app chose, shown in its form. It stays on one line, since a
    break at one of its hyphens would read as a line's end, and scrolls on a
    screen too narrow for it. */
 .password {

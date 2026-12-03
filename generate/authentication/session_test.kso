@@ -21,12 +21,13 @@ type newcomer
 # meets the door a visitor meets. A visit keeps the cookies the app sets:
 # the examples under "with an account" begin signed in, since `joined` makes
 # the account, follows the link mailed to confirm its address, and signs in.
-# The app chooses each password and shows it once, so an example reads it
-# from the page that made the account.
+# The app chooses each password, so an example reads it from the page that
+# made the account and saves it as that page's form does.
 test_signing_in = describe "signing in" [
   around (visit/within signed connected)
   it "is asked of a stranger" turned_back
   it "waits for the address to be confirmed" held_back
+  it "takes no password the visitor did not save" unkept
   it "is not begun by a program that fills every field" trapped
   it "is begun again at an address nobody confirmed for a day" lapsed
   it "is begun again there when that account held a passkey" lapsed_keyed
@@ -102,9 +103,24 @@ fn held_back v
 fn joined v
   signed_up v address .> signed_in
 
+# The page that makes the account shows its password in a form, and the
+# password is the account's once the form is sent (senro#180).
 fn signed_up v email
+  unsaved v email .> (m -> saved m)
+
+fn unsaved v email
   visit/post v "/registration" { "email":email }
     .> (v -> effect (newcomer v email (shown_password v.body)))
+
+fn saved m
+  visit/patch m.visit "/registration" (account_of m)
+    .> (v -> effect (newcomer v m.email m.password))
+
+# A password shown and never saved is not the account's.
+fn unkept v
+  unsaved v address
+    .> (m -> signed_in m)
+    .> (v -> effect (expect v.status . to (equal 422)))
 
 fn signed_in m
   visit/mailed m.visit

@@ -15,7 +15,7 @@ import "std/time"
 
 # Anyone may make an account, as Devise's registerable lets them, and the
 # registration is a singular resource: /registration/new and /registration.
-pub without_sign_in = ["create" "new"]
+pub without_sign_in = ["create" "new" "update"]
 
 # Each account made sends a letter, so one client makes at most ten an hour,
 # told apart by its address (behind a proxy, the one the proxy names).
@@ -34,8 +34,9 @@ pub fn new req _
 # An account needs an address nobody holds. With a passkey, the browser has
 # already asked the authenticator, and the account is made with the key it
 # answered, when the answer checks. Otherwise the app chooses a password,
-# three words with a number and symbols, and shows it once. The address is
-# looked up first, so a sign-up that cannot succeed costs no hashing.
+# three words with a number and symbols, and shows it in a form to save
+# (`update`). The address is looked up first, so a sign-up that cannot
+# succeed costs no hashing.
 #
 # The form holds a field a person never sees, `website`. A program that
 # fills every field fills it too, and is answered as if its account were
@@ -106,21 +107,25 @@ confirm_then_passkey = "{mailed} Follow it, then sign in with your passkey."
 
 mailed = "We have mailed you a link to confirm your address."
 
+# The account is made without a password. Its digest waits in the session
+# until the form that shows the password is sent (senro#180).
 fn kept req db email password
-  passwords/digested password
-    .> (d -> user/create db (fields_of email d))
-    .> (w -> made req db w password)
+  passwords/digested password .> (d -> unsaved req db email password d)
+
+fn unsaved req db email password d
+  user/create db (fields_of email "") .> (w -> made req db w password d)
 
 fn fields_of email digest
   { "digest":digest "email":email }
 
 # A new account is mailed a link to confirm its address, and signs in once
 # it has followed it, as Devise's confirmable asks. The page that answers
-# shows the password the app chose, the only time it is shown.
-fn made req db made:user/user password
-  confirming req db made .> (_ -> effect (shown req password))
+# shows the password the app chose, in a form a password manager offers to
+# save.
+fn made req db made:user/user password d
+  confirming req db made .> (_ -> effect (shown req made password d))
 
-fn made _ _ _ _
+fn made _ _ _ _ _
   effect web/denied
 
 fn confirming req db made
@@ -138,15 +143,38 @@ fn removed_later db made
 # A day, in the milliseconds `time/now` counts.
 a_day = 24 * 60 * 60 * 1000
 
-fn shown req password
+fn shown req made password d
   heading = "Your account is made"
-  page = views/password_shown_view heading password sent
-  views/answer req 200 heading page
+  to = routes/path_to "registration/update"
+  page = views/password_shown_view heading made.email password sent to "PATCH"
+  answer = views/answer req 200 heading page
+  pending = put (put (web/session req) "pending" d) "pending_id" "{made.id}"
+  web/kept req answer pending
 
 sent = """
-  Save this password in your password manager: it is shown once. We have
-  mailed you a link to confirm your address; follow it, then sign in.
+  Save this password in your password manager. We have mailed you a link
+  to confirm your address; follow it, then sign in.
 """
+
+# The shown password, sent back by its form, becomes the account's when it
+# is the one the app chose. The account is the one the session made.
+pub fn update req db
+  given = web/value (web/input req) "password"
+  pending = said (web/session req)["pending"]
+  id = said (web/session req)["pending_id"]
+  refused = web/redirect (routes/path_to "registration/new") unoffered
+  return effect refused if id == "" or not passwords/matches? given pending
+  user/update (models/as_app db) id { "digest":pending }
+    .> (_ -> effect (saved req))
+
+fn saved req
+  back = web/redirect (routes/path_to "session/new") saved_told
+  held = delete (delete (web/session req) "pending") "pending_id"
+  web/kept req back held
+
+saved_told = "Your password is saved. Confirm your address, then sign in."
+
+unoffered = "That password was not the one offered. Make the account again."
 
 # The bytes a form field holds in base64url, as the page script sends an
 # authenticator's answer, or none.

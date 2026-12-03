@@ -152,7 +152,7 @@ const how = await offeredPage.evaluate(() => window.asked.join(", "));
 console.log(`the sign-in page asks for a passkey as it loads: ${how}`);
 
 // The account's page lists its passkeys. One is added from this device and
-// one removed, and a new password is shown once without ending the sign-in.
+// one removed, and a new password is chosen without ending the sign-in.
 const listed = () => page.evaluate(() =>
   document.querySelectorAll("form[action^='/credentials/']").length);
 await page.goto(at("/account"));
@@ -164,12 +164,51 @@ console.log(`adding a passkey: ${await text(page, "p.notice")}; passkeys: ${awai
 await page.click("form[action^='/credentials/'] button");
 await page.waitForFunction(() => document.querySelector("p.notice")?.textContent.includes("removed"));
 console.log(`removing one: ${await text(page, "p.notice")}; passkeys: ${await listed()}`);
-await page.click("form[action='/account'] button");
-await page.waitForSelector("code.password");
-const chosen = await text(page, "code.password");
-console.log(`a new password: ${await text(page, "h1")}, ${chosen.length > 12 ? "shown" : "missing"}`);
-await page.goto(at("/account"));
+// The new password is shown in a form a password manager offers to save,
+// and set only when the form is sent (senro#180). The form leaves the page
+// script alone, so the browser sends it itself and loads the answer: a page
+// whose script set `stayed` is gone afterwards.
+const proposed = async () => {
+  await page.click("form[action='/account'] button");
+  await page.waitForSelector("form[data-native] input[name=password]");
+};
+const saved = async () => {
+  await page.evaluate(() => { window.stayed = true; });
+  await Promise.all([page.waitForNavigation(), page.click("form[data-native] button")]);
+  const loaded = await page.evaluate(() => window.stayed === undefined);
+  return `${new URL(page.url()).pathname} ${await text(page, "p.notice")}; a new page: ${loaded}`;
+};
+await proposed();
+const fields = await page.$$eval("form[data-native] input:not([type=hidden])", (is) =>
+  is.map((i) => `${i.name} (${i.type}, ${i.autocomplete}, ${i.readOnly ? "read-only" : "editable"})`).join(", "));
+const chosen = await page.inputValue("input[name=password]");
+const shownAs = (await text(page, "code.password")) === chosen ? "shown" : "missing";
+console.log(`a new password: ${await text(page, "h1")}, ${shownAs}; the form holds: ${fields}`);
+await page.evaluate(() => { document.querySelector("input[name=password]").value = "mine-instead"; });
+console.log(`saving a password edited by hand: ${await saved()}`);
+await proposed();
+const kept = await page.inputValue("input[name=password]");
+console.log(`saving the one offered: ${await saved()}`);
 console.log(`still signed in after it: ${new URL(page.url()).pathname}`);
+
+// The saved password signs in, and the one refused does not.
+async function byPassword(password) {
+  // From an address of its own, as the proxy names one, so these tries
+  // count against no other visitor's limit.
+  const own = { "x-forwarded-for": "10.0.0.7" };
+  const p = await (await browser.newContext({ extraHTTPHeaders: own })).newPage();
+  await p.goto(at("/session/new"));
+  await p.fill("input[name=email]", email);
+  await p.fill("input[name=password]", password);
+  await p.click("form button:not([data-passkey])");
+  await p.waitForFunction(() => !location.pathname.startsWith("/session") ||
+    document.querySelector("p.problem:not(:empty)"));
+  const where = `${new URL(p.url()).pathname} ${await text(p, "p.problem")}`;
+  await p.context().close();
+  return where;
+}
+console.log(`signing in with the one edited by hand: ${await byPassword("mine-instead")}`);
+console.log(`signing in with the one saved: ${await byPassword(kept)}`);
 
 // Another visitor's authenticator holds a key for this site that the app
 // never kept, as a key made against another copy of the app would be.

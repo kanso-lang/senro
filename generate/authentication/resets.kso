@@ -67,11 +67,13 @@ fn offered _ _ false
 
 expired = "That link has expired or was used. Ask for another."
 
-# A new password, which the app chooses and shows once (kanso#2515), set
-# through a link that is still good. Following the link only shows a button,
-# so a mail scanner that opens links changes nothing. Setting the password
-# changes the digest, which is what retires the link and ends every sign-in
-# made with the old password.
+# A new password, which the app chooses (kanso#2515), set through a link
+# that is still good. Following the link only shows a button, so a mail
+# scanner that opens links changes nothing. The button shows the password in
+# a form a password manager offers to save, and keeps only its digest in the
+# session. Sending the form sets the digest, which is what retires the link
+# and ends every sign-in made with the old password, so a password nobody
+# saved never replaces one (senro#180).
 pub fn update req db id
   checked req db id .> (good -> chose req db id good)
 
@@ -80,19 +82,46 @@ fn chose _ _ _ false
 
 fn chose req db token true
   id = id_text (tokens/id_of token)
-  passwords/chosen .> (p -> renewed req db id p)
+  given = web/value (web/input req) "password"
+  return saving req db token id given if given != ""
+  user/find db id .> (u -> passwords/chosen .> (p -> proposed req token u p))
 
-fn renewed req db id password
-  passwords/digested password
-    .> (d -> user/update (models/as_app db) id { "digest":d })
-    .> (_ -> effect (shown req password))
+fn proposed req token u password
+  passwords/digested password .> (d -> effect (shown req token u password d))
 
-fn shown req password
+fn shown req token u password d
   heading = "Your new password"
-  page = views/password_shown_view heading password changed
-  views/answer req 200 heading page
+  path = routes/path_to "resets/update" token
+  page = views/password_shown_view heading u.email password changed path "PATCH"
+  answer = views/answer req 200 heading page
+  web/kept req answer (put (web/session req) "pending" d)
 
-changed = "Save this password in your password manager: it is shown once."
+changed = "Save it in your password manager. It takes over once saved."
+
+# The password the form sent, set when it is the one the app offered.
+fn saving req db token id given
+  pending = blank_if_none (web/session req)["pending"]
+  again = routes/path_to "resets/edit" token
+  return effect (web/redirect again unoffered) if not offered? given pending
+  user/update (models/as_app db) id { "digest":pending }
+    .> (_ -> effect (saved req))
+
+fn offered? given pending
+  passwords/matches? given pending
+
+fn saved req
+  back = web/redirect (routes/path_to "session/new") saved_told
+  web/kept req back (delete (web/session req) "pending")
+
+saved_told = "Your new password is saved. Sign in with it."
+
+unoffered = "That password was not the one offered. Ask for another."
+
+fn blank_if_none none
+  ""
+
+fn blank_if_none v
+  v
 
 # Whether `token` is good now for the account it names.
 fn checked req db token
