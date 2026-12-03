@@ -1,5 +1,5 @@
 /registration/new, using a password instead, asks for: email
-/session/new, using a password instead, asks for: email, password
+the sign-in form asks for: email, password; its address field: username webauthn; buttons: Sign in, Sign in with a passkey
 the sign-up form asks for: email
 making the account: Your account is made; We have mailed you a link to confirm your address. Follow it, then sign in with your passkey.
 the authenticator holds: 1 key, resident: true
@@ -9,6 +9,7 @@ signing in with the passkey: / nothing
 a page that asks for a sign-in: /notes
 signing in again: / nothing
 its count rose: true
+the sign-in page asks for a passkey as it loads: conditional
 the account page: Your account; names the visitor: true; passkeys: 1
 adding a passkey: Passkey added.; passkeys: 2
 removing one: Passkey removed.; passkeys: 1

@@ -230,6 +230,7 @@ script = """
       sent = form || null;
       morph(document.body, next.body);
       widgets();
+      offer();
       redrawn(form);
       sent = null;
       const asked = document.querySelector("[autofocus]");
@@ -364,7 +365,7 @@ script = """
       .split("+").join("-").split("/").join("_").split("=").join("");
     const bytes64 = (s) => Uint8Array.from(
       atob(s.split("-").join("+").split("_").join("/")), (c) => c.charCodeAt(0));
-    const passkey = async (kind, form) => \{
+    const passkey = async (kind, form, offered) => \{
       const challenge = bytes64(form.dataset.challenge || "");
       const verify = "required";
       if (kind === "create") \{
@@ -383,9 +384,14 @@ script = """
           passkey_client: url64(made.response.clientDataJSON),
           passkey_data: url64(made.response.attestationObject) };
       }
-      const used = await navigator.credentials.get(\{ publicKey: \{
+      const asked = \{ publicKey: \{
         challenge, rpId: location.hostname, userVerification: verify,
-      } });
+      } };
+      if (offered) \{
+        asked.mediation = "conditional";
+        asked.signal = offered.signal;
+      }
+      const used = await navigator.credentials.get(asked);
       return \{ passkey_id: used.id,
         passkey_client: url64(used.response.clientDataJSON),
         passkey_data: url64(used.response.authenticatorData),
@@ -400,6 +406,7 @@ script = """
       const fields = new FormData(form, e.submitter);
       const kind = e.submitter && e.submitter.dataset.passkey;
       if (kind) \{
+        if (offering) offering.abort();
         const said = form.querySelector("[data-passkey-said]");
         passkey(kind, form).then((answer) => \{
           for (const [k, v] of Object.entries(answer)) fields.set(k, v);
@@ -606,6 +613,39 @@ script = """
       });
     };
     widgets();
+
+    // A sign-in form whose address field is marked `autocomplete="username
+    // webauthn"` offers the browser's saved passkeys in that field's
+    // autofill, where the browser can (conditional mediation). Choosing one
+    // signs in as the form's passkey button does, with no button pressed.
+    // The offer is withdrawn before the button asks for a passkey itself, and
+    // made again for each page that has such a form.
+    let offering = null;
+    const offer = async () => \{
+      if (offering) offering.abort();
+      offering = null;
+      const field = document.querySelector(
+        "form[data-challenge] input[autocomplete~=webauthn]");
+      const able = window.PublicKeyCredential &&
+        PublicKeyCredential.isConditionalMediationAvailable;
+      if (!field || !able || !(await able.call(PublicKeyCredential))) return;
+      const form = field.form;
+      const mine = new AbortController();
+      offering = mine;
+      let answer;
+      try \{
+        answer = await passkey("get", form, mine);
+      } catch (e) \{
+        return;
+      }
+      if (offering !== mine) return;
+      offering = null;
+      const fields = new FormData(form);
+      for (const [k, v] of Object.entries(answer)) fields.set(k, v);
+      fields.delete("password");
+      sent_form(form, new URL(form.action), fields);
+    };
+    offer();
 
     // When a request anywhere changes what the app stores, the server says so
     // on this stream, and the page fetches itself again.
