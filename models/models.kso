@@ -39,6 +39,12 @@ type unique_index
   table
   columns
 
+type repointed
+  table
+  field
+  parent
+  by
+
 type column_def
   name
   kind
@@ -149,6 +155,15 @@ pub fn add_unique_index table name:string
 
 pub fn add_unique_index table names
   unique_index table names
+
+# The column `field` of `table` named a row of `parent` by that row's `by`,
+# and names it by its id from now on: each value that matches a `parent`
+# row's `by` becomes that row's id, written as text, and a value that
+# matches none is left as it was. A column that named an account by its
+# address comes to name it by its id this way, as sessions do (kanso#2523).
+# The column keeps its type, so the schema is as it was.
+pub fn repoint table field parent by
+  repointed table field parent by
 
 # A row's value for `name`, or "" when the row has no such column: what a
 # model's reader passes to its constructor for each field.
@@ -375,6 +390,9 @@ fn applied schema _:foreign_key
   schema
 
 fn applied schema _:unique_index
+  schema
+
+fn applied schema _:repointed
   schema
 
 fn held schema table
@@ -1323,7 +1341,11 @@ fn destroy_found viewer db model row
   table = table_of model["table"]
   pg/delete_by_id db table "{id_of row}" .> (_ -> effect was)
 
+# An id that is no whole number names no row, as the address an old session
+# named its viewer by does not (kanso#2523), so it is not asked of Postgres,
+# which would refuse it.
 fn read model db id
+  return effect none if not integer? id
   cols = column_list model["columns"]
   pg/row_by_id db (table_of model["table"]) cols id .> (r -> effect r.rows[1])
 
@@ -1533,6 +1555,12 @@ fn statement_of c:foreign_key
   adding = "alter table {c.table} add constraint {named}"
   keyed = "{adding} foreign key ({c.column}) {cascades}"
   "do $$ begin if not exists ({asked}) then {keyed}; end if; end $$"
+
+fn statement_of c:repointed
+  p = c.parent
+  t = c.table
+  matched = "from {p} where {p}.{c.by} = {t}.{c.field}"
+  "update {t} set {c.field} = {p}.id::text {matched}"
 
 fn statement_of c:unique_index
   named = "{c.table}_{text/join c.columns "_"}_unique"

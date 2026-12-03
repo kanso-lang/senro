@@ -1,4 +1,4 @@
-takes email held_keys challenge notice
+takes email asked held_keys challenge notice
 div.row.justify-content-center
   div.col-md-8.col-lg-6
     h1.mb-4 Your account
@@ -19,6 +19,15 @@ div.row.justify-content-center
       input type="hidden" name="email" value=email
       button.btn.btn-primary data-passkey="create" Add a passkey on this device
       p.problem data-passkey-said="said"
+    h2.h4.mb-3 Address
+    if asked != ""
+      p.text-secondary A link to confirm {asked} is in its inbox. Your address changes once it is followed.
+    form.mb-5 method="post" action=(path_to "address/update")
+      input type="hidden" name="_method" value="PATCH"
+      div.mb-3
+        label.form-label for="new_email" New address
+        input.form-control id="new_email" type="email" name="email" autocomplete="email" required="required"
+      button.btn.btn-outline-secondary Send a link to confirm it
     h2.h4.mb-3 Password
     p.text-secondary A new password is chosen for you. It takes over once saved.
     form method="post" action=(path_to "account/update")

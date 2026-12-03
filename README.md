@@ -202,9 +202,11 @@ the note without choosing a file keeps the one it has.
 `authentication` adds accounts, as Rails 8's authentication generator does,
 with a sign-up page as Devise's registerable adds. It writes a `users` table
 of addresses, each held by one account, and password digests, `user`
-(its model), a `credentials` table of passkeys, `registration` (/registration/new), `session` (signing in at
-/session/new and out with DELETE /session), `resets` (a lost password),
-`confirmations` and `unlocks`, with their views. `account_mailer` sends
+(its model), a `credentials` table of passkeys, `registration`
+(/registration/new), `session` (signing in at /session/new and out with
+DELETE /session), `account` and `address` (the signed-in account's own
+page), `resets` (a lost password), `confirmations` and `unlocks`, with
+their views. `account_mailer` sends
 the signed links the last three follow: a reset link is good for fifteen
 minutes, a confirmation or an unlock for a day. An account signs in once
 the link mailed at sign-up has confirmed its address, and five wrong
@@ -273,6 +275,21 @@ widget, and an answer Cloudflare does not take for a person's is asked
 again (`bots`). An account nobody confirms is removed a day after it was
 made, with its passkeys (`unconfirmed_job`), so an address someone else
 signed up with is free again for the person who holds it.
+
+A session names its account by id, and `web/viewer` answers that id, so an
+account's address can change without ending a sign-in or orphaning what
+the account owns (kanso#2523). The account page (`account`, /account)
+lists the passkeys, adds one from this device and removes one, asks for a
+new password, and asks for a new address, as Devise's reconfirmable does.
+`address` (PATCH /address) keeps the new address in
+`users.unconfirmed_email` and mails a link to it. The account signs in with
+its old address until the link is followed, so a mistyped address locks
+nobody out; `confirmations` then makes the new address the account's. The
+link is bound to both addresses, so it works once, and not at all once
+another address is asked for. An app made before senro 0.8.0 adds the
+column with a migration and takes the new `session`, `account`,
+`credentials`, `confirmations`, `address` and `account_mailer`, and its
+open sessions, which named the address, end once.
 
 The files are copied from `generate/authentication`, which
 holds them as an app two directories below senro would.
@@ -633,6 +650,15 @@ handed the event's `detail` as text (kata/README.md, Components).
   the last column, as Rails' `scope` puts it on the attribute it validates.
   A column whose kind says `unique`, and a unique index or constraint in
   `schema.sql`, count the same way.
+  `models/repoint table column parent by` moves data rather than the schema:
+  a column that named a row of `parent` by its `by` names it by its id from
+  then on. Each value that matches a parent row's `by` becomes that row's
+  id, written as text, and a value that matches none is left alone. An app
+  whose `owner` columns held the owner's address moves them to ids this way,
+  once sessions name the viewer by id (kanso#2523):
+  `models/repoint "albums" "owner" "users" "email"`. A model's `find` given
+  an id that is no whole number, as an old session's address is, finds no
+  row.
   An app whose
   migrations need SQL the fold cannot read, such as a trigger, checks in
   `pg_dump --schema-only` output as `schema.sql` beside its entry, and the

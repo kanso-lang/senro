@@ -1,0 +1,51 @@
+import "../../../models"
+import "../../../pg"
+import "std/list"
+
+# An albums table whose `owner` named an account by its address comes to
+# name it by its id, as sessions do (kanso#2523). Each owner that matches an
+# account's address becomes that account's id, an owner that matches none is
+# left as it was, and the migration runs once, so a second start changes
+# nothing.
+fresh = """
+  drop schema if exists senro_spec cascade;
+  create schema senro_spec;
+  set search_path to senro_spec
+"""
+
+users = models/create_table "users" [(models/column "email" "text")]
+
+albums = models/create_table "albums" [
+  (models/column "title" "text")
+  (models/column "owner" "text not null default ''")
+]
+
+repointed = models/repoint "albums" "owner" "users" "email"
+
+seeded = """
+  insert into users (email) values ('ada@example.test'), ('eve@example.test');
+  insert into albums (title, owner) values
+    ('first', 'eve@example.test'), ('second', 'ada@example.test'),
+    ('third', 'gone@example.test'), ('fourth', '')
+"""
+
+owners = """
+  select string_agg(title || '=' || owner, ' ' order by id) as owners
+  from albums
+"""
+
+made = [users albums]
+
+# An owner that names an address again after the migration ran, which a
+# second start must leave alone.
+moved_back = "update albums set owner = 'eve@example.test' where id = 1"
+
+pg/connect "127.0.0.1" 54329 "postgres" "postgres" ""
+  .> (db -> pg/run db fresh .> (_ -> db))
+  .> (db -> models/migrated db "shop" made)
+  .> (db -> pg/run db seeded .> (_ -> db))
+  .> (db -> models/migrated db "shop" (list/concat made [repointed]))
+  .> (db -> pg/query db owners [] .> (r -> print r.rows) .> (_ -> db))
+  .> (db -> pg/run db moved_back .> (_ -> db))
+  .> (db -> models/migrated db "shop" (list/concat made [repointed]))
+  .> (db -> pg/query db owners [] .> (r -> print r.rows) .> (_ -> db))

@@ -210,6 +210,26 @@ async function byPassword(password) {
 console.log(`signing in with the one edited by hand: ${await byPassword("mine-instead")}`);
 console.log(`signing in with the one saved: ${await byPassword(kept)}`);
 
+// A new address, asked for on the account page and confirmed by the link
+// mailed to it (kanso#2523). The visitor stays signed in throughout, and
+// the page names the new address once the link is followed.
+const moved = `moved-${Date.now()}@example.test`;
+const masked = (t) => t.replaceAll(moved, "<new>");
+await page.goto(at("/account"));
+await page.fill("form[action='/address'] input[name=email]", moved);
+const mailsBefore = mails().length;
+await page.click("form[action='/address'] button");
+await page.waitForSelector("p.notice");
+console.log(`asking for a new address: ${masked(await text(page, "p.notice"))}`);
+const reconfirm = await mailTo(moved, mailsBefore);
+await page.goto(at(new URL(reconfirm.match(/^(http:\/\/\S+\/edit)\r$/m)[1]).pathname));
+await page.click("form button");
+await page.waitForSelector("p.notice");
+console.log(`following its link: ${await text(page, "p.notice")}`);
+await page.goto(at("/account"));
+const renamed = (await text(page, "p.text-secondary")) === `Signed in as ${moved}`;
+console.log(`the account page then: ${new URL(page.url()).pathname}; names the new address: ${renamed}`);
+
 // Another visitor's authenticator holds a key for this site that the app
 // never kept, as a key made against another copy of the app would be.
 const stranger = await visitor();

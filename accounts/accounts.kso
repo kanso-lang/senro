@@ -38,11 +38,13 @@ type found
 
 # The columns an accounts table holds for this module, each a name and what
 # Postgres is told of it: the moment the address was confirmed, which an
-# app's sign-in reads into `active`, and what `attempt` writes. `senro
+# app's sign-in reads into `active`, an address asked for and not yet
+# confirmed, and what `attempt` writes. `senro
 # generate authentication` writes them into the migration that makes
 # `users`.
 pub columns = [
   ["confirmed" blank]
+  ["unconfirmed_email" blank]
   ["failures" "integer not null default 0"]
   ["locked" blank]
   ["sign_in_count" "integer not null default 0"]
@@ -153,6 +155,16 @@ pub fn confirm_token req id email t
 
 pub fn confirms? req token email confirmed t
   tokens/valid? "confirm" req token (confirm_bound email confirmed) t
+
+# A new address, asked for from the account page, is confirmed by a link
+# mailed to it, as Devise's reconfirmable does. The link is bound to the
+# address asked for and the one the account has, so it works once, and not
+# at all once another address is asked for.
+pub fn reconfirm_token req id asked email t
+  tokens/made "reconfirm" req id (confirm_bound asked email) t day
+
+pub fn reconfirms? req token asked email t
+  tokens/valid? "reconfirm" req token (confirm_bound asked email) t
 
 pub fn unlock_token req id stamp t
   tokens/made "unlock" req id stamp t day

@@ -1,0 +1,45 @@
+import "../../models"
+import "../../web"
+import "./account_mailer"
+import "./user"
+import "std/io"
+import "std/net/http"
+import "std/text"
+
+# A new address for the signed-in account, as Devise's reconfirmable takes
+# one. The account page sends it here, and a link to confirm it is mailed
+# to the new address (`confirmations`). The account signs in with its old
+# address until the link is followed, so a mistyped address locks nobody
+# out. It is a singular resource, /address, found by the viewer the session
+# names (kanso#2523).
+pub fn update req db
+  email = text/lowercase (text/trim (web/value (web/input req) "email"))
+  user/find db (web/viewer req) .> (u -> asked req db u email)
+
+fn asked _ _ none _
+  effect http/not_found
+
+fn asked req db u email
+  user/find_by db "email" email
+    .> (held -> checked req db u email (held != none))
+
+fn checked req db u email taken
+  found = models/problems [
+    (models/email_address "email" email)
+    (models/rule "email" (email == u.email) "That is the address you have.")
+    (models/rule "email" taken "That address has an account.")
+  ]
+  return effect (back found["email"]) if models/problems? found
+  user/update (models/as_app db) "{u.id}" { "unconfirmed_email":email }
+    .> (_ -> account_mailer/reconfirmation req db "{u.id}" email u.email)
+    .? (f -> io/write_err "no reconfirmation mail: {f.reason}\n")
+    .> (_ -> effect (back (mailed_to email)))
+
+fn back none
+  back ""
+
+fn back told
+  web/redirect "/account" told
+
+fn mailed_to email
+  "We have mailed a link to {email}. Your address changes once it is followed."

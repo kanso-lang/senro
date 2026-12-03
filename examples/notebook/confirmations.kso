@@ -7,16 +7,19 @@ import "./user"
 import "./views"
 import "std/time"
 
-# An account whose address a good token would confirm.
+# An account whose address a good token would confirm: the address it was
+# made with, or a new one it asked for (`changing`).
 type unconfirmed
   id
   email
+  changing
 
 # The link in a confirmation mail leads here, as Devise's confirmable sends
-# it. Following it shows a button, and the button confirms the address: a
-# GET changes nothing, so a mail scanner that fetches every link it sees
-# confirms nobody. The `id` the member routes take is the token
-# `account_mailer/confirmation` sent.
+# it, and so does the link that confirms a new address, as its
+# reconfirmable sends that one (`address`). Following it shows a button,
+# and the button confirms the address: a GET changes nothing, so a mail
+# scanner that fetches every link it sees confirms nobody. The `id` the
+# member routes take is the token `account_mailer` sent.
 pub without_sign_in = ["edit" "update"]
 
 pub fn edit req db id
@@ -39,11 +42,30 @@ fn confirmed _ none
   to_sign_in stale
 
 fn confirmed db u
+  return changed db u if u.changing
   time/now
     .> (t -> user/update (models/as_app db) u.id { "confirmed":"{t}" })
     .> (_ -> to_sign_in confirmed_notice)
 
 confirmed_notice = "Your address is confirmed. Sign in with it."
+
+# A new address replaces the old one, unless another account has taken it
+# since it was asked for. Sessions name the account by id, so every
+# sign-in stands (kanso#2523).
+fn changed db u
+  user/find_by db "email" u.email .> (other -> moved db u (other != none))
+
+fn moved _ _ true
+  to_sign_in taken
+
+fn moved db u false
+  changes = { "email":u.email "unconfirmed_email":"" }
+  user/update (models/as_app db) u.id changes
+    .> (_ -> to_sign_in changed_notice)
+
+taken = "That address has an account now. Ask for another from your account."
+
+changed_notice = "Your address is changed. Sign in with it from now on."
 
 # The account a token confirms now, or none when the token is no good for
 # the account it names.
@@ -57,7 +79,10 @@ fn checked _ _ _ none _
 
 fn checked req token id u t
   good = accounts/confirms? req token u.email u.confirmed t
-  if good (unconfirmed id u.email) none
+  return unconfirmed id u.email false if good
+  asked = u.unconfirmed_email
+  changes = asked != "" and accounts/reconfirms? req token asked u.email t
+  if changes (unconfirmed id asked true) none
 
 fn id_text none
   "0"
