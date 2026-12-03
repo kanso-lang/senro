@@ -1732,7 +1732,9 @@ fn said v
   v
 
 # Who the session says is signed in: the id an app kept under "viewer" when
-# it signed them in (`signed_in`), or "" for a visitor who has not been.
+# it signed them in (`signed_in`), as text, or "" for a visitor who has not
+# been. A session kept by senro 0.8.0's passkey sign-in holds the id as a
+# number, and reads as the same text, so it needs no sign-in again.
 pub fn viewer req
   signed_as (session req)["viewer"]
 
@@ -1740,7 +1742,7 @@ fn signed_as none
   ""
 
 fn signed_as v
-  v
+  "{v}"
 
 # The response to `req`, signing `id` in: the session the next request reads
 # names them as its viewer, beside whatever else `held` keeps, until

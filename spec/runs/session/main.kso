@@ -63,6 +63,14 @@ number_in = cookies/sealed_from (http/rendered by_number)
 
 as_number = web/viewer (cookies/asked_at number_in (began + day) secret)
 
+# A session kept before that, whose viewer is the number itself, as senro
+# 0.8.0's passkey sign-in kept it, is read as the same text.
+kept_number = web/kept signing plain { "since":"{began}" "viewer":7 }
+
+old_number_in = cookies/sealed_from (http/rendered kept_number)
+
+as_old_number = web/viewer (cookies/asked old_number_in secret)
+
 print "kept: {web/session (cookies/asked value secret)}"
 print "another secret: {web/session (cookies/asked value "not the app's")}"
 print "map changed: {web/session (cookies/asked (cookies/forged value) secret)}"
@@ -77,3 +85,4 @@ print "and with a notice: {cookies/attributes_of (http/rendered noticed)}"
 print "signed out: {cookies/attributes_of (http/rendered gone)}"
 print "and forgets: {web/signed_out back}"
 print "signed in by a number, named as text: {as_number == "7"}"
+print "kept as a number before, read as text: {as_old_number == "7"}"
