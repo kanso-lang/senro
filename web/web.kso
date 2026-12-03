@@ -1744,7 +1744,9 @@ fn signed_as v
 
 # The response to `req`, signing `id` in: the session the next request reads
 # names them as its viewer, beside whatever else `held` keeps, until
-# `session_days` after `req` arrived.
+# `session_days` after `req` arrived. The viewer is written as text whether
+# `id` was a number or text, so a policy's `owner == viewer` holds however
+# the app found the account.
 #
 # The sign-in rests on `bound`, the account's password digest in the
 # guestbook. The session keeps an HMAC of it rather than the value itself,
@@ -1752,7 +1754,7 @@ fn signed_as v
 # with what the account holds at each gated action.
 pub fn signed_in req r held id bound
   since = said req.headers["senro-at"]
-  viewing = put (put held "viewer" id) "since" since
+  viewing = put (put held "viewer" "{id}") "since" since
   seen = put viewing "seen" since
   kept req r (put seen "bound" (fingerprint req.secret bound))
 

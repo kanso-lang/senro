@@ -6,7 +6,8 @@ import "std/net/http"
 # cookie; a cookie signed under another secret, or one whose map was changed
 # after signing, reads as an empty session.
 #
-# A sign-in lasts fourteen days from the request that made it. The session
+# A sign-in lasts fourteen days from the request that made it, and names its
+# viewer as text, whatever the app signed them in with. The session
 # read a day later still names the viewer; read fifteen days later, or before
 # it began, it has forgotten them and kept its notice. A request the server
 # did not stamp has no age to measure.
@@ -53,6 +54,15 @@ noticed = web/kept bare plain (put back "flash" "thanks")
 
 gone = web/kept bare plain (web/signed_out back)
 
+# An account signed in by its id as a number, as a passkey's sign-in finds
+# it, is named by the same text as one signed in by the id written out, so
+# an `owner == viewer` policy holds for both (kanso#2523).
+by_number = web/signed_in signing plain held 7 ""
+
+number_in = cookies/sealed_from (http/rendered by_number)
+
+as_number = web/viewer (cookies/asked_at number_in (began + day) secret)
+
 print "kept: {web/session (cookies/asked value secret)}"
 print "another secret: {web/session (cookies/asked value "not the app's")}"
 print "map changed: {web/session (cookies/asked (cookies/forged value) secret)}"
@@ -66,3 +76,4 @@ print "lasting: {cookies/attributes_of (http/rendered remembered)}"
 print "and with a notice: {cookies/attributes_of (http/rendered noticed)}"
 print "signed out: {cookies/attributes_of (http/rendered gone)}"
 print "and forgets: {web/signed_out back}"
+print "signed in by a number, named as text: {as_number == "7"}"

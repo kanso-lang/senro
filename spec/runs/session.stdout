@@ -11,3 +11,4 @@ lasting: Path=/; HttpOnly; SameSite=Lax; Max-Age=1209600
 and with a notice: Path=/; HttpOnly; SameSite=Lax; Max-Age=1209600
 signed out: Path=/; HttpOnly; SameSite=Lax
 and forgets: { "flash":"hello" }
+signed in by a number, named as text: true
