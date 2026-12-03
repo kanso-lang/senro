@@ -19,4 +19,7 @@ saving the one offered: /account Your new password is saved.; a new page: true
 still signed in after it: /account
 signing in with the one edited by hand: /session That address and password do not match.
 signing in with the one saved: / nothing
+asking for a new address: We have mailed a link to <new>. Your address changes once it is followed.
+following its link: Your address is changed. Sign in with it from now on.
+the account page then: /account; names the new address: true
 a key the app never kept: That passkey is not one this app knows.

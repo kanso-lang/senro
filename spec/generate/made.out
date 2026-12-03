@@ -41,6 +41,7 @@
   change spec/notebook/main.kso
   create spec/notebook/account.kso
   create spec/notebook/account_mailer.kso
+  create spec/notebook/address.kso
   create spec/notebook/confirmations.kso
   create spec/notebook/credential.kso
   create spec/notebook/credentials.kso

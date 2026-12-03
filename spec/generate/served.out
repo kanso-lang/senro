@@ -45,6 +45,17 @@ changed by nothing: {"created_at":"T","id":N,"minutes":50,"title":"Dune","update
 the readings: [{"created_at":"T","id":N,"minutes":50,"title":"Dune","updated_at":"T"},{"created_at":"T","id":N,"minutes":30,"title":"Emma","updated_at":"T"}]
 removed: 204
 read again: 404
+asking for the address it has: 303 to /account That is the address you have.
+asking for one that is no address: 303 to /account Give an email address.
+asking for a new one: 303 to /account We have mailed a link to <new>. Your address changes once it is followed.
+the account page then: is in its inbox
+the new address before its link is followed: 422
+its page: 200
+following it: 303 to /session/new Your address is changed. Sign in with it from now on.
+the link again: 303 to /session/new That link has expired or was used. Sign in to have it sent again.
+this browser is still signed in: 200 
+the old address: 422
+the new one: 303
 signing out: 303 to /session/new
 the notes then: 303 /session/new
 a wrong password: 422

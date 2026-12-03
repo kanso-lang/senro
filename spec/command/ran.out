@@ -15,6 +15,7 @@
   run  cd blog && npm install && senro js install
   create ./account.kso
   create ./account_mailer.kso
+  create ./address.kso
   create ./confirmations.kso
   create ./credential.kso
   create ./credentials.kso

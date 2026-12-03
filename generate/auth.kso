@@ -14,6 +14,7 @@ import "std/text"
 pub copied = [
   "account.kso"
   "account_mailer.kso"
+  "address.kso"
   "confirmations.kso"
   "credential.kso"
   "credentials.kso"
@@ -38,6 +39,7 @@ pub copied = [
 # which a derivation reads only when the entry names them.
 imported = [
   "account"
+  "address"
   "confirmations"
   "credential"
   "credentials"

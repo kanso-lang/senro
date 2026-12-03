@@ -60,6 +60,29 @@ fn confirm_letter email link
   ]
   mail/composed sender email "Confirm your address" (text/join lines "\n")
 
+# A link to confirm a new address, mailed to that address, which
+# `accounts/reconfirm_token` signs. It lasts a day and works once.
+pub fn reconfirmation req db id asked email
+  time/now
+    .> (t -> mail/url_for (reconfirm_path req id asked email t))
+    .> (link -> mail/delivered_later db (reconfirm_letter asked link))
+
+fn reconfirm_path req id asked email t
+  token = accounts/reconfirm_token req id asked email t
+  routes/path_to "confirmations/edit" token
+
+fn reconfirm_letter asked link
+  lines = [
+    "Someone asked to sign in to their account with this address."
+    ""
+    "Confirm it here, within a day, and it becomes the account's:"
+    ""
+    link
+    ""
+    "If it was not you, there is nothing to do: the account is unchanged."
+  ]
+  mail/composed sender asked "Confirm your new address" (text/join lines "\n")
+
 # A link to unlock an account that too many wrong passwords locked, which
 # `accounts/unlock_token` signs over the moment of the lock. It lasts a day
 # and works once.

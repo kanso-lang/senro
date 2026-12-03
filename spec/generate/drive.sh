@@ -157,6 +157,30 @@ echo "removed: $(c -o /dev/null -w "%{http_code}" -X DELETE "$one")"
 echo "read again: $(c -o /dev/null -w "%{http_code}" "$one")"
 c -o /dev/null -X DELETE "$other"
 
+# A new address, asked for from the account page (kanso#2523). A link is
+# mailed to it, and until it is followed the account signs in with the old
+# address. Once it is, the new address signs in and the old one does not,
+# and this browser's sign-in stands, since the session names the account by
+# its id. The sign-ins here come from an address of their own, so they
+# spend none of the run's tries.
+moved="moved-$(date +%s%N)@notebook.test"
+noted() { c "$at/account" | grep -o '<p class="notice">[^<]*' | sed 's/.*>//' | sed "s|$moved|<new>|"; }
+via() { curl -s --interface 127.0.0.4 -o /dev/null -w "%{http_code}" -d "email=$1" --data-urlencode "password=$2" "$at/session"; }
+echo "asking for the address it has: $(sent /address "_method=PATCH&email=$email") $(noted)"
+echo "asking for one that is no address: $(sent /address "_method=PATCH&email=nobody") $(noted)"
+echo "asking for a new one: $(sent /address "_method=PATCH&email=$moved") $(noted)"
+echo "the account page then: $(c "$at/account" | grep -o 'is in its inbox')"
+echo "the new address before its link is followed: $(via "$moved" "$password1")"
+was=$email
+email=$moved
+change=$(linked "Confirm your new address")
+echo "its page: $(c -o /dev/null -w "%{http_code}" "$at$change")"
+echo "following it: $(sent "${change%/edit}" "_method=PATCH") $(told)"
+echo "the link again: $(sent "${change%/edit}" "_method=PATCH") $(told)"
+echo "this browser is still signed in: $(asked "$at/account")"
+echo "the old address: $(via "$was" "$password1")"
+echo "the new one: $(via "$moved" "$password1")"
+
 # Signing out, signing in with a wrong password, and a lost one.
 echo "signing out: $(sent /session "_method=DELETE")"
 echo "the notes then: $(asked "$at/notes")"
