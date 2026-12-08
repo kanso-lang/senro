@@ -38,12 +38,13 @@ type found
 
 # The columns an accounts table holds for this module, each a name and what
 # Postgres is told of it: the moment the address was confirmed, which an
-# app's sign-in reads into `active`, an address asked for and not yet
-# confirmed, and what `attempt` writes. `senro
-# generate authentication` writes them into the migration that makes
-# `users`.
+# app's sign-in reads into `active`, the moment the last link to confirm it
+# was mailed, an address asked for and not yet confirmed, and what `attempt`
+# writes. `senro generate authentication` writes them into the migration
+# that makes `users`.
 pub columns = [
   ["confirmed" blank]
+  ["confirmation_sent_at" blank]
   ["unconfirmed_email" blank]
   ["failures" "integer not null default 0"]
   ["locked" blank]

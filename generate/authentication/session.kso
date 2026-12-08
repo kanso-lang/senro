@@ -6,6 +6,7 @@ import "../../routes"
 import "../../web"
 import "./account_mailer"
 import "./credential"
+import "./unconfirmed_job"
 import "./user"
 import "./views"
 import "std/io"
@@ -115,8 +116,7 @@ fn shut req email
 
 fn unconfirmed req db email a
   first = "Confirm your address first. We have sent the link again."
-  account_mailer/confirmation req db a.id a.email
-    .? (u -> io/write_err "no confirmation mail: {u.reason}\n")
+  unconfirmed_job/mailed req db a.id a.email
     .> (_ -> opened req email (put {} (field_of req) first) 403)
 
 # Where a problem with a sign-in shows: under the password, or, on the
