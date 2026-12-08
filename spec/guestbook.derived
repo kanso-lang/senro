@@ -521,16 +521,12 @@ pub fn packed page
 # in views, by app/conventions
 pub fn answer req status title page
   framed = layout_view title page
+  kata_answered req.headers["senro-view"] req status title framed
+
+fn kata_answered none req code title page
+  html = ["content-type: text/html; charset=utf-8"]
   drawn = req.headers["senro-drawn"] == "yes"
-  kata_answered req.headers["senro-view"] drawn status title framed
-
-fn kata_answered none true code title page
-  html = ["content-type: text/html; charset=utf-8"]
-  http/respond code html (kata_shell title page)
-
-fn kata_answered none false code _ page
-  html = ["content-type: text/html; charset=utf-8"]
-  http/respond code html (wire/drawn page)
+  http/respond code html (kata_opening drawn title page)
 
 fn kata_answered _ _ code _ page
   heard = [
@@ -539,6 +535,12 @@ fn kata_answered _ _ code _ page
     "senro-view: 1"
   ]
   http/respond code heard (packed page)
+
+fn kata_opening false _ page
+  wire/drawn page
+
+fn kata_opening true title page
+  kata_shell title page
 
 fn kata_shell title page
   nothing = wire/paged "" (o _ -> o) (_ -> "")
