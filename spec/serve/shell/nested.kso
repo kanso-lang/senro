@@ -3,11 +3,12 @@ import "std/net"
 import "std/net/http"
 import "std/text"
 
-# Asks for /about as a browser opening it asks, and as the page script asks
-# once the module has loaded, and says what each answer holds: the page's
-# heading, the page's data for the module, and its content type.
+# Asks for /about as a browser opening it asks, as the page script asks
+# once the module has loaded, and as a program asks, and says what each
+# answer holds: the page's heading, the page's data for the module, and its
+# content type.
 pub fn index _ _
-  asks = ["opened" "scripted"]
+  asks = ["opened" "scripted" "fetched"]
   list/fold asks (effect []) (acc a -> acc .> (got -> told got a))
     .> (got -> effect (http/text_page (text/join got "\n")))
 
@@ -23,6 +24,10 @@ fn sent c how
     .> (raw -> net/close_conn c .> (_ -> effect raw))
 
 fn request "opened"
+  wanted = "accept: text/html\r\nsec-fetch-dest: document\r\n"
+  "GET /about HTTP/1.1\r\nhost: localhost\r\n{wanted}\r\n"
+
+fn request "fetched"
   "GET /about HTTP/1.1\r\nhost: localhost\r\naccept: text/html\r\n\r\n"
 
 fn request _

@@ -241,11 +241,20 @@ fn arrived raw t from drawn
   line = text/join path " "
   theirs = list/to_list (list/drop lines 1)
   client = proxied_for from theirs
-  said_by = if drawn "yes" "no"
+  said_by = if (drawn and navigated? theirs) "yes" "no"
   heard_as = ["senro-at: {t}" "senro-peer: {client}" "senro-query: {query}"]
   ours = push heard_as "senro-drawn: {said_by}"
   head = list/concat (list/concat [line] theirs) ours
   http/parsed "{text/join head "\r\n"}\r\n\r\n{rest}"
+
+# A browser following a link or opening an address says so in
+# Sec-Fetch-Dest. Only such a request is answered with the shell an app's
+# module draws in, since only a browser runs the page script that hands the
+# page to the module. A program asking with curl gets the page itself.
+fn navigated? lines
+  list/any? lines (l -> text/lowercase (text/trim l) == navigation)
+
+navigation = "sec-fetch-dest: document"
 
 fn proxied_for from lines
   return from if not loopback? from

@@ -141,7 +141,9 @@ await bob.waitForSelector("p.notice");
 
 // A visitor who is not signed in is offered the door and no form.
 const visitor = await (await browser.newContext()).newPage();
-await visitor.goto(at("/"));
+const opening = await (await visitor.goto(at("/"))).text();
+const arrived = opening.includes('id="senro-first"') ? "its layout and its data" : "the page";
+console.log(`the front page arrives as: ${arrived}`);
 const door = await visitor.evaluate(() => ({
   links: [...document.querySelectorAll("nav.door a")].map((a) => a.textContent).join(", "),
   form: document.querySelector("form.sign") ? "shown" : "none",
