@@ -1,0 +1,7 @@
+import "../../pg"
+
+# What the server says a session's statement timeout is. spec.sh runs this
+# with PGOPTIONS set, and the setting arrives in the startup's `options`.
+pg/connect "127.0.0.1" 54329 "postgres" "postgres" ""
+  .> (db -> pg/query db "show statement_timeout" [])
+  .> (r -> print r.rows)

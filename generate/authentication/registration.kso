@@ -1,17 +1,14 @@
 import "../../bots"
-import "../../jobs"
 import "../../models"
 import "../../passkeys"
 import "../../passwords"
 import "../../routes"
 import "../../web"
-import "./account_mailer"
 import "./credential"
+import "./unconfirmed_job"
 import "./user"
 import "./views"
-import "std/io"
 import "std/text"
-import "std/time"
 
 # Anyone may make an account, as Devise's registerable lets them, and the
 # registration is a singular resource: /registration/new and /registration.
@@ -128,20 +125,10 @@ fn made req db made:user/user password d
 fn made _ _ _ _ _
   effect web/denied
 
+# An account nobody confirms is removed a day after the last link to
+# confirm it (`unconfirmed_job`).
 fn confirming req db made
-  removed_later db made .> (_ -> mailed_link req db made)
-
-fn mailed_link req db made
-  account_mailer/confirmation req db "{made.id}" made.email
-    .? (u -> io/write_err "no confirmation mail: {u.reason}\n")
-
-# An account nobody confirms is removed a day later (`unconfirmed_job`).
-fn removed_later db made
-  args = { "id":"{made.id}" }
-  time/now .> (t -> jobs/perform_at db "unconfirmed" args (t + a_day))
-
-# A day, in the milliseconds `time/now` counts.
-a_day = 24 * 60 * 60 * 1000
+  unconfirmed_job/mailed req db "{made.id}" made.email
 
 fn shown req made password d
   heading = "Your account is made"

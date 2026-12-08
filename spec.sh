@@ -8,7 +8,8 @@
 # golden on both engines, and one with a browser module answers its events
 # natively, interpreted and as wasm; spec/runs/pages renders a page in the
 # browser module as the server rendered it; each app under spec/db, run
-# against a live Postgres, prints its golden on both engines; each app under
+# against a live Postgres, prints its golden on both engines, and PGOPTIONS
+# reaches the server (spec/options); each app under
 # spec/serve, served and asked over HTTP, answers its golden, and one logs the
 # requests as its golden holds them; each app under spec/buckets keeps its
 # files in an S3 store and answers its golden; the guestbook and the pantry, used in a
@@ -36,7 +37,7 @@ note() { echo "$1"; }
 bad() { echo "FAIL: $1"; fail=1; }
 
 note "== every module and example checks"
-for d in bots names routes models web pg kata wire objects cbor passkeys spec/held spec/wire/checked data mail jobs passwords tokens clock accounts generate senro.kso examples/guestbook examples/notebook examples/pantry examples/pg spec/lapsed/later spec/live/sessions bench/pages/data.kso bench/pages/html.kso bench/pages/shell.kso bench/pages/browser.kso; do
+for d in bots names routes models web pg kata wire objects cbor passkeys spec/held spec/wire/checked data mail jobs passwords tokens clock accounts generate senro.kso examples/guestbook examples/notebook examples/pantry examples/pg spec/lapsed/later spec/live/sessions spec/options bench/pages/data.kso bench/pages/html.kso bench/pages/shell.kso bench/pages/browser.kso; do
   if out=$("$KANSO" check "$d" 2>&1); then
     note "ok: $d"
   else
@@ -207,6 +208,21 @@ else
         printf '%s\n' "$got" | diff "$want" -
       fi
     done
+  done
+  # PGOPTIONS is what the host sets every session's settings with, as libpq
+  # reads it, and the server reports the timeout it carried.
+  for engine in native interp; do
+    flag=""; [ "$engine" = interp ] && flag="--interp"
+    got=$(cd spec/options && PGOPTIONS='-c statement_timeout=1234' "$KANSO" run . $flag 2>&1)
+    if [ "${SPEC_WRITE:-}" = 1 ] && [ "$engine" = native ]; then
+      printf '%s\n' "$got" > spec/options.out
+    fi
+    if printf '%s\n' "$got" | diff spec/options.out - >/dev/null; then
+      note "ok: PGOPTIONS reaches the server ($engine)"
+    else
+      bad "PGOPTIONS reaches the server ($engine)"
+      printf '%s\n' "$got" | diff spec/options.out -
+    fi
   done
 fi
 

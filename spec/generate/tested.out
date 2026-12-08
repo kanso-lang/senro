@@ -45,6 +45,7 @@ signing in
   is not begun by a program that fills every field
   is begun again at an address nobody confirmed for a day
   is begun again there when that account held a passkey
+  keeps an account a day from the link sent last
   with an account
     opens the app
     is over once the visitor signs out
@@ -52,6 +53,6 @@ signing in
     refuses a wrong password
     is kept once its first day is out
 
-11 examples, 0 failed
+12 examples, 0 failed
 test_signing_in ... ok
 6 passed, 0 failed
