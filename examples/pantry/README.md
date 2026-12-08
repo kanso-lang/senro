@@ -9,7 +9,7 @@ the pantry's browser module has loaded, the page arrives as data and the
 module renders it.
 
 ```
-KANSO=kanso sh browser/build.sh examples/pantry <runtime.wasm>
+KANSO=kanso sh browser/build.sh examples/pantry
 cd examples/pantry && PGHOST=127.0.0.1 PGPORT=54329 PORT=3001 kanso run .
 ```
 

@@ -4,13 +4,14 @@
 # component on it. Its rows are in bench/pages.golden, which says what each
 # one counts.
 #
-#   KANSO=...  KANSO_RUNTIME_WASM=...  KANSO_COUNT=...  sh bench/pages.sh [--write]
+#   KANSO=...  KANSO_COUNT=...  sh bench/pages.sh [--write]
 #
 # KANSO_COUNT is kanso's count_module example, built in a kanso checkout with
 # `cargo build --release --example count_module`. It runs a wasm module once
 # and reports the instructions executed, the same on every machine. The
 # server's entries are built for wasm too and counted the same way, because
-# that count can be pinned and a native one cannot.
+# that count can be pinned and a native one cannot. Each runs on the runtime
+# for wasm32 the build writes beside it.
 #
 # Without --write the rows are compared with the golden, and a difference
 # fails. With it the golden's rows are rewritten and its header kept.
@@ -18,13 +19,10 @@ set -e
 cd "$(dirname "$0")/.."
 KANSO=${KANSO:-kanso}
 golden=bench/pages.golden
-for need in KANSO_RUNTIME_WASM KANSO_COUNT; do
-  eval "set_to=\${$need:-}"
-  if [ -z "$set_to" ]; then
-    echo "bench/pages.sh: $need is not set" >&2
-    exit 2
-  fi
-done
+if [ -z "${KANSO_COUNT:-}" ]; then
+  echo "bench/pages.sh: KANSO_COUNT is not set" >&2
+  exit 2
+fi
 
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
@@ -34,6 +32,7 @@ for entry in records data payload html shell browser; do
     exit 1
   }
   mv "bench/pages/$entry.wasm" "$work/$entry.wasm"
+  mv "bench/pages/runtime.wasm" "$work/runtime.wasm"
   rm -f "bench/pages/$entry.ll"
 done
 
@@ -42,7 +41,7 @@ counted() {
   name=$1
   module=$2
   shift 2
-  "$KANSO_COUNT" "$KANSO_RUNTIME_WASM" "$work/$module.wasm" "$@" \
+  "$KANSO_COUNT" "$work/runtime.wasm" "$work/$module.wasm" "$@" \
     > "$work/$name.out" 2> "$work/$name.err" || {
     cat "$work/$name.err" >&2
     exit 1

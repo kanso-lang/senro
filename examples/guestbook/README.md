@@ -5,7 +5,7 @@ The first application senro is built for (kanso#2178). It uses `net/dial` and
 sha256's HMAC and PBKDF2 with base64, and a view kata wrote.
 
 ```
-KANSO=kanso sh browser/build.sh examples/guestbook <runtime.wasm>
+KANSO=kanso sh browser/build.sh examples/guestbook
 cd examples/guestbook
 PGHOST=127.0.0.1 PGPORT=54329 kanso run .   # a Postgres that trusts the login
 kanso derived .    # the schema and route table derived

@@ -1,5 +1,6 @@
   create spec/notebook/main.kso
   create spec/notebook/home.kso
+  create spec/notebook/browser.kso
   create spec/notebook/home_test.kso
   create spec/notebook/migrations/.keep
   create spec/notebook/views/layout.kata
