@@ -29,9 +29,9 @@
 page_bytes=9636
 state_bytes=36
 server_records_instructions=344177
-server_data_instructions=1167364
-server_html_instructions=3134878
-server_shell_instructions=1454171
+server_data_instructions=1130738
+server_html_instructions=3098252
+server_shell_instructions=1417545
 browser_start_instructions=16828
 browser_page_instructions=3671083
 browser_act_instructions=119776
