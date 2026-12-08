@@ -497,6 +497,25 @@ script = """
     {runner}
     const ran = (event, page) => module_run(runtime, app, event, page);
 
+    // An app whose module draws its pages answers a page a browser opens as
+    // its layout with nothing in it and the page's bytes in #senro-first,
+    // in base64. They are drawn here once the module has loaded, as a
+    // visit's answer is (kanso#2521).
+    ready.then(async () => \{
+      const first = document.getElementById("senro-first");
+      if (!first || !app) return;
+      const bytes = atob(first.textContent.trim());
+      const page = Uint8Array.from(bytes, (c) => c.charCodeAt(0));
+      try \{
+        const html = await ran("\\n\\n", page);
+        if (html.trim() === "") return;
+        const next = new DOMParser().parseFromString(html, "text/html");
+        morph(document.body, next.body);
+        widgets();
+        offer();
+      } catch (e) \{}
+    });
+
     // A component whose actions need the server posts its state there, with
     // the page it is on, and the server answers the same way the module
     // does. What the action changed on the server may show elsewhere on the

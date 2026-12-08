@@ -566,7 +566,7 @@ answering = """
     http/respond code heard (packed page)
 
   fn kata_shell title page
-    nothing = wire/paged none (o _ -> o) (_ -> "")
+    nothing = wire/paged "" (o _ -> o) (_ -> "")
     shell = wire/drawn (layout_view title nothing)
     data = wire/as_text (packed page)
     first = "<script type=\\"application/octet-stream\\" id=\\"senro-first\\">"

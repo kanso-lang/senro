@@ -16,3 +16,11 @@ mkdir -p "$app/public/senro"
 mv "$app/browser.wasm" "$app/public/senro/app.wasm"
 rm -f "$app/browser.ll"
 cp "$runtime" "$app/public/senro/runtime.wasm"
+# A module that draws the app's pages is marked, and the server then answers
+# a page a browser opens as its layout and the page's bytes, for the module
+# to draw (kanso#2521).
+if grep -q "browser/answer_pages" "$app/browser.kso"; then
+  : > "$app/public/senro/pages"
+else
+  rm -f "$app/public/senro/pages"
+fi
