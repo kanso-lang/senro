@@ -28,7 +28,7 @@ done
 
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
-for entry in records data payload html browser; do
+for entry in records data payload html shell browser; do
   (cd bench/pages && "$KANSO" build "$entry.kso" --wasm > "$work/$entry.build" 2>&1) || {
     cat "$work/$entry.build" >&2
     exit 1
@@ -53,6 +53,7 @@ counted() {
 records=$(counted records records)
 data=$(counted data data)
 html=$(counted html html)
+shell=$(counted shell shell)
 
 # The browser module is handed the page's bytes as the page script hands
 # them over, in a file, and an action as a click does: the component, the
@@ -88,6 +89,7 @@ state_bytes=$(wc -c < "$work/state" | tr -d ' ')
 server_records_instructions=$records
 server_data_instructions=$data
 server_html_instructions=$html
+server_shell_instructions=$shell
 browser_start_instructions=$start
 browser_page_instructions=$page
 browser_act_instructions=$act"

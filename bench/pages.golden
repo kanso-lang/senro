@@ -13,7 +13,10 @@
 #   server_records  the fifty records built and the component rendered:
 #                   what both answers below start from
 #   server_data     the page answered as data
-#   server_html     the page answered as a page
+#   server_html     the page answered as a page, in an app whose module does
+#                   not draw its pages
+#   server_shell    the page answered as its layout with nothing in it and
+#                   the page's bytes, for an app whose module draws it
 #   browser_start   the browser module run on an event it does nothing with
 #   browser_page    the module turning the page's data into the page
 #   browser_act     the module running an action: the state read, the action
@@ -28,6 +31,7 @@ state_bytes=36
 server_records_instructions=344162
 server_data_instructions=1167036
 server_html_instructions=3124718
+server_shell_instructions=1533779
 browser_start_instructions=16828
 browser_page_instructions=3670735
 browser_act_instructions=119737
