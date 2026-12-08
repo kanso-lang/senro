@@ -83,7 +83,8 @@ pub fn connect host at user database password
 
 # A session with the Postgres the environment names, as libpq reads it:
 # PGHOST, PGPORT, PGUSER, PGDATABASE and PGPASSWORD, each with libpq's
-# default when it is unset or empty. An app that connects this way runs
+# default when it is unset or empty, and PGOPTIONS, which every session
+# sends. An app that connects this way runs
 # against whatever database its host sets, with nothing to edit.
 pub from_env = os/env "PGHOST" .> (h -> port_from (or_default h "127.0.0.1"))
 
@@ -298,8 +299,15 @@ pub fn close s
   net/write s.conn (text/to_bytes (framed 88 []))
     .> (_ -> net/close_conn s.conn)
 
+# PGOPTIONS is sent as the startup's `options`, as libpq sends it, so the
+# host can set what every session runs under, a statement timeout among
+# them, with nothing in the app to edit.
 fn started c user database password
-  wanted = list/concat (setting "user" user) (setting "database" database)
+  os/env "PGOPTIONS" .> (o -> began c user database password (or_default o ""))
+
+fn began c user database password options
+  named = list/concat (setting "user" user) (setting "database" database)
+  wanted = list/concat named (options_of options)
   body = list/concat (be32 196608) (list/concat wanted [0])
   net/write c (text/to_bytes (list/concat (be32 (length body + 4)) body))
     .> (_ -> replies c opened?)
@@ -307,6 +315,12 @@ fn started c user database password
 
 fn setting name value
   list/concat (cstring name) (cstring value)
+
+fn options_of ""
+  []
+
+fn options_of options
+  setting "options" options
 
 # A startup ends at ReadyForQuery, at an error, or at a request for a
 # password this client cannot answer yet.
