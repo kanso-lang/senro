@@ -272,9 +272,16 @@ person never sees, `website`; a program that fills every field fills it,
 and is answered as if its account were made, with nothing made and nothing
 mailed. With Cloudflare Turnstile's keys set, both forms also show its
 widget, and an answer Cloudflare does not take for a person's is asked
-again (`bots`). An account nobody confirms is removed a day after it was
-made, with its passkeys (`unconfirmed_job`), so an address someone else
-signed up with is free again for the person who holds it.
+again (`bots`). An account nobody confirms is removed a day after the last
+link to confirm it was mailed, with its passkeys (`unconfirmed_job`), so
+an address someone else signed up with is free again for the person who
+holds it. `unconfirmed_job/mailed` sends every such link, at sign-up and at
+a sign-in before the address is confirmed. It keeps the moment in
+`users.confirmation_sent_at`, as Devise's confirmable does, and queues the
+removal with the same moment, so a job an earlier link queued leaves the
+account to the newest one. An app made before senro 0.9.0 adds the column
+with a migration and takes the new `unconfirmed_job`, `registration` and
+`session`.
 
 A session names its account by id, and `web/viewer` answers that id, so an
 account's address can change without ending a sign-in or orphaning what

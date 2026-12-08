@@ -1,23 +1,54 @@
+import "../../jobs"
 import "../../models"
+import "./account_mailer"
 import "./user"
+import "std/io"
 import "std/text"
+import "std/time"
 
-# An account whose address nobody has confirmed a day after it was made is
-# removed, and its passkeys with it, since the foreign key on `credentials`
-# cascades. The address is then free again for the person who holds it.
-# `registration` queues this job, a day out, for each account it makes
-# (`jobs/perform_at`). `id` names the account, so an account made again at
+# An account whose address nobody has confirmed a day after the last link
+# to confirm it was mailed is removed, and its passkeys with it, since the
+# foreign key on `credentials` cascades. The address is then free again for
+# the person who holds it. Each link is mailed by `mailed`, which keeps the
+# moment in `confirmation_sent_at`, as Devise's confirmable keeps it, and
+# queues this job a day out (`jobs/perform_at`) carrying the same moment. A
+# link sent again moves the moment on, so the job an earlier link queued
+# finds a newer link was sent and leaves the account, and the newest job
+# decides. A job queued before links were stamped carries none, and finds
+# none on the account. `id` names the account, so an account made again at
 # the same address is not the one removed.
 pub fn perform db args
   id = or_zero (text/to_int (or_blank args["id"]))
-  user/find db id .> (u -> removed db u)
+  sent = or_blank args["sent"]
+  user/find db id .> (u -> removed db u sent)
 
-fn removed _ none
+fn removed _ none _
   effect ""
 
-fn removed db u
+fn removed db u sent
   return effect "" if u.confirmed != ""
+  return effect "" if u.confirmation_sent_at != sent
   user/destroy (models/as_app db) u.id
+
+# A link to confirm the address of the account `id`, mailed to `email` now,
+# with the account kept a day from now. A failure to queue the letter goes
+# to standard error, and the worker logs a failure to send.
+pub fn mailed req db id email
+  time/now
+    .> (t -> stamped db id t)
+    .> (t -> jobs/perform_at db "unconfirmed" (args_of id t) (t + a_day))
+    .> (_ -> account_mailer/confirmation req db id email)
+    .? (f -> io/write_err "no confirmation mail: {f.reason}\n")
+
+fn args_of id t
+  { "id":id "sent":"{t}" }
+
+fn stamped db id t
+  sent = { "confirmation_sent_at":"{t}" }
+  user/update (models/as_app db) id sent .> (_ -> effect t)
+
+# A day, in the milliseconds `time/now` counts.
+a_day = 24 * 60 * 60 * 1000
 
 fn or_blank none
   ""

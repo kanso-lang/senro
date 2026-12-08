@@ -31,6 +31,7 @@ test_signing_in = describe "signing in" [
   it "is not begun by a program that fills every field" trapped
   it "is begun again at an address nobody confirmed for a day" lapsed
   it "is begun again there when that account held a passkey" lapsed_keyed
+  it "keeps an account a day from the link sent last" kept_longer
   context "with an account" [
     before joined
     it "opens the app" opened
@@ -78,6 +79,34 @@ fn held_one v 1
 
 fn held_one _ n
   err "the account holds {n} passkeys"
+
+# A sign-in before the address is confirmed mails the link again, and the
+# job the sign-up queued leaves the account to the newer link's job, which
+# removes it.
+fn kept_longer v
+  signed_up v address
+    .> (m -> visit/post m.visit "/session" (account_of m))
+    .> (v -> jobs/queued_on v.db jobs/default_queue .> (q -> split_run v q))
+    .> (s -> effect (expect s . to (equal "kept, then gone")))
+
+# `jobs/queued_on` lists the newest first.
+fn split_run v queued
+  early = list/to_list (list/drop queued 1)
+  ran v early .> (_ -> held v) .> (kept -> last_run v queued kept)
+
+fn last_run v queued kept
+  ran v [queued[1]]
+    .> (_ -> held v)
+    .> (later -> effect "{word kept}, then {word later}")
+
+fn held v
+  user/find_by v.db "email" address .> (u -> effect (u != none))
+
+fn word true
+  "kept"
+
+fn word false
+  "gone"
 
 # A confirmed account outlasts that job: its address is still held.
 fn kept v
