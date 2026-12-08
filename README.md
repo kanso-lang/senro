@@ -795,7 +795,10 @@ handed the event's `detail` as text (kata/README.md, Components).
   expects, and checks its certificate against the machine's trusted roots
   (`SSL_CERT_FILE` names others). `pg/from_env` connects as libpq would,
   from `PGHOST`, `PGPORT`, `PGUSER`, `PGDATABASE` and `PGPASSWORD`, with
-  libpq's defaults for any that are unset.
+  libpq's defaults for any that are unset. Every session sends `PGOPTIONS`
+  as libpq does, so a host sets what the sessions run under there:
+  `PGOPTIONS='-c statement_timeout=30s'` ends a query that waits on a lock
+  for longer than that.
 - `web`: serves the route table, each connection in a fiber of its own, and
   decodes a posted form. A path's query string is taken off before the route
   is matched, so `/notes?page=2` answers as `/notes` does, and `web/query req`
