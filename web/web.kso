@@ -138,9 +138,8 @@ fn served _ at routes connect
 
 fn watched at routes dbs connect calls
   secret = secret_in routes
-  made = (pages d -> site routes dbs connect calls pages secret d)
-  drawn_here
-    .> (d -> watching .> (pages -> opening at connect (made pages d)))
+  of_pages = (pages d -> site routes dbs connect calls pages secret d)
+  drawn_here .> (d -> watching .> (p -> opening at connect (of_pages p d)))
 
 # Whether the app's browser module draws its pages, which browser/build.sh
 # records in public/senro/pages for a browser.kso that answers them. Such
@@ -242,8 +241,9 @@ fn arrived raw t from drawn
   line = text/join path " "
   theirs = list/to_list (list/drop lines 1)
   client = proxied_for from theirs
-  stamped = ["senro-at: {t}" "senro-peer: {client}" "senro-query: {query}"]
-  ours = push stamped "senro-drawn: {if drawn "yes" "no"}"
+  said_by = if drawn "yes" "no"
+  heard_as = ["senro-at: {t}" "senro-peer: {client}" "senro-query: {query}"]
+  ours = push heard_as "senro-drawn: {said_by}"
   head = list/concat (list/concat [line] theirs) ours
   http/parsed "{text/join head "\r\n"}\r\n\r\n{rest}"
 
