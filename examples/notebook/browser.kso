@@ -1,0 +1,9 @@
+import "../../browser"
+import "../../kata"
+import "./views"
+
+derive kata/views
+
+# The app's pages, drawn in the browser. A component whose actions run
+# there is listed in the brackets.
+browser/answer_pages [] views/rendered

@@ -15,7 +15,8 @@
 # files in an S3 store and answers its golden; the guestbook and the pantry, used in a
 # browser, update in place without a reload; the generators write
 # examples/notebook, which checks and serves its resource, and whose own
-# specs pass under `senro test`; a visit's writes are rolled back, and it
+# specs pass under `senro test`; `senro server` builds a new app's browser
+# module before it starts the app; a visit's writes are rolled back, and it
 # reads the mail it queued; a lock on a guestbook account runs out by the
 # clock (spec/lapsed); pages listening for
 # changes cost the server a connection each and Postgres nothing
@@ -35,6 +36,26 @@ here=$(pwd)
 
 note() { echo "$1"; }
 bad() { echo "FAIL: $1"; fail=1; }
+
+# kanso writes its runtime for wasm32 beside every module it builds for the
+# browser, when kanso itself was built where clang, wasm-ld and wasi-libc are
+# (kanso#2533). The specs that run a module as wasm want one and are skipped
+# without it, unless SENRO_WASM=required, as CI sets, makes the skip a
+# failure.
+wasm=""
+probe=$(mktemp -d)
+printf 'print "probe"\n' > "$probe/probe.kso"
+if (cd "$probe" && "$KANSO" build probe.kso --wasm > /dev/null 2>&1) && [ -s "$probe/runtime.wasm" ]; then
+  wasm=yes
+fi
+rm -rf "$probe"
+no_wasm() {
+  if [ "${SENRO_WASM:-}" = required ]; then
+    bad "$1: this kanso writes no runtime for wasm32"
+  else
+    note "SKIPPED: $1 (this kanso writes no runtime for wasm32)"
+  fi
+}
 
 note "== every module and example checks"
 for d in bots names routes models web pg kata wire objects cbor passkeys spec/held spec/wire/checked data mail jobs passwords tokens clock accounts generate senro.kso examples/guestbook examples/notebook examples/pantry examples/pg spec/lapsed/later spec/live/sessions spec/options bench/pages/data.kso bench/pages/html.kso bench/pages/shell.kso bench/pages/browser.kso; do
@@ -96,9 +117,9 @@ note "== each browser module answers its events on every engine"
 # bytes in base64, handed over as a file. A fourth field is the answers a
 # provider's calls have had so far and a fifth the event's value, a JSON
 # string, each sent as a line of its own. The browser build is run
-# by spec/browser/module.mjs against the kanso runtime for wasm32 named by
-# KANSO_RUNTIME_WASM, and is skipped without it. The JavaScript that runs it
-# is the page script's own, which spec/browser/runner prints.
+# by spec/browser/module.mjs against the runtime the build wrote beside it.
+# The JavaScript that runs it is the page script's own, which
+# spec/browser/runner prints.
 runner=$(mktemp)
 (cd spec/browser/runner && "$KANSO" run .) > "$runner" 2>&1 || bad "the page script's module runner prints"
 tab=$(printf '\t')
@@ -110,16 +131,17 @@ for events in spec/runs/*.events; do
   want=spec/runs/$name.answers
   engines="native interp"
   built=$(mktemp -d)
-  if [ -n "${KANSO_RUNTIME_WASM:-}" ]; then
+  if [ -n "$wasm" ]; then
     if (cd "$d" && "$KANSO" build browser.kso --wasm > /dev/null 2>&1); then
       mv "$d/browser.wasm" "$built/app.wasm"
+      mv "$d/runtime.wasm" "$built/runtime.wasm"
       engines="$engines wasm"
     else
       bad "$name builds for the browser"
     fi
-    rm -f "$d/browser.ll"
+    rm -f "$d/browser.ll" "$d/runtime.wasm"
   else
-    note "SKIPPED: $name as wasm (no KANSO_RUNTIME_WASM)"
+    no_wasm "$name as wasm"
   fi
   for engine in $engines; do
     got=$(while IFS= read -r line; do
@@ -143,7 +165,7 @@ for events in spec/runs/*.events; do
       case $engine in
         native) (cd "$d" && SENRO_PAGE="$page" SENRO_EVENT="$event" "$KANSO" run browser.kso 2>&1) ;;
         interp) (cd "$d" && SENRO_PAGE="$page" SENRO_EVENT="$event" "$KANSO" run browser.kso --interp 2>&1) ;;
-        wasm) node spec/browser/module.mjs "$runner" "$KANSO_RUNTIME_WASM" "$built/app.wasm" "$event" $page 2>&1 ;;
+        wasm) node spec/browser/module.mjs "$runner" "$built/runtime.wasm" "$built/app.wasm" "$event" $page 2>&1 ;;
       esac
       echo "--"
     done < "$events")
@@ -463,6 +485,42 @@ else
   bad "the senro command writes, lists, runs and refuses"
   printf '%s\n' "$ran" | diff spec/command/ran.out -
 fi
+# `senro server` builds a new app's browser module into public/senro/,
+# with the runtime it runs on and the mark that has the server send pages
+# for it to draw, before it starts the app. A module that does not build
+# takes the mark away, and the app is served all the same. There is no
+# database here, so the app stops at its connection, after the build.
+served=spec/served
+rm -rf "$served"
+"$KANSO" run generate -- new "$served" > /dev/null
+started() {
+  (cd "$served" && KANSO="$KANSO" PGHOST=/nonexistent PGPORT=1 \
+    sh "$here/bin/senro" server 2>&1 | grep '^senro:')
+}
+if [ -n "$wasm" ]; then
+  told=$(started)
+  if [ -z "$told" ] && [ -s "$served/public/senro/app.wasm" ] \
+    && [ -s "$served/public/senro/runtime.wasm" ] && [ -f "$served/public/senro/pages" ]; then
+    note "ok: senro server builds the browser module first"
+  else
+    bad "senro server builds the browser module first"
+    echo "$told"
+    ls -l "$served/public/senro"
+  fi
+  printf 'browser/answer_pages [] nowhere/rendered\n' >> "$served/browser.kso"
+  told=$(started)
+  if [ "$told" = "senro: the browser module did not build, so the server draws every page" ] \
+    && [ ! -e "$served/public/senro/pages" ]; then
+    note "ok: a browser module that does not build leaves the server drawing"
+  else
+    bad "a browser module that does not build leaves the server drawing"
+    echo "$told"
+    ls -l "$served/public/senro"
+  fi
+else
+  no_wasm "senro server builds the browser module first"
+fi
+rm -rf "$served"
 # What the generators write and the pantry's modules go through their
 # models: none of them names the pg module (kanso#2394).
 sql=$(grep -n "pg/" "$gen/note.kso" "$gen/notes.kso" "$gen/page.kso" \
@@ -775,18 +833,18 @@ if [ "${SENRO_NO_DB:-}" = 1 ]; then
 else
   # Each app's page loads the app's module and the runtime built for wasm
   # (browser/build.sh): the guestbook renders its pages with it and the
-  # pantry runs its planner. Both are skipped without KANSO_RUNTIME_WASM.
+  # pantry runs its planner.
   apps=""
-  if [ -n "${KANSO_RUNTIME_WASM:-}" ]; then
+  if [ -n "$wasm" ]; then
     for app in guestbook:3000 pantry:3001; do
-      if KANSO=$KANSO sh browser/build.sh "examples/${app%:*}" "$KANSO_RUNTIME_WASM"; then
+      if KANSO=$KANSO sh browser/build.sh "examples/${app%:*}"; then
         apps="$apps $app"
       else
         bad "${app%:*} builds for the browser"
       fi
     done
   else
-    note "SKIPPED: spec/browser (no KANSO_RUNTIME_WASM)"
+    no_wasm "spec/browser"
   fi
   for app in $apps; do
     name=${app%:*}
@@ -963,11 +1021,13 @@ else
   note "SKIPPED: wire against its reference (no node)"
 fi
 
-# The benchmark's rows are counted in wasm, so it wants the runtime built for
-# wasm32 and kanso's count_module, and is skipped without them.
+# The benchmark's rows are counted in wasm, so it wants the runtime for wasm32
+# and kanso's count_module, and is skipped without them.
 note "== the benchmark page costs what its golden pins"
-if [ -z "${KANSO_RUNTIME_WASM:-}" ] || [ -z "${KANSO_COUNT:-}" ]; then
-  note "SKIPPED: bench/pages (no KANSO_RUNTIME_WASM or no KANSO_COUNT)"
+if [ -z "$wasm" ]; then
+  no_wasm "bench/pages"
+elif [ -z "${KANSO_COUNT:-}" ]; then
+  note "SKIPPED: bench/pages (no KANSO_COUNT)"
 elif [ "${SPEC_WRITE:-}" = 1 ]; then
   KANSO="$KANSO" sh bench/pages.sh --write || bad "bench/pages"
 elif KANSO="$KANSO" sh bench/pages.sh; then

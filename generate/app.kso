@@ -6,8 +6,8 @@ import "std/text"
 # `app/run`, which runs its migrations and serves its routes, with a worker
 # beside the server for its jobs and one for its mail when it has them; a
 # home page; a layout; and Bootstrap, with a theme, to style them. Its
-# migrations go in `migrations/`, which starts empty. Each function answers
-# a file's text.
+# migrations go in `migrations/`, which starts empty; and a browser module
+# that draws its pages. Each function answers a file's text.
 pub fn entry senro name
   not_found_line = "not_found_page = (req -> views/answer req 404 \"Not found\""
   lines = [
@@ -49,6 +49,24 @@ pub server_error_page = """
   <p class="lede">The page could not be shown. Try again in a moment.</p>
   <p><a href="/">Back to the start</a></p>
 """
+
+# The app's browser module, which draws its pages in the browser: the server
+# answers a page a browser opens with the layout and the page's bytes, and
+# this draws the content from them (kanso#2521). `senro server` builds it
+# into public/senro/ before it starts the app.
+pub fn browser senro
+  lines = [
+    "import \"{senro}/browser\""
+    "import \"{senro}/kata\""
+    "import \"./views\""
+    ""
+    "derive kata/views"
+    ""
+    "# The app's pages, drawn in the browser. A component whose actions run"
+    "# there is listed in the brackets."
+    "browser/answer_pages [] views/rendered"
+  ]
+  "{text/join lines "\n"}\n"
 
 pub fn home name
   lines = [

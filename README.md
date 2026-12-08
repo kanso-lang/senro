@@ -84,7 +84,7 @@ answers, as `rails routes` does: the verb, the path and the action, with
 `open` beside one that asks for no sign-in and `limited` beside one that
 counts its calls. It compiles the app and opens no database. `migrate` brings the database up to
 the app's migrations, checks the tables against the schema, and stops;
-`server` does the same and then serves. Both run the app, so they read the
+`server` does the same, builds the browser module, and serves. Both run the app, so they read the
 same `PG*` variables it does. `KANSO` names the kanso to use when it is not
 the one on your PATH.
 
@@ -113,6 +113,15 @@ directory. The entry connects to the Postgres that `PGHOST`, `PGPORT`,
 serves on the port `PORT` names, 3000 when it is unset. A worker runs beside
 the server for the app's jobs once it has one, and another sends its mail
 once it has a mailer.
+
+`new` also writes `browser.kso`, the app's browser module, which draws its
+pages in the browser from the views kata wrote. `senro server` builds it
+into `public/senro/` with `browser/build.sh` before it starts the app, and
+the server then answers a page a browser opens with the layout and the
+page's bytes, for the module to draw (kanso#2521). The build needs a kanso
+built where clang, wasm-ld and wasi-libc are; where it fails, `senro
+server` says so and the server draws every page itself. A component whose
+actions run in the browser is listed in the module's brackets.
 
 `new` also writes the app's two error pages, as plain HTML, since they have
 nothing to interpolate: `views/not_found.html` and `views/server_error.html`.
@@ -1037,10 +1046,9 @@ handed the event's `detail` as text (kata/README.md, Components).
   `browser.kso` beside the app's entry lists its browser components, the
   records kata wrote, with `browser/answer [planner/component]`, or with
   `browser/answer_pages` when the module renders the app's pages too (see
-  `kata/README.md`). `sh browser/build.sh <app>
-  <runtime.wasm>` builds it for the browser into the app's `public/senro/`,
-  beside kanso's runtime for wasm32 (`scripts/build_runtime_wasm.sh` in
-  kanso). A module that answers pages is marked there too, and the server
+  `kata/README.md`). `sh browser/build.sh <app>` builds it for the browser
+  into the app's `public/senro/`, beside the runtime for wasm32 that
+  `kanso build --wasm` writes with it. A module that answers pages is marked there too, and the server
   then answers a page a browser opens, which it says in `Sec-Fetch-Dest`,
   as the layout with nothing in it and the page's bytes in `#senro-first`.
   The module draws the content once it has loaded, so the server never
@@ -1123,8 +1131,10 @@ KANSO=/path/to/kanso sh spec.sh
 
 `.kanso-version` pins the compiler CI builds. The comment at the top of
 `spec.sh` lists what the specs check. `SENRO_NO_DB=1` skips those that need
-Postgres, `KANSO_RUNTIME_WASM` names the runtime the browser specs load,
-and `SPEC_WRITE=1` rewrites the goldens.
+Postgres, and `SPEC_WRITE=1` rewrites the goldens. The specs that run a
+browser module as wasm want a kanso that writes its runtime for wasm32
+beside what it builds, and are skipped without one unless
+`SENRO_WASM=required`.
 
 `bench/pages` is a page with a component on it, and `bench/pages.golden`
 pins what it costs: the bytes its data takes on the wire, and the wasm

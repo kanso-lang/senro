@@ -24,6 +24,17 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
+      # A component's actions run in the browser as the app's browser module,
+      # linked against kanso's runtime for wasm32, which kanso builds into
+      # itself when clang, wasm-ld and wasi-libc are there as it is built, and
+      # writes beside every module it builds for the browser (kanso#2533).
+      - name: a toolchain for wasm32
+        run: |
+          sh .github/apt_ready.sh
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends clang-19 lld-19 wasi-libc
+          sudo ln -sf /usr/bin/clang-19 /usr/local/bin/clang
+          sudo ln -sf /usr/bin/wasm-ld-19 /usr/local/bin/wasm-ld
       # Pinned, as kq pins it: a senro pull request is tested against a fixed
       # compiler, so its failures are its own, and moving the pin is a pull
       # request of its own whose diff is the compiler and nothing else.
@@ -32,18 +43,6 @@ jobs:
           git clone https://github.com/kanso-lang/kanso /tmp/kanso
           cd /tmp/kanso && git checkout "$(cat $GITHUB_WORKSPACE/.kanso-version)"
           cargo build --release
-      # A component's actions run in the browser as the app's browser module,
-      # linked against kanso's runtime built for wasm32, which wants clang,
-      # wasm-ld and wasi-libc. Built as kanso's own CI builds it for the
-      # playground.
-      - name: the kanso runtime for wasm32
-        run: |
-          sh .github/apt_ready.sh
-          sudo apt-get update -qq
-          sudo apt-get install -y -qq --no-install-recommends clang-19 lld-19 wasi-libc
-          sudo ln -sf /usr/bin/clang-19 /usr/local/bin/clang
-          sudo ln -sf /usr/bin/wasm-ld-19 /usr/local/bin/wasm-ld
-          sh /tmp/kanso/scripts/build_runtime_wasm.sh /tmp/kanso-runtime.wasm
       # bench/pages counts what its page costs in wasm instructions with
       # kanso's count_module, an example over the host kanso counts its own
       # browser rows with.
@@ -84,6 +83,6 @@ jobs:
           SENRO_MOTO: /tmp/moto/bin/moto_server
           NODE_PATH: /tmp/pw/node_modules
           SENRO_BROWSERS: chromium firefox
-          KANSO_RUNTIME_WASM: /tmp/kanso-runtime.wasm
+          SENRO_WASM: required
           KANSO_COUNT: /tmp/kanso/target/release/examples/count_module
         run: KANSO=/tmp/kanso/target/release/kanso sh spec.sh
