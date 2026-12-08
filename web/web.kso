@@ -65,6 +65,7 @@ type site
   calls
   pages
   secret
+  drawn
 
 # A request as an action is handed it: the request as it was parsed, and the
 # secret the app signs its sessions with, which the route table carries
@@ -137,8 +138,15 @@ fn served _ at routes connect
 
 fn watched at routes dbs connect calls
   secret = secret_in routes
-  of_pages = (pages -> site routes dbs connect calls pages secret)
-  watching .> (pages -> opening at connect (of_pages pages))
+  made = (pages d -> site routes dbs connect calls pages secret d)
+  drawn_here
+    .> (d -> watching .> (pages -> opening at connect (made pages d)))
+
+# Whether the app's browser module draws its pages, which browser/build.sh
+# records in public/senro/pages for a browser.kso that answers them. Such
+# an app's first load is answered as its shell and the page's data, and the
+# module draws the content (kanso#2521).
+drawn_here = os/exists "public/senro/pages"
 
 # The server's listener for changes and its heartbeat run beside the fiber
 # that accepts connections (live.kso).
@@ -202,11 +210,11 @@ fn handed_on c _ r:refused_with
 
 fn handed_on c s raw
   time/now
-    .> (t -> net/peer c .> (from -> heard_from raw t from s.secret))
+    .> (t -> net/peer c .> (from -> heard_from raw t from s))
     .> (req -> heard c s req)
 
-fn heard_from raw t from secret
-  effect (carried (arrived raw t from) secret)
+fn heard_from raw t from s
+  effect (carried (arrived raw t from s.drawn) s.secret)
 
 # The request as the server heard it, with the time it arrived, in
 # milliseconds since the epoch, under `senro-at`, the address of the client
@@ -221,7 +229,7 @@ fn heard_from raw t from secret
 # proxy wrote in `x-forwarded-for`. Without that, every visitor would be
 # 127.0.0.1 and share one rate limit. A request from anywhere else is its
 # own connection's, whatever it says.
-fn arrived raw t from
+fn arrived raw t from drawn
   parts = text/split raw "\r\n\r\n"
   return http/parsed raw if length parts < 2
   rest = text/join (list/to_list (list/drop parts 1)) "\r\n\r\n"
@@ -234,7 +242,8 @@ fn arrived raw t from
   line = text/join path " "
   theirs = list/to_list (list/drop lines 1)
   client = proxied_for from theirs
-  ours = ["senro-at: {t}" "senro-peer: {client}" "senro-query: {query}"]
+  stamped = ["senro-at: {t}" "senro-peer: {client}" "senro-query: {query}"]
+  ours = push stamped "senro-drawn: {if drawn "yes" "no"}"
   head = list/concat (list/concat [line] theirs) ours
   http/parsed "{text/join head "\r\n"}\r\n\r\n{rest}"
 
@@ -339,8 +348,8 @@ cross_site = http/respond 403 [] "Forbidden: a request from another site\n"
 # counted against a limit, and the request is stamped with the time now and
 # the address `127.0.0.1`. `visit` builds on this.
 pub fn ask routes raw db
-  local = (t -> carried (arrived raw t "127.0.0.1") (secret_in routes))
-  time/now .> (t -> asked routes (local t) db)
+  local = (t d -> carried (arrived raw t "127.0.0.1" d) (secret_in routes))
+  drawn_here .> (d -> time/now .> (t -> asked routes (local t d) db))
 
 fn asked routes req db
   method = method_of req

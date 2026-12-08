@@ -1,0 +1,9 @@
+takes title body
+doctype html
+html
+  head
+    title = title
+  body
+    header The site
+    main
+      == body
