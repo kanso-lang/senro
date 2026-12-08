@@ -37,7 +37,7 @@ note() { echo "$1"; }
 bad() { echo "FAIL: $1"; fail=1; }
 
 note "== every module and example checks"
-for d in bots names routes models web pg kata wire objects cbor passkeys spec/held spec/wire/checked data mail jobs passwords tokens clock accounts generate senro.kso examples/guestbook examples/notebook examples/pantry examples/pg spec/lapsed/later spec/live/sessions spec/options bench/pages/data.kso bench/pages/html.kso bench/pages/browser.kso; do
+for d in bots names routes models web pg kata wire objects cbor passkeys spec/held spec/wire/checked data mail jobs passwords tokens clock accounts generate senro.kso examples/guestbook examples/notebook examples/pantry examples/pg spec/lapsed/later spec/live/sessions spec/options bench/pages/data.kso bench/pages/html.kso bench/pages/shell.kso bench/pages/browser.kso; do
   if out=$("$KANSO" check "$d" 2>&1); then
     note "ok: $d"
   else

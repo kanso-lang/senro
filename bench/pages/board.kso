@@ -51,3 +51,7 @@ pub signed_in = viewer "Ada"
 pub for_data = asked { "senro-view":"1" }
 
 pub for_page = asked {}
+
+# A browser opening the page in an app whose module draws its pages, as
+# `web` marks it (kanso#2521).
+pub for_shell = asked { "senro-drawn":"yes" }

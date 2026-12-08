@@ -21,6 +21,21 @@ const playwright = require("playwright");
 const [port, kind, outbox] = process.argv.slice(2);
 const browser = await playwright[kind].launch();
 const page = await browser.newPage();
+
+// The guestbook's module draws its pages, so a page it opens arrives as its
+// layout and the page's bytes in #senro-first, and the module draws the
+// content (kanso#2521). The drawn page has no #senro-first, so every page
+// opened or reloaded here is read once it is gone. All pages share one
+// prototype.
+const proto = Object.getPrototypeOf(page);
+for (const name of ["goto", "reload"]) {
+  const loaded = proto[name];
+  proto[name] = async function (...args) {
+    const answer = await loaded.apply(this, args);
+    await this.waitForFunction(() => !document.getElementById("senro-first"));
+    return answer;
+  };
+}
 const said = [];
 page.on("pageerror", (e) => said.push(`page error: ${e.message}`));
 
@@ -126,7 +141,9 @@ await bob.waitForSelector("p.notice");
 
 // A visitor who is not signed in is offered the door and no form.
 const visitor = await (await browser.newContext()).newPage();
-await visitor.goto(at("/"));
+const opening = await (await visitor.goto(at("/"))).text();
+const arrived = opening.includes('id="senro-first"') ? "its layout and its data" : "the page";
+console.log(`the front page arrives as: ${arrived}`);
 const door = await visitor.evaluate(() => ({
   links: [...document.querySelectorAll("nav.door a")].map((a) => a.textContent).join(", "),
   form: document.querySelector("form.sign") ? "shown" : "none",

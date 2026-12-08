@@ -1040,7 +1040,13 @@ handed the event's `detail` as text (kata/README.md, Components).
   `kata/README.md`). `sh browser/build.sh <app>
   <runtime.wasm>` builds it for the browser into the app's `public/senro/`,
   beside kanso's runtime for wasm32 (`scripts/build_runtime_wasm.sh` in
-  kanso). Until the module has loaded, an element marked
+  kanso). A module that answers pages is marked there too, and the server
+  then answers a page a browser opens, which it says in `Sec-Fetch-Dest`,
+  as the layout with nothing in it and the page's bytes in `#senro-first`.
+  The module draws the content once it has loaded, so the server never
+  draws a page's content for a browser (kanso#2521). A request that is no
+  browser's navigation, from curl or a spec's `visit`, still gets the page,
+  and so do mail, the error pages and an app with no such module. Until the module has loaded, an element marked
   `data-while-loading` shows and one marked `data-when-loaded` is hidden;
   afterwards it is the other way round. senro shows nothing of its own
   while loading.

@@ -539,23 +539,40 @@ packed_source = """
 # titled `title`, with `status`: 200, or 422 for a form sent back with its
 # problems. A request a browser made itself gets HTML, drawn here from the
 # records. The page's script asks with a `senro-view` header, and gets the
-# page as bytes, which it draws with the app's browser module.
+# page as bytes, which it draws with the app's browser module. When that
+# module draws the app's pages, which `web` says in `senro-drawn`, a page a
+# browser opens gets the layout with nothing in it and the page's bytes
+# beside it, and the module draws the content (kanso#2521).
 answering = """
   pub fn answer req status title page
     framed = layout_view title page
-    kata_answered req.headers["senro-view"] status framed
+    kata_answered req.headers["senro-view"] req status title framed
 
-  fn kata_answered none code page
+  fn kata_answered none req code title page
     html = ["content-type: text/html; charset=utf-8"]
-    http/respond code html (wire/drawn page)
+    drawn = req.headers["senro-drawn"] == "yes"
+    http/respond code html (kata_opening drawn title page)
 
-  fn kata_answered _ code page
+  fn kata_answered _ _ code _ page
     heard = [
       "cache-control: no-store"
       "content-type: application/octet-stream"
       "senro-view: 1"
     ]
     http/respond code heard (packed page)
+
+  fn kata_opening false _ page
+    wire/drawn page
+
+  fn kata_opening true title page
+    kata_shell title page
+
+  fn kata_shell title page
+    nothing = wire/paged "" (o _ -> o) (_ -> "")
+    shell = wire/drawn (layout_view title nothing)
+    data = wire/as_text (packed page)
+    first = "<script type=\\"application/octet-stream\\" id=\\"senro-first\\">"
+    text/replace shell "</body>" "\{first}\{data}</script></body>"
 """
 
 # What a template splices in as it is: markup, or a page within the page,

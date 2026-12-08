@@ -1,0 +1,16 @@
+import "../../../kata"
+import "../../../pg"
+import "../../../routes"
+import "../../../web"
+import "./about"
+import "./nested"
+import "./views"
+
+derive kata/views
+derive routes/rest
+
+connected = pg/connect "127.0.0.1" 54329 "postgres" "postgres" ""
+
+# An app whose browser module draws its pages: public/senro/pages says so,
+# as browser/build.sh leaves it for a browser.kso that answers pages.
+web/serve 24434 routes connected
