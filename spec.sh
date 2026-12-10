@@ -11,7 +11,8 @@
 # against a live Postgres, prints its golden on both engines, and PGOPTIONS
 # reaches the server (spec/options); each app under
 # spec/serve, served and asked over HTTP, answers its golden, and one logs the
-# requests as its golden holds them; each app under spec/buckets keeps its
+# requests as its golden holds them; an app started before its database
+# waits for it (spec/started_early); each app under spec/buckets keeps its
 # files in an S3 store and answers its golden; the guestbook and the pantry, used in a
 # browser, update in place without a reload; the generators write
 # examples/notebook, which checks and serves its resource, and whose own
@@ -324,6 +325,47 @@ else
       rm -f "$log"
     done
   done
+fi
+
+note "== an app started before its database waits for it"
+# spec/started_early. The guestbook starts against a port where no Postgres
+# answers yet, as an app does when systemd starts it while Postgres is still
+# restarting. Once the app says it is waiting, a relay to the spec's Postgres
+# opens there, and the app migrates and serves. Before, app/run stopped at
+# the first refused connection, so the line never came and nothing served.
+if [ "${SENRO_NO_DB:-}" = 1 ]; then
+  note "SKIPPED: spec/started_early (SENRO_NO_DB=1)"
+elif ! command -v node >/dev/null; then
+  note "SKIPPED: spec/started_early (no node)"
+else
+  early_log=$(mktemp)
+  (cd examples/guestbook && PGHOST=127.0.0.1 PGPORT=24439 PORT=24438 \
+    exec "$KANSO" run .) > "$early_log" 2>&1 &
+  early=$!
+  tries=0
+  while ! grep -q "waiting for Postgres" "$early_log" && [ $tries -lt 600 ]; do
+    sleep 0.1
+    tries=$((tries + 1))
+  done
+  node spec/started_early/relay.mjs 24439 54329 &
+  relay=$!
+  tries=0
+  while ! grep -q "senro on port" "$early_log" && [ $tries -lt 600 ]; do
+    sleep 0.1
+    tries=$((tries + 1))
+  done
+  status=$(curl -s -o /dev/null -w '%{http_code}' -m 30 http://127.0.0.1:24438/)
+  pkill -P "$early" 2>/dev/null
+  kill "$early" "$relay" 2>/dev/null
+  wait "$early" "$relay" 2>/dev/null
+  if [ "$status" = 200 ] && grep -q "waiting for Postgres" "$early_log" \
+    && ! grep -q "^error" "$early_log"; then
+    note "ok: an app started before its database waits for it"
+  else
+    bad "an app started before its database waits for it (status $status)"
+    cat "$early_log"
+  fi
+  rm -f "$early_log"
 fi
 
 note "== the generator writes examples/notebook, which checks and serves"

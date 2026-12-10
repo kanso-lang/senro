@@ -7,9 +7,11 @@ import "../pg"
 import "../routes"
 import "../web"
 import "std/derive"
+import "std/io"
 import "std/list"
 import "std/os"
 import "std/text"
+import "std/time"
 
 # How an app starts. Its entry writes `derive app/conventions`, binds the
 # routes it serves and the effect that opens its database, and ends with
@@ -79,12 +81,38 @@ fn started name routes connected d port
   serving = web/serve port routes connected
   performers = or_empty d["performers"]
   working = jobs/beside connected jobs/default_queue performers serving
-  connected
+  ready connected waiting_seconds true
     .> (db -> models/applied db name (or_none d["migrations"]))
     .> (db -> models/compared db (or_empty d["schema"]))
     .> (db -> jobs/prepared db)
     .> (db -> pg/close db)
     .> (_ -> mailed connected d["mailing"] working)
+
+# Postgres may still be starting when the app does: a reboot starts both,
+# and an unattended upgrade restarts Postgres while the app runs, so systemd
+# can start the app again before the database takes connections. The first
+# connection is tried again once a second while it is refused, for a minute,
+# and the wait is said once (spec/started_early). Any other failure, and a
+# refusal that outlasts the minute, stops the app as before. A running app
+# needs none of this: a session that has gone is replaced
+# (spec/serve/reconnected).
+waiting_seconds = 60
+
+fn ready connected left first
+  connected .? (f -> refused connected left first f)
+
+fn refused connected left first f
+  waiting = text/starts_with? f.reason "cannot connect"
+  return effect f if left == 0 or not waiting
+  said first f
+    .> (_ -> time/sleep 1000)
+    .> (_ -> ready connected (left - 1) false)
+
+fn said true f
+  io/write_err "senro: {f.reason}; waiting for Postgres\n"
+
+fn said false _
+  effect none
 
 fn mailed connected true working
   jobs/beside connected "mail" mail/performers working

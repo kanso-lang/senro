@@ -857,6 +857,10 @@ handed the event's `detail` as text (kata/README.md, Components).
   goes back, and one whose connection has gone, because Postgres restarted,
   is replaced by a new connection (`spec/serve/reconnected`). A request
   whose change cannot be announced, on such a session, still gets its answer.
+  An app that starts while Postgres is still starting, as one can when a
+  reboot starts both or an upgrade restarts Postgres, waits for it: `app/run`
+  tries the first connection again once a second while it is refused, for a
+  minute, and says so once (`spec/started_early`).
   An action
   that fails is answered with a 500, its reason goes to standard error, and the
   server keeps serving. An action that answers something other than a
