@@ -531,13 +531,16 @@ fi
 # with the runtime it runs on and the mark that has the server send pages
 # for it to draw, before it starts the app. A module that does not build
 # takes the mark away, and the app is served all the same. There is no
-# database here, so the app stops at its connection, after the build.
+# database here, so the app waits for one after the build
+# (spec/started_early), and each run is stopped after 20 seconds; the line
+# saying it waits is not one of the lines compared here.
 served=spec/served
 rm -rf "$served"
 "$KANSO" run generate -- new "$served" > /dev/null
 started() {
   (cd "$served" && KANSO="$KANSO" PGHOST=/nonexistent PGPORT=1 \
-    sh "$here/bin/senro" server 2>&1 | grep '^senro:')
+    timeout 20 sh "$here/bin/senro" server 2>&1 | grep '^senro:' \
+    | grep -v 'waiting for Postgres')
 }
 if [ -n "$wasm" ]; then
   told=$(started)
