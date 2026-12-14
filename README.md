@@ -855,7 +855,10 @@ handed the event's `detail` as text (kata/README.md, Components).
   when it has answered, and a request that finds them all lent waits. A
   session whose request failed or answered 500 is asked `select 1` before it
   goes back, and one whose connection has gone, because Postgres restarted,
-  is replaced by a new connection (`spec/serve/reconnected`). A request
+  is replaced by a new connection (`spec/serve/reconnected`). A GET that
+  found its session gone is answered again on the new one, so its reader
+  sees the page; any other request may have changed something first, and
+  keeps the answer it had. A request
   whose change cannot be announced, on such a session, still gets its answer.
   An app that starts while Postgres is still starting, as one can when a
   reboot starts both or an upgrade restarts Postgres, waits for it: `app/run`

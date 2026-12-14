@@ -14,6 +14,11 @@ import "std/sha256"
 import "std/text"
 import "std/time"
 
+# What a GET's first answer was, and whether it can go out as it is.
+type tried_as
+  r
+  fine
+
 type hit
   action
   kind
@@ -308,7 +313,8 @@ fn heard c s req
   action = matched s.routes method (unformatted req.path)
   by = sender req.headers["senro-page"]
   answer = (db -> answered_by action req db .> (r -> dressed s.routes req r))
-  answering = lending s (db -> responded c db req method by (answer db))
+  respond = (db a -> responded c db req method by a)
+  answering = lent s method answer respond
   turned = turned_away action req
     .> (r -> logged_as req method r)
     .> (r -> effect (secured req r))
@@ -573,6 +579,62 @@ fn renewed s db
     .> (_ -> s.connect)
     .> (fresh -> pool/give s.dbs fresh)
     .? (_ -> pool/give s.dbs db)
+
+# A GET changes nothing, so one that failed or answered 500 on a session
+# whose connection has gone is answered again on a new connection before
+# its answer leaves. The reader of the page after Postgres restarted is
+# then shown the page rather than an error, and so is the check that asks
+# /up (spec/serve/reconnected). Any other request may have changed
+# something before its session failed, so it is answered once, and its
+# session replaced after (`lending`).
+fn lent s "GET" answer respond
+  pool/take s.dbs .> (db -> tried s db answer respond)
+
+fn lent s _ answer respond
+  lending s (db -> respond db (answer db))
+
+fn tried s db answer respond
+  answer db
+    .> (r -> effect (tried_as r (calm? r)))
+    .? (u -> effect (tried_as u false))
+    .> (o -> judged s db answer respond o)
+
+fn calm? r:http/response
+  r.status < 500
+
+fn calm? _
+  true
+
+fn judged s db answer respond o
+  return given s db (respond db (effect o.r)) if o.fine
+  connected? db .> (up -> recovered s db answer respond o.r up)
+
+fn connected? db
+  pg/query db "select 1" [] .> (_ -> effect true) .? (_ -> effect false)
+
+# The session still answers, so the trouble was the request's own.
+fn recovered s db _ respond r true
+  given s db (respond db (effect r))
+
+fn recovered s db answer respond r false
+  reopened s db .> (fresh -> anew s db fresh answer respond r)
+
+fn reopened s db
+  pg/close db .? (_ -> effect 0) .> (_ -> s.connect) .? (_ -> effect none)
+
+# No new connection could be made: the first answer goes out, and the old
+# session goes back for the next request to try again, as `renewed` does.
+fn anew s db none _ respond r
+  given s db (respond db (effect r))
+
+fn anew s _ fresh answer respond _
+  lent_out s fresh (d -> respond d (answer d))
+
+# The session goes back to the pool whether the answer went out or failed.
+fn given s db replying
+  replying
+    .? (u -> pool/give s.dbs db .> (_ -> effect u))
+    .> (r -> pool/give s.dbs db .> (_ -> effect r))
 
 # An answer as it leaves the server: without a session it would only set
 # again, with a shown notice forgotten, and with its cookies marked for
