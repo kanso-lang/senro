@@ -5,8 +5,10 @@ import "std/text"
 
 # Ends the server's database connections, sends a POST, then reads a page
 # eight times. A server that lends a dead session again answers 500 with it
-# for as long as it runs; one that replaces it answers 500 at most once for
-# each session it lost, and then reads.
+# for as long as it runs. One that replaces a dead session only after a
+# request failed on it answers the first read on each one 500. Every read
+# is answered 200 by a server that reads again on a new connection when a
+# GET found its session gone.
 pub fn index _ _
   asked "/ending"
     .> (ended -> posted .> (p -> reads 8 [] .> (got -> said ended p got)))
@@ -40,8 +42,8 @@ fn sent c path
     .> (raw -> net/close_conn c .> (_ -> effect raw))
 
 fn said ended p got
-  last = text/join (list/to_list (list/drop got 4)) " "
-  told = "{body ended}; a POST after: {p}; the last four reads: {last}"
+  all = text/join (list/to_list got) " "
+  told = "{body ended}; a POST after: {p}; the reads: {all}"
   effect (http/text_page told)
 
 # The status code of a raw response, or "none" for no response at all.
