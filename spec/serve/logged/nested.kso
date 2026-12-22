@@ -62,4 +62,5 @@ fn said s
   s
 
 fn status raw
-  said (text/split (list/first (text/split raw "\r\n")) " ")[2]
+  line = said (list/first (text/split raw "\r\n"))
+  said (text/split line " ")[2]

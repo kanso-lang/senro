@@ -83,13 +83,17 @@ fn letters_of rows
   list/to_list (list/map rows letter_of)
 
 fn letter_of f
-  message f["from"] f["to"] f["subject"] f["body"]
+  message_in f
 
 # The performers a worker on the `mail` queue runs.
 pub performers = { "deliver":deliver }
 
 fn deliver _ f
-  delivered (message f["from"] f["to"] f["subject"] f["body"])
+  delivered (message_in f)
+
+# The message a job's stored fields hold.
+fn message_in f
+  message (held f["from"]) (held f["to"]) (held f["subject"]) (held f["body"])
 
 fn drawn m
   why = refusal m
@@ -146,13 +150,13 @@ fn has? s part
 pub fn address_of a
   return text/trim a if not has? a "<"
   closed = text/split (final (text/split a "<")) ">"
-  text/trim (list/first closed)
+  text/trim (held (list/first closed))
 
 fn domain_of a
   final (text/split (address_of a) "@")
 
 fn final xs
-  list/last xs
+  held (list/last xs)
 
 # RFC 5322's date, always in UTC: "Thu, 05 Nov 2026 04:27:02 +0000".
 fn dated t
@@ -244,18 +248,18 @@ schemes = ["smtp" "smtps" "smtp+insecure"]
 fn server_of way
   halves = text/split way "://"
   return none if length halves != 2
-  scheme = list/first halves
+  scheme = held (list/first halves)
   return none if not list/any? schemes (s -> s == scheme)
   at = text/split (final halves) "@"
   who = text/join (list/to_list (list/take at (length at - 1))) "@"
   located scheme who (text/split (final at) ":")
 
 fn located scheme who place
-  host = list/first place
+  host = held (list/first place)
   given = text/join (list/to_list (list/drop place 1)) ":"
   port = if (given == "") (default_port scheme) (text/to_int given)
   named = text/split who ":"
-  user = web/percent_decoded (list/first named)
+  user = web/percent_decoded (held (list/first named))
   rest = text/join (list/to_list (list/drop named 1)) ":"
   server scheme user (web/percent_decoded rest) host port
 
@@ -277,9 +281,11 @@ fn spoken_to (server _ _ _ _ none) _ _
 fn spoken_to srv t m
   dialed srv .> (c -> conversed c srv t m)
 
-fn dialed srv
-  return net/dial_tls srv.host srv.port if srv.scheme == "smtps"
-  net/dial srv.host srv.port
+fn dialed (server "smtps" _ _ host port)
+  net/dial_tls host port
+
+fn dialed (server _ _ _ host port)
+  net/dial host port
 
 fn conversed c srv t m
   heard c 220 "the greeting"

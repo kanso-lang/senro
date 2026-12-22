@@ -26,12 +26,12 @@ print (shown/trip (wire/enclosed (wire/packed "inside")))
 
 # Bytes cut short, a tag nobody writes, a count past the end, text that is
 # not utf-8, and a value with a byte after it.
-print (shown/read [])
-print (shown/read [199 2 1])
-print (shown/read [255])
-print (shown/read [198 9 97])
-print (shown/read [130 195 40])
-print (shown/read [1 2])
+print "{shown/read []}"
+print "{shown/read [199 2 1]}"
+print "{shown/read [255]}"
+print "{shown/read [198 9 97]}"
+print "{shown/read [130 195 40]}"
+print "{shown/read [1 2]}"
 
 # A list of pairs written with no tags, as kata writes records, and read
 # with a reader of one pair.

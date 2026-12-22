@@ -445,8 +445,8 @@ fn limit_named acc m name said constant
   count = text/to_int words[1]
   span = text/to_int words[3]
   ms = unit_ms words[4]
-  unread = count == none or span == none or ms == 0
-  return limit_refused acc origin shape if unread
+  return limit_refused acc origin shape if count == none or span == none
+  return limit_refused acc origin shape if ms == 0
   return limit_refused acc origin shape if count < 1 or span < 1
   key = "{m.name}/{name}"
   limit = { "count":count "key":key "within":(span * ms) }

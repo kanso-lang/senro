@@ -177,7 +177,7 @@ pub fn model senro singular fields
 pub fn resource senro singular fields grand
   plural = names/plural singular
   parts = [
-    (imports senro singular (parent_of fields))
+    (imports senro (model_imports singular (parent_of fields)))
     (actions_of singular plural fields (parent_of fields))
     (helpers_of singular plural fields (parent_of fields) grand)
   ]
@@ -186,12 +186,12 @@ pub fn resource senro singular fields grand
 fn names_of fields
   list/to_list (list/map fields (f -> f.name))
 
-fn imports senro singular parent
+fn imports senro models
   lines = [
     "import \"{senro}/models\""
     "import \"{senro}/routes\""
     "import \"{senro}/web\""
-    (model_imports singular parent)
+    models
     "import \"./views\""
     "import \"std/list\""
     "import \"std/net/http\""

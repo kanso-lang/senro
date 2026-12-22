@@ -333,18 +333,26 @@ fn kept_in none
 fn kept_in d
   return effect d if not text/starts_with? d "s3://"
   bucket = text_or_blank_of (text/slice d 6 (length d))
-  os/env "SENRO_S3_ENDPOINT"
-    .> (e -> os/env "SENRO_S3_REGION" .> (r -> keyed bucket e r))
+  os/env "SENRO_S3_ENDPOINT" .> (e -> regioned bucket (text_or_blank_of e))
 
-fn keyed bucket e r
+fn regioned bucket at
+  os/env "SENRO_S3_REGION" .> (r -> keyed bucket at (region_of r))
+
+fn keyed bucket at region
   os/env "AWS_ACCESS_KEY_ID"
-    .> (i -> os/env "AWS_SECRET_ACCESS_KEY" .> (k -> bucketed bucket e r i k))
+    .> (i -> keyed_store bucket at region (text_or_blank_of i))
 
-fn bucketed bucket e r i k
-  region = if (r == none) "auto" (text_or_blank_of r)
-  at = text_or_blank_of e
-  id = text_or_blank_of i
-  effect (objects/store at region bucket id (text_or_blank_of k))
+fn keyed_store bucket at region id
+  os/env "AWS_SECRET_ACCESS_KEY"
+    .> (k -> effect (objects/store at region bucket id (text_or_blank_of k)))
+
+# A bucket whose region the environment does not name is in "auto", which
+# is what R2 calls the only one it has.
+fn region_of none
+  "auto"
+
+fn region_of r
+  r
 
 # A map of fields as a browser posts a form, which `form` reads back.
 pub fn form_of fields

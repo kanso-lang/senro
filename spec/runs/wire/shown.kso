@@ -23,6 +23,9 @@ pub fn trip v
 fn same? v:wire/blob back:wire/blob
   list/to_list v.bytes == list/to_list back.bytes
 
+fn same? _ none
+  false
+
 fn same? v back
   v == back
 

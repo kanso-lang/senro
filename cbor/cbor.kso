@@ -14,6 +14,11 @@ import "std/text"
 type octets
   data
 
+# A head's argument and the place its content starts.
+type prefix
+  number
+  at
+
 # A value read and the place the next one starts.
 type read
   value
@@ -47,7 +52,7 @@ fn headed major arg bs
 # next one, two, four or eight bytes hold, big-endian; with where the
 # content starts.
 fn argument bs at info
-  return read info (at + 1) if info < 24
+  return prefix info (at + 1) if info < 24
   return big bs (at + 1) 1 if info == 24
   return big bs (at + 1) 2 if info == 25
   return big bs (at + 1) 4 if info == 26
@@ -58,7 +63,7 @@ fn big bs from count
   return none if from + count - 1 > length bs
   n = number_at bs from count 0
   return none if n < 0
-  read n (from + count)
+  prefix n (from + count)
 
 fn number_at bs at count acc
   return acc if count == 0 or at < 1 or at > length bs
@@ -66,27 +71,27 @@ fn number_at bs at count acc
   number_at bs (at + 1) (count - 1) (acc * 256 + bs[at])
 
 fn argued 0 arg _
-  arg
+  read arg.number arg.at
 
 fn argued 1 arg _
-  read (-1 - arg.value) arg.at
+  read (-1 - arg.number) arg.at
 
 fn argued 2 arg bs
-  bytes_read (span bs arg.at arg.value) (arg.at + arg.value)
+  bytes_read (span bs arg.at arg.number) (arg.at + arg.number)
 
 fn argued 3 arg bs
-  texted (span bs arg.at arg.value) (arg.at + arg.value)
+  texted (span bs arg.at arg.number) (arg.at + arg.number)
 
 fn argued 4 arg bs
-  return none if arg.value > length bs - arg.at + 1
-  listed bs arg.at arg.value []
+  return none if arg.number > length bs - arg.at + 1
+  listed bs arg.at arg.number []
 
 fn argued 5 arg bs
-  return none if arg.value > length bs - arg.at + 1
-  mapped bs arg.at arg.value {}
+  return none if arg.number > length bs - arg.at + 1
+  mapped bs arg.at arg.number {}
 
 fn argued 7 arg _
-  simple arg.value arg.at
+  simple arg.number arg.at
 
 fn argued _ _ _
   none
@@ -153,6 +158,13 @@ fn keyed none _ _ _
 
 fn keyed k bs count acc
   valued k.value (item bs k.at) bs count acc
+
+# A null key is refused: WebAuthn's maps are keyed by integers and text.
+fn valued none none _ _ _
+  none
+
+fn valued none _ _ _ _
+  none
 
 fn valued _ none _ _ _
   none

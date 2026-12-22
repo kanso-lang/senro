@@ -112,7 +112,7 @@ fn serving _ none _
   err "the server was handed no route table"
 
 fn serving at routes connect
-  os/env "SENRO_ONLY" .> (only -> served only at routes connect)
+  os/env "SENRO_ONLY" .> (only -> served (said only) at routes connect)
 
 fn secreted routes none
   routes
@@ -306,7 +306,7 @@ fn secret_in routes
   rows = list/to_list (list/map (keys routes) (k -> routes[k]))
   carrying = list/to_list (list/select rows (r -> r["secret"] != none))
   return "" if length carrying == 0
-  carrying[1]["secret"]
+  said carrying[1]["secret"]
 
 # The address of the client that made a request, as Rails' `remote_ip` reads
 # it: "127.0.0.1", or an IPv6 address in its short form.
@@ -947,7 +947,7 @@ fn named_alike? a b
   header_name a == header_name b
 
 fn header_name line
-  text/lowercase (list/first (text/split line ":"))
+  text/lowercase (said (list/first (text/split line ":")))
 
 # A request's route: its own path first, then the path with the segment after
 # the module's name read as `:id`, so /entries/3 and /entries/3/edit find
@@ -1048,7 +1048,7 @@ fn own_id "" _
   ""
 
 fn own_id _ parts
-  parts[5]
+  said parts[5]
 
 fn beneath none "" _
   none
@@ -1377,6 +1377,7 @@ fn asked_as pages table req db
 fn asked_of pages table req db who
   return effect forbidden if req.headers["senro-page"] == none
   page = page_at pages (unformatted (said req.headers["senro-from"]))
+  return effect forbidden if page == none
   heard_from page table (json/decode req.body) who db
 
 fn heard_from _ _ none _ _
@@ -1565,7 +1566,7 @@ pub fn wants_json? req
 
 fn unformatted path
   return path if not text/ends_with? path ".json"
-  text/slice path 1 (length path - 5)
+  said (text/slice path 1 (length path - 5))
 
 # Every action in `routes` asks for a visitor who has signed in, except the
 # ones their module lists in `without_sign_in`, as Rails 8's generated

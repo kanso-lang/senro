@@ -4,8 +4,9 @@ import "std/list"
 import "std/text"
 
 # RFC 8949 appendix A's examples that WebAuthn's subset covers, then input
-# the reader refuses: a truncated string, a map with a key twice, bytes left
-# over, an indefinite length, a tag, a float and an integer past 63 bits.
+# the reader refuses: a truncated string, a map with a key twice, a map with
+# a null key, bytes left over, an indefinite length, a tag, a float and an
+# integer past 63 bits.
 cases = [
   [0]
   [23]
@@ -34,6 +35,7 @@ cases = [
   [165 1 38 3 39 32 1 33 88 2 171 205 34 66 239 1]
   [68 1 2 3]
   [162 1 2 1 3]
+  [161 246 1]
   [1 2]
   [95 65 1 255]
   [193 0]

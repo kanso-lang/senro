@@ -43,7 +43,7 @@ fn knocking c k
 # "with", one after another.
 fn shown k
   parts = text/split k "|"
-  extra = text/replace (list/last parts) "\r\n" ", "
+  extra = text/replace "{list/last parts}" "\r\n" ", "
   if (extra == "") (list/first parts) "{list/first parts} with {extra}"
 
 fn said answers
@@ -58,4 +58,4 @@ fn status raw
 fn body raw
   parts = text/split raw "\r\n\r\n"
   return "" if length parts < 2
-  text/trim (list/last parts)
+  text/trim "{list/last parts}"

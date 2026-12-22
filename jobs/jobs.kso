@@ -251,7 +251,8 @@ fn reopened connect db
 # fiber of its own, on a session `connect` opens. The worker makes the jobs
 # table when it is missing before it starts.
 pub fn beside connect queue table served
-  os/env "SENRO_ONLY" .> (only -> started only connect queue table served)
+  os/env "SENRO_ONLY"
+    .> (only -> started (text_of only) connect queue table served)
 
 # Under `senro migrate` there is nothing to work beside (web/serve).
 fn started "migrate" _ _ _ served

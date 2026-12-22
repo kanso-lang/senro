@@ -17,12 +17,12 @@ pub plain = mail/composed from "ana@example.com" "Reset your password" link
 
 # The Date line `m` would carry if it were sent at `t`.
 pub fn dated m t
-  list/first (text/split (mail/text_at m t "spec") "\r\n")
+  "{list/first (text/split (mail/text_at m t "spec") "\r\n")}"
 
 # How `m`'s body would travel.
 pub fn encoding m
   lines = text/split (mail/text_at m 0 "spec") "\r\n"
-  list/first (list/to_list (list/drop lines 7))
+  "{list/first (list/to_list (list/drop lines 7))}"
 
 # `m` written under a directory of its own, read back, and the directory
 # removed, so a run leaves nothing behind.
@@ -31,7 +31,7 @@ pub fn filed m
   dir = "outbox.spec"
   mail/sent_through "dir:{dir}" t m
     .> (_ -> os/list_dir dir)
-    .> (names -> read_back dir (list/first names) t)
+    .> (names -> read_back dir "{list/first names}" t)
     .> (_ -> os/run "rm" ["-r" dir])
 
 fn read_back dir name t

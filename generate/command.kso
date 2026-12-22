@@ -155,18 +155,17 @@ fn new_app true app
 # directory, that is the way back up from the app. Any other app imports
 # senro by its name, `kanso-lang/senro`, which `kanso install` fetches.
 fn new_app false app
-  os/env "SENRO_HOME"
-    .> (home -> os/env "PWD" .> (here -> placed app home here))
+  os/env "SENRO_HOME" .> (home -> placed app (said home))
 
-fn placed app home here
-  laid app home (senro_from home here app)
+fn placed app home
+  os/env "PWD" .> (here -> laid app home (senro_from home (said here) app))
 
-fn senro_from none _ app
+fn senro_from "" _ app
   up_from app
 
 fn senro_from home here app
-  return up_from app if said here == ""
-  at = parts_of (under (said here) app)
+  return up_from app if here == ""
+  at = parts_of (under here app)
   own = parts_of home
   return by_name if not within? at own
   between at own
@@ -210,7 +209,7 @@ fn laid app home senro
 # Where senro's own files are, which `new` and `authentication` copy from:
 # SENRO_HOME, as the `senro` command sets it, or else the path the app
 # imports senro by, which is where senro is when the app is in its tree.
-fn home_of none app senro
+fn home_of "" app senro
   "{app}/{senro}"
 
 fn home_of home _ _
@@ -268,7 +267,8 @@ fn with_actions app _ _ _:os/file_not_found
   refused "{app}/main.kso is not there; make the app with `new` first"
 
 fn with_actions app plural actions main
-  os/env "PWD" .> (here -> acted app plural actions main (app_name app here))
+  os/env "PWD"
+    .> (here -> acted app plural actions main (app_name app (said here)))
 
 fn acted app plural actions main name
   senro = senro_in main (up_from app)
@@ -296,7 +296,7 @@ fn view_written views plural a
 # The app's name is its directory's: the last part of its path, or of where
 # the command was run when the path is `.`.
 fn app_name "." here
-  last_of (said here)
+  last_of here
 
 fn app_name app _
   last_of app
@@ -669,8 +669,12 @@ fn copied app senro secret
     .> (_ -> os/env "SENRO_HOME")
     .> (h -> list/fold auth/copied (effect "") (later app h senro secret))
 
+fn later app none senro secret
+  later app "" senro secret
+
 fn later app h senro secret
-  (acc f -> acc .> (_ -> copy app (home_of h app senro) senro secret f))
+  home = home_of h app senro
+  (acc f -> acc .> (_ -> copy app home senro secret f))
 
 fn copy app home senro secret f
   os/read_file "{home}/{auth/source}/{f}"
