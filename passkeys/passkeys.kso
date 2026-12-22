@@ -232,7 +232,7 @@ fn rp_hash want
   sha256/digest (text/bytes want.rp_id)
 
 fn flag? h bit
-  h.flags / bit % 2 == 1
+  h.flags & bit != 0
 
 fn octets_of none
   []
