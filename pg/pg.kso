@@ -393,7 +393,16 @@ fn rounded _ _ _ none
   unchallenged
 
 fn rounded first r s i
-  base64/decode! s .> (salt -> text/to_int! i .> (n -> answered first r salt n))
+  keyed first r (base64/decode s) i
+
+fn keyed _ _ none _
+  unchallenged
+
+fn keyed first r salt i
+  answered first r salt (text/to_int i)
+
+fn answered _ _ _ none
+  unchallenged
 
 fn answered first r salt times
   proved = proof first r (list/to_list salt) times

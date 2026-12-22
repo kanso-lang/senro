@@ -1,0 +1,36 @@
+import "../../../pg"
+import "std/list"
+import "std/net"
+import "std/text"
+
+# A server that asks for SCRAM-SHA-256 and then sends the challenge it is
+# given, and what `pg/connect` makes of it.
+pub fn sent challenge
+  net/listen 0 .> (l -> net/port l .> (p -> paired l p challenge))
+
+fn paired l p challenge
+  serve l challenge
+  joined p
+
+fn joined p
+  pg/connect "127.0.0.1" p "u" "d" "secret"
+    .> (_ -> "signed in")
+    .? (e -> "{e}")
+    .> (said -> print said)
+
+fn serve l challenge
+  net/accept l
+    .> (c -> net/read c .> (_ -> asks c challenge))
+    .> (_ -> net/close_listener l)
+
+fn asks c challenge
+  net/write c (asking 10 "SCRAM-SHA-256")
+    .> (_ -> net/read c)
+    .> (_ -> net/write c (asking 11 challenge))
+    .> (_ -> net/close_conn c)
+
+# An authentication request: its kind, its length, a method, and the rest.
+fn asking method rest
+  bs = list/to_list (text/bytes rest)
+  size = length bs + 8
+  text/to_bytes (list/concat [82 0 0 0 size 0 0 0 method] bs)
