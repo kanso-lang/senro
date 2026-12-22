@@ -1,0 +1,7 @@
+import "./server"
+
+# A challenge that lacks the salt, one whose salt is not base64, and one
+# whose rounds are not a number.
+server/sent "r=abc,i=4096"
+  .> (_ -> server/sent "r=abc,s=!!!!,i=4096")
+  .> (_ -> server/sent "r=abc,s=Zm9v,i=many")
