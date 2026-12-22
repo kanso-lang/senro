@@ -355,11 +355,13 @@ else
     tries=$((tries + 1))
   done
   status=$(curl -s -o /dev/null -w '%{http_code}' -m 30 http://127.0.0.1:24438/)
+  # Read before the app is ended: its runner may report the signal as an error.
+  early_errors=$(grep -c "^error" "$early_log")
   pkill -P "$early" 2>/dev/null
   kill "$early" "$relay" 2>/dev/null
   wait "$early" "$relay" 2>/dev/null
   if [ "$status" = 200 ] && grep -q "waiting for Postgres" "$early_log" \
-    && ! grep -q "^error" "$early_log"; then
+    && [ "$early_errors" = 0 ]; then
     note "ok: an app started before its database waits for it"
   else
     bad "an app started before its database waits for it (status $status)"

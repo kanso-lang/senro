@@ -369,7 +369,12 @@ fn ended? m
 fn challenged c password first_bare ms
   refused = list/find ms (m -> m.kind == 69)
   return failure refused.body if refused != none
-  challenge = list/find ms (m -> m.kind == 82)
+  offered c password first_bare (list/find ms (m -> m.kind == 82))
+
+fn offered _ _ _ none
+  unchallenged
+
+fn offered c password first_bare challenge
   server_first = utf8_of (slice challenge.body 5 (length challenge.body - 4))
   attrs = attributes server_first
   first = exchange c password first_bare server_first
@@ -494,8 +499,8 @@ fn row columns body
   cells columns body 3 {}
 
 fn cells columns body at acc
-  return acc if length columns == 0
-  k = list/first columns
+  return acc if length columns < 1
+  k = columns[1]
   size = be32_at body at
   rest = list/to_list (list/drop columns 1)
   return cells rest body (at + 4) (put acc k.name none) if size > 2147483647

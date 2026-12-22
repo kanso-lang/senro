@@ -281,7 +281,12 @@ pub fn unlinked name given placed
 # The path of the route `name` names with its ids written as `ids` spell
 # them, the parent's first, for a route `unlinked` finds no fault with.
 pub fn path_with name ids placed
-  r = (list/to_list (list/select placed (r -> r.origin == name)))[1]
+  spelled_with ids (list/find placed (r -> r.origin == name))
+
+fn spelled_with _ none
+  ""
+
+fn spelled_with ids r
   parent = blank_if_none ids[1]
   own = blank_if_none ids[length ids]
   marker = blank_if_none (text/split r.path "/")[3]
@@ -678,8 +683,13 @@ fn unnested m nest
   list/to_list (list/map odd (f -> unnested_said m f nest))
 
 fn nested_first? f nest
-  given = list/to_list (list/drop f.params 2)
-  given != [] and given[1].name == nest
+  names_it? f.params[3] nest
+
+fn names_it? none _
+  false
+
+fn names_it? param nest
+  param.name == nest
 
 fn unnested_said m f nest
   first = "`{m.name}` nests under `{names/parent_plural nest}`"
