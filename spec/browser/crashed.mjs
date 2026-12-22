@@ -48,7 +48,8 @@ const first = await opened(context, true);
 console.log(`opened: ${kind(await (await first.goto(at("/"))).text())}`);
 await first.waitForTimeout(300);
 const died = first.waitForEvent("crash");
-(await context.newCDPSession(first)).send("Page.crash").catch(() => {});
+const { processInfo } = await (await browser.newBrowserCDPSession()).send("SystemInfo.getProcessInfo");
+for (const p of processInfo) if (p.type === "renderer") process.kill(p.id, "SIGKILL");
 await died;
 console.log("its process died while the module was on its way");
 
