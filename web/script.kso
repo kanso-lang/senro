@@ -482,7 +482,33 @@ script = """
 
     const [appMark, runtimeMark] = senroVersion.split("-");
 
+    // A browser engine can crash on a module that runs everywhere else, and
+    // then the page's whole process goes with it. The browser loads the page
+    // again, it crashes again, and the visitor is told that a problem
+    // repeatedly occurred. So a cookie naming this page's path is set while
+    // the module loads or runs, and cleared when it is done. A page that
+    // starts with its own path still in the cookie crashed there: it leaves
+    // the module alone, as every page does for the next hour or until a
+    // deploy brings another version. The server reads the same cookie and
+    // answers the finished page instead of the layout and its data.
+    // Leaving a page early is no crash, so `pagehide` clears it as well.
+    const held = document.cookie.match(/(?:^|; )senro-drawing=([^;]*)/);
+    const here = encodeURIComponent(location.pathname);
+    const without = "no-" + senroVersion;
+    const drawing = (value, seconds) => \{
+      document.cookie = "senro-drawing=" + value +
+        "; path=/; samesite=lax; max-age=" + seconds;
+    };
+    const crashed = held !== null && held[1] === here;
+    const spared = crashed || (held !== null && held[1] === without);
+    if (crashed) drawing(without, 3600);
+    let running = 0;
+    const began = () => \{ if (running++ === 0) drawing(here, 300); };
+    const ended = () => \{ if (--running === 0) drawing("", 0); };
+    addEventListener("pagehide", () => \{ if (running > 0) drawing("", 0); });
+
     const ready = (async () => \{
+      if (spared) return;
       const own = await stored("/senro/app.wasm", appMark);
       if (!own.ok) return;
       const [r, a] = await Promise.all([
@@ -495,12 +521,20 @@ script = """
     })().catch(() => \{});
 
     {runner}
-    const ran = (event, page) => module_run(runtime, app, event, page);
+    const ran = async (event, page) => \{
+      began();
+      try \{
+        return await module_run(runtime, app, event, page);
+      } finally \{
+        ended();
+      }
+    };
 
     // An app whose module draws its pages answers a page a browser opens as
     // its layout with nothing in it and the page's bytes in #senro-first,
     // in base64. They are drawn here once the module has loaded, as a
     // visit's answer is (kanso#2521).
+    if (!spared) began();
     ready.then(async () => \{
       const first = document.getElementById("senro-first");
       if (!first || !app) return;
@@ -514,7 +548,7 @@ script = """
         widgets();
         offer();
       } catch (e) \{}
-    });
+    }).finally(() => \{ if (!spared) ended(); });
 
     // A component whose actions need the server posts its state there, with
     // the page it is on, and the server answers the same way the module

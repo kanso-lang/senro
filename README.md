@@ -1061,7 +1061,11 @@ handed the event's `detail` as text (kata/README.md, Components).
   The module draws the content once it has loaded, so the server never
   draws a page's content for a browser (kanso#2521). A request that is no
   browser's navigation, from curl or a spec's `visit`, still gets the page,
-  and so do mail, the error pages and an app with no such module. Until the module has loaded, an element marked
+  and so do mail, the error pages and an app with no such module. So does a
+  browser that crashed on the module: the script keeps a cookie while the
+  module loads or runs, and a page opened with it still set is answered
+  finished and leaves the module alone for an hour
+  (`spec/browser/crashed.mjs`). Until the module has loaded, an element marked
   `data-while-loading` shows and one marked `data-when-loaded` is hidden;
   afterwards it is the other way round. senro shows nothing of its own
   while loading.

@@ -246,7 +246,8 @@ fn arrived raw t from drawn
   line = text/join path " "
   theirs = list/to_list (list/drop lines 1)
   client = proxied_for from theirs
-  said_by = if (drawn and navigated? theirs) "yes" "no"
+  drawable = navigated? theirs and not crashed_drawing? theirs
+  said_by = if (drawn and drawable) "yes" "no"
   heard_as = ["senro-at: {t}" "senro-peer: {client}" "senro-query: {query}"]
   ours = push heard_as "senro-drawn: {said_by}"
   head = list/concat (list/concat [line] theirs) ours
@@ -260,6 +261,17 @@ fn navigated? lines
   list/any? lines (l -> text/lowercase (text/trim l) == navigation)
 
 navigation = "sec-fetch-dest: document"
+
+# The page script keeps a cookie while the app's module loads or runs. One
+# that arrives with a page a browser opens says the module did not finish:
+# the browser crashed on it and is loading the page again. That page is
+# answered finished, and the script leaves the module alone (script.kso,
+# spec/browser/crashed.mjs).
+fn crashed_drawing? lines
+  list/any? lines (l -> cookie_line? (text/lowercase l))
+
+fn cookie_line? l
+  text/starts_with? l "cookie:" and length (text/split l "senro-drawing=") > 1
 
 fn proxied_for from lines
   return from if not loopback? from
