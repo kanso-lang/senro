@@ -935,6 +935,16 @@ else
           ps -eo pid,ppid,stat,etime,args \
             | grep "[k]anso run\|[k]anso_run_" | cut -c1-160
         fi
+        # A browser that crashes on the module is shown the finished page
+        # when it comes back. Chromium alone can be crashed on request.
+        if [ "$name $browser" = "guestbook chromium" ]; then
+          if node spec/browser/crashed.mjs "$port" 2>&1 \
+            | diff spec/browser/crashed.out -; then
+            note "ok: a browser that crashed on the module ($engine)"
+          else
+            bad "a browser that crashed on the module ($engine)"
+          fi
+        fi
         pkill -P "$server" 2>/dev/null
         kill "$server" 2>/dev/null
         wait "$server" 2>/dev/null
