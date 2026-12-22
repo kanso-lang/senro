@@ -29,7 +29,13 @@ fn signature purpose secret id until bound
 pub fn id_of token
   parts = text/split token "."
   return none if length parts != 3
-  text/to_int (list/first parts)
+  read_number (list/first parts)
+
+fn read_number none
+  none
+
+fn read_number s
+  text/to_int s
 
 # Whether `token` was made for `purpose` under the request's secret for a
 # record that holds `bound` now, and is still in time at `t`. The signatures
@@ -38,9 +44,9 @@ pub fn id_of token
 pub fn valid? purpose req token bound t
   parts = text/split token "."
   return false if length parts != 3
-  id = number_of (text/to_int (list/first parts))
+  id = number_of (read_number (list/first parts))
   middle = list/first (list/to_list (list/drop parts 1))
-  until = number_of (text/to_int middle)
+  until = number_of (read_number middle)
   return false if t > until
   made_now = signature purpose req.secret id until bound
   want = list/to_list (text/bytes made_now)

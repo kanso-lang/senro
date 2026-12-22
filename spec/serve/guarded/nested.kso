@@ -26,7 +26,7 @@ pub fn index _ _
     .> (got -> effect (http/text_page (text/join got "\n")))
 
 fn more got k
-  line = list/first (text/split k "|")
+  line = "{list/first (text/split k "|")}"
   asked k .> (raw -> effect (push got (heard line raw)))
 
 fn asked k
@@ -42,7 +42,8 @@ fn asking c k
     .> (raw -> net/close_conn c .> (_ -> effect raw))
 
 fn heard line raw
-  lines = text/split (list/first (text/split raw "\r\n\r\n")) "\r\n"
+  head = "{list/first (text/split raw "\r\n\r\n")}"
+  lines = text/split head "\r\n"
   kept = list/to_list (list/select lines guard?)
   "{line}: {list/first lines}\n  {text/join kept "\n  "}"
 

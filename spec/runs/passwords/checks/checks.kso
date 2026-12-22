@@ -20,6 +20,8 @@ fifty = "pbkdf2-sha256$50${salt}$TaOuZtGliQBuvuAmNHKUuEerVTjGQJOy7H4Kkpzz1b0="
 
 empty = "pbkdf2-sha256$1$c2FsdA==$"
 
+worded_rounds = "pbkdf2-sha256$ten$c2FsdA==${digest}"
+
 none_rounds = "pbkdf2-sha256$0$c2FsdA==${digest}"
 
 # A reset token for account 7, made under `secret` at `made` while the
@@ -59,6 +61,7 @@ pub all = told "the RFC vector" (passwords/matches? "passwd" vector)
   .> (_ -> told "the vector, wrong" (passwords/matches? "passw0rd" vector))
   .> (_ -> told "a password kept as itself" (passwords/matches? "x" "x"))
   .> (_ -> told "no rounds" (passwords/matches? "passwd" none_rounds))
+  .> (_ -> told "rounds in words" (passwords/matches? "passwd" worded_rounds))
   .> (_ -> told "an empty digest" (passwords/matches? "passwd" empty))
   .> (_ -> passwords/stand_in)
   .> (d -> told "the stand-in" d .> (_ -> stand_in_matched d))

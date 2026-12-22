@@ -808,7 +808,14 @@ fn first_at m "" _
   m
 
 fn first_at m p at
-  if (m[p] == none) (put m p at) m
+  if (m[p] == none) (mapped (put m p at)) m
+
+# `put` answers none for a position past a list's end, and a map has none.
+fn mapped none
+  {}
+
+fn mapped m
+  m
 
 fn cited_line t
   ws = text/split t ":"

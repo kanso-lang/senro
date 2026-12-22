@@ -552,13 +552,24 @@ fn be32 n
   [(n / 16777216 % 256) (n / 65536 % 256) (n / 256 % 256) (n % 256)]
 
 fn be32_at bs at
-  bs[at] * 16777216 + bs[at + 1] * 65536 + bs[at + 2] * 256 + bs[at + 3]
+  be16_at bs at * 65536 + be16_at bs (at + 2)
 
 fn be16 n
   [(n / 256 % 256) (n % 256)]
 
 fn be16_at bs at
-  bs[at] * 256 + bs[at + 1]
+  byte_at bs at * 256 + byte_at bs (at + 1)
+
+# A read past the end of a message reads as a zero byte, for the reason
+# `utf8_of` gives.
+fn byte_at bs at
+  or_zero bs[at]
+
+fn or_zero none
+  0
+
+fn or_zero byte
+  byte
 
 fn cstring s
   list/concat (text/bytes s) [0]
