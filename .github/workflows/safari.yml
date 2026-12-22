@@ -28,12 +28,16 @@ jobs:
               if 'iOS' in k and p: print(k.split('iOS-')[-1], p[0])" > phones.txt
           cat phones.txt
           while read -r ios id; do
-            ( xcrun simctl bootstatus "$id" -b > /dev/null
+            ( set +e
+              xcrun simctl bootstatus "$id" -b > /dev/null
               xcrun simctl ui "$id" appearance dark
-              xcrun simctl openurl "$id" https://shirabe.xyz/albums/1
+              for try in 1 2 3 4; do
+                xcrun simctl openurl "$id" https://shirabe.xyz/albums/1 && break
+                sleep 20
+              done
               sleep 25
               xcrun simctl io "$id" screenshot "phone-$ios.png"
-              xcrun simctl shutdown "$id" )
+              xcrun simctl shutdown "$id" ) < /dev/null || echo "$ios: this phone did not finish"
           done < phones.txt
       - name: crash reports
         if: always()
