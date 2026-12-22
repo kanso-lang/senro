@@ -8,6 +8,10 @@
 // page and leave the module alone. Leaving a page before its module has
 // come is no crash, so the page opened after that still gets the module.
 //
+// A browser that cannot run the module shows the page too. Safari before
+// 18.2 has no wasm tail calls, and an iPhone in Lockdown Mode has no wasm;
+// both were left with the layout and nothing in it.
+//
 //   node spec/browser/crashed.mjs <port>
 import { createRequire } from "node:module";
 
@@ -64,4 +68,21 @@ await left.goto("about:blank");
 const later = await opened(calm, false);
 const third = kind(await (await later.goto(at("/"))).text());
 console.log(`after leaving a page early: ${third}, module: ${await module(later)}`);
+
+// Follows a link as well, since a visit asks for the page another way.
+async function unable(why, prepare) {
+  const c = await browser.newContext();
+  await prepare(c);
+  const page = await c.newPage();
+  await page.goto(at("/"));
+  await page.waitForTimeout(700);
+  const front = await heading(page);
+  const link = await page.$("a[href='/session/new']");
+  if (link) await link.click();
+  await page.waitForTimeout(500);
+  console.log(`${why}: heading: ${front}, then a link: ${await heading(page)}`);
+}
+await unable("a browser with no wasm", (c) => c.addInitScript(() => { delete window.WebAssembly; }));
+await unable("a browser that refuses the module", (c) => c.route("**/senro/app.wasm",
+  (route) => route.fulfill({ status: 200, contentType: "application/wasm", body: "no module" })));
 await browser.close();

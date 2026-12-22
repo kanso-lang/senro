@@ -1064,8 +1064,9 @@ handed the event's `detail` as text (kata/README.md, Components).
   and so do mail, the error pages and an app with no such module. So does a
   browser that crashed on the module: the script keeps a cookie while the
   module loads or runs, and a page opened with it still set is answered
-  finished and leaves the module alone for an hour
-  (`spec/browser/crashed.mjs`). Until the module has loaded, an element marked
+  finished and leaves the module alone for an hour. A browser that cannot
+  run the module, Safari before 18.2 or an iPhone in Lockdown Mode, fetches
+  the finished page (`spec/browser/crashed.mjs`). Until the module has loaded, an element marked
   `data-while-loading` shows and one marked `data-when-loaded` is hidden;
   afterwards it is the other way round. senro shows nothing of its own
   while loading.

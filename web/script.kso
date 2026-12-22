@@ -535,19 +535,33 @@ script = """
     // in base64. They are drawn here once the module has loaded, as a
     // visit's answer is (kanso#2521).
     if (!spared) began();
-    ready.then(async () => \{
-      const first = document.getElementById("senro-first");
-      if (!first || !app) return;
+    //
+    // Some browsers cannot run the module: Safari before 18.2 has no tail
+    // calls, which it is built with, and an iPhone in Lockdown Mode runs no
+    // module at all. The page is then fetched, which the server answers
+    // finished, and the visits after it ask for HTML.
+    const drew = async (first) => \{
+      if (!app) return false;
       const bytes = atob(first.textContent.trim());
       const page = Uint8Array.from(bytes, (c) => c.charCodeAt(0));
       try \{
         const html = await ran("\\n\\n", page);
-        if (html.trim() === "") return;
+        if (html.trim() === "") return false;
         const next = new DOMParser().parseFromString(html, "text/html");
         morph(document.body, next.body);
         widgets();
         offer();
-      } catch (e) \{}
+        return true;
+      } catch (e) \{
+        return false;
+      }
+    };
+
+    ready.then(async () => \{
+      const first = document.getElementById("senro-first");
+      if (!first || await drew(first)) return;
+      app = null;
+      await visit(location.href, \{}, false);
     }).finally(() => \{ if (!spared) ended(); });
 
     // A component whose actions need the server posts its state there, with
