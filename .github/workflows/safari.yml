@@ -1,0 +1,43 @@
+name: safari
+on:
+  pull_request:
+    paths: ["spec/safari/**", ".github/workflows/safari.yml"]
+jobs:
+  look:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15, macos-26]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - name: what this box has
+        run: |
+          sw_vers; uname -m
+          defaults read /Applications/Safari.app/Contents/Info CFBundleShortVersionString
+          xcrun simctl list devices available | grep -E '^--|iPhone' | head -40
+      - name: a page the browser module draws, in Safari
+        run: |
+          sudo safaridriver --enable
+          python3 spec/safari/look.py https://shirabe.xyz/albums/1 8
+      - name: the same page on an iPhone simulator
+        if: always()
+        run: |
+          id=$(xcrun simctl list devices available -j | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; print([(k,x['udid']) for k in sorted(d) if 'iOS' in k for x in d[k] if 'iPhone' in x['name']][-1][1])")
+          xcrun simctl bootstatus "$id" -b | tail -1
+          xcrun simctl openurl "$id" https://shirabe.xyz/albums/1
+          sleep 25
+          xcrun simctl io "$id" screenshot phone.png
+      - name: crash reports
+        if: always()
+        run: |
+          sleep 5
+          find ~/Library/Logs/DiagnosticReports /Library/Logs/DiagnosticReports -name '*WebKit*' -o -name '*WebContent*' 2>/dev/null | tee reports.txt
+          while read -r f; do echo "=== $f"; head -c 14000 "$f"; echo; done < reports.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: phone-${{ matrix.os }}
+          path: phone.png
+          if-no-files-found: ignore
