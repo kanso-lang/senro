@@ -1,5 +1,6 @@
 import "../../../routes"
 import "../../../web"
+import "../../paged_at"
 import "./comments"
 import "./legacy"
 import "./posts"
@@ -13,6 +14,6 @@ print (list/sort (keys routes))
   .> (_ -> print (routes/path_to "comments/index" 3))
   .> (_ -> print (routes/path_to "comments/show" 4))
   .> (_ -> print (routes/path_to "comments/edit" 4))
-  .> (_ -> print "{(web/page_at routes "/comments/4")["name"]}")
-  .> (_ -> print "{(web/page_at routes "/posts/3/comments/new")["name"]}")
+  .> (_ -> print (paged_at/page_name routes "/comments/4"))
+  .> (_ -> print (paged_at/page_name routes "/posts/3/comments/new"))
   .> (_ -> print (web/moved_to old))

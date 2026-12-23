@@ -1,0 +1,12 @@
+import "../../web"
+
+# The name of the route that draws the page at `path`, for a spec to print. It
+# sits here because a module beside a spec's routes is a route.
+pub fn page_name routes path
+  named (web/page_at routes path)
+
+fn named none
+  "no page"
+
+fn named page
+  "{page["name"]}"

@@ -1201,7 +1201,17 @@ fn sheets_of _:os/file_not_found
   {}
 
 fn sheets_of map
-  present_map (json/decode map)["stylesheets"]
+  linked (json/decode map)
+
+# The map this server wrote beside the bundle, and nothing when it is not one.
+fn linked none
+  {}
+
+fn linked map:map[string some]
+  present_map map["stylesheets"]
+
+fn linked _
+  {}
 
 fn present_map none
   {}
@@ -1385,6 +1395,9 @@ fn asked_of pages table req db who
   heard_from page table (json/decode req.body) who db
 
 fn heard_from _ _ none _ _
+  effect (sent_back none)
+
+fn heard_from _ _ _:json/parse_failure _ _
   effect (sent_back none)
 
 fn heard_from page table calls who db
@@ -1940,8 +1953,11 @@ fn opened raw
 fn read_back none
   {}
 
-fn read_back m
+fn read_back m:map[string some]
   m
+
+fn read_back _
+  {}
 
 # A form posted as application/x-www-form-urlencoded, as a map from each
 # field's name to its value. A field the form did not send reads as "".

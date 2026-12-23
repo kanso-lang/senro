@@ -10,5 +10,8 @@ pub fn spelt s
 fn packed s none
   s
 
+fn packed s _:json/parse_failure
+  s
+
 fn packed _ state
   wire/as_text (wire/packed state)
