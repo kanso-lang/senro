@@ -17,7 +17,7 @@ pub fn edit req db id:int
 
 pub fn create req db
   name = web/value (web/input req) "name"
-  item/create db { "name":name "quantity":"0" } .> (_ -> back)
+  item/create db { "name":name "quantity":"0" } .> (w -> web/then w (_ -> back))
 
 # Two forms update an item: one renames it, and the plus and minus buttons
 # send `by`, which moves its count and never below zero.
@@ -32,17 +32,20 @@ fn moved db id _ by
   item/find db id .> (i -> stepped db id i by)
 
 pub fn destroy _ db id:int
-  item/destroy db id .> (_ -> back)
+  item/destroy db id .> (w -> web/then w (_ -> back))
 
 fn stepped _ _ none _
   back
+
+fn stepped _ _ f:web/refused _
+  f
 
 fn stepped db id i by
   left = i.quantity + by
   changed db id { "quantity":"{if (left > 0) left 0}" }
 
 fn changed db id changes
-  item/update db id changes .> (_ -> back)
+  item/update db id changes .> (w -> web/then w (_ -> back))
 
 back = effect (web/redirect (routes/path_to "home/index"))
 
@@ -52,6 +55,9 @@ fn shelf req db editing
 # The shelf goes out as HTML to a browser that asked for it, and as data to
 # senro's page script, which renders it with the views compiled for the
 # browser.
+fn shown _ f:web/refused _
+  f
+
 fn shown req items editing
   total = list/fold items 0 (n i -> n + i.quantity)
   stars = list/fold items {} (m i -> put m "{i.id}" (starred i))

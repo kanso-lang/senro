@@ -1,4 +1,3 @@
-import "../../../models"
 import "../../../web"
 import "../item"
 
@@ -8,7 +7,7 @@ import "../item"
 # policy decides whether the viewer the session asks for may.
 pub fn toggled db s
   next = not staple? s["staple"]
-  flagged db s["id"] next .> (w -> settled s next w)
+  flagged db s["id"] next .> (w -> web/then w (_ -> put s "staple" next))
 
 # A state that names no item writes nothing, as a row that is not there.
 fn flagged _ none _
@@ -16,9 +15,6 @@ fn flagged _ none _
 
 fn flagged db id next
   item/update db id { "staple":"{next}" }
-
-fn settled s next w
-  if (models/refused? w) w (put s "staple" next)
 
 fn staple? none
   false

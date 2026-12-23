@@ -1,3 +1,4 @@
+import "../../mail"
 import "../../models"
 import "../../passwords"
 import "../../routes"
@@ -5,7 +6,6 @@ import "../../web"
 import "./account"
 import "./account_mailer"
 import "./views"
-import "std/io"
 import "std/text"
 
 # What a sign-up form asked for.
@@ -27,9 +27,14 @@ pub fn create req db
   f = web/input req
   name = text/trim (web/value f "name")
   email = text/lowercase (text/trim (web/value f "email"))
-  by_email = account/find_by db "email" email
   account/find_by db "name" name
-    .> (n -> by_email .> (m -> joined req db (signup name email) n m))
+    .> (n -> web/then n (_ -> named req db (signup name email) n))
+
+fn named req db asked by_name
+  account/find_by db "email" asked.email .> (m -> joined req db asked by_name m)
+
+fn joined _ _ _ _ f:web/refused
+  f
 
 fn joined req db asked by_name by_email
   name = asked.name
@@ -57,11 +62,11 @@ fn kept req db fields digest password
 # one it cannot send, and the account can ask again by signing in.
 fn made req db kept:account/account password
   account_mailer/confirmation req db kept.id kept.email
-    .? (u -> io/write_err "guestbook: no confirmation mail: {u.reason}\n")
+    .> (m -> mail/told_of "no confirmation mail" m)
     .> (_ -> effect (shown req kept.name password))
 
-fn made _ _ _ _
-  effect web/denied
+fn made _ _ w _
+  w
 
 fn shown req name password
   heading = "Welcome, {name}"

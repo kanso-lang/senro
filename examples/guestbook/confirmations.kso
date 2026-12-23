@@ -24,6 +24,9 @@ pub fn edit req db id
 fn offered _ _ none
   effect (web/redirect (routes/path_to "home/index") stale)
 
+fn offered _ _ f:web/refused
+  f
+
 fn offered req id a
   effect (shown req id a.email)
 
@@ -37,10 +40,13 @@ pub fn update req db id
 fn confirmed _ _ none
   effect (web/redirect (routes/path_to "home/index") stale)
 
+fn confirmed _ _ f:web/refused
+  f
+
 fn confirmed _ db a
   time/now
     .> (t -> account/update (models/as_app db) a.id { "confirmed":"{t}" })
-    .> (_ -> effect (web/redirect home confirmed_notice))
+    .> (w -> web/then w (_ -> web/redirect home confirmed_notice))
 
 confirmed_notice = "Your address is confirmed. Sign in with it."
 
@@ -53,6 +59,9 @@ fn held req db token
 
 fn checked _ _ _ none _
   none
+
+fn checked _ _ _ f:web/refused _
+  f
 
 fn checked req token id a t
   email = a.email
