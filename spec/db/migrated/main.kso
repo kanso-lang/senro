@@ -69,8 +69,8 @@ pg/connect "127.0.0.1" 54329 "postgres" "postgres" ""
   .> (db -> models/migrated db "notebook" [notes respelled renamed])
   .> step/sure
   .> (db -> models/compared db kept)
-  .> (db -> print "an edit that keeps the schema: it serves" .> (_ -> db))
   .> step/sure
+  .> (db -> print "an edit that keeps the schema: it serves" .> (_ -> db))
   .> (db -> models/migrated db "notebook" [notes edited renamed])
   .> step/sure
   .> (db -> models/compared db typed)

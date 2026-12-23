@@ -1,4 +1,5 @@
 import "../../visit"
+import "../../web"
 import "std/expect"
 import "std/list"
 
@@ -11,10 +12,13 @@ test_a_visit_reads_its_mail = visit/to routes connected asked
 fn asked v
   visit/post v "/registration" account
     .> (v -> visit/post v "/resets" { "email":account["email"] })
-    .> (v -> visit/mailed v .> (letters -> opened v (list/first letters)))
+    .> (v -> visit/mailed v .> (l -> web/then l (sent -> newest v sent)))
+
+fn newest v sent
+  opened v (list/first sent)
 
 fn opened _ none
-  err "the reset queued no mail"
+  effect (expect "the reset queued no mail" . to (equal seen))
 
 fn opened v letter
   visit/get v (visit/link_in letter)

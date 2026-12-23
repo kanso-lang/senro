@@ -129,7 +129,14 @@ fn catalogued_in false seen _
   effect seen
 
 fn catalogued_in true seen dir
-  os/list_dir dir .> (names -> effect (list/fold names seen (gathered dir)))
+  os/list_dir dir .> (names -> with_listed names seen dir)
+
+# A directory nobody may list offers no generators.
+fn with_listed _:os/failure seen _
+  seen
+
+fn with_listed names seen dir
+  list/fold names seen (gathered dir)
 
 fn gathered dir
   (seen n -> with_generator seen dir n)
@@ -186,14 +193,14 @@ fn catalogued all
   theirs = list/to_list (list/map all (g -> "  {g[1]}   ({g[2]})"))
   io/write "{text/join (list/concat own theirs) "\n"}\n"
 
-fn told _ _ f:pg/failure
-  declined "{f}"
-
 fn told db _ false
   pg/close db
 
 fn told db name true
   io/write "senro: made the database `{name}`\n" .> (_ -> pg/close db)
+
+fn told _ _ f:pg/failure
+  declined "{f}"
 
 fn declined why
   io/write_err "senro: {why}\n" .> (_ -> os/exit 2)

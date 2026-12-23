@@ -49,7 +49,8 @@ unlocked_notice = "Your account is unlocked. Sign in."
 # Whether `token` is good now for the account it names.
 fn held req db token
   id = id_text (tokens/id_of token)
-  account/find db id .> (a -> time/now .> (t -> effect (standing req token a t)))
+  account/find db id
+    .> (a -> time/now .> (t -> effect (standing req token a t)))
 
 fn standing _ _ none _
   false

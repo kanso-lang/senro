@@ -49,8 +49,7 @@ fn checked req _ email _ false
   opened req email { "bot":not_a_person } 422
 
 fn checked req db email f true
-  user/find_by db "email" email
-    .> (held -> joined req db email held f)
+  user/find_by db "email" email .> (held -> joined req db email held f)
 
 not_a_person = "We could not tell that a person sent this. Try again."
 
@@ -123,8 +122,7 @@ fn fields_of email digest
 # shows the password the app chose, in a form a password manager offers to
 # save.
 fn made req db made:user/user password d
-  confirming req db made
-    .> (m -> web/then m (_ -> shown req made password d))
+  confirming req db made .> (m -> web/then m (_ -> shown req made password d))
 
 fn made _ _ w _ _
   w

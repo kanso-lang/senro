@@ -1,4 +1,5 @@
 import "../../../models"
+import "../../../web"
 import "../../step"
 import "./comment"
 import "./post"
@@ -6,10 +7,10 @@ import "std/list"
 
 pub fn post db id
   models/found "" db post/post_model id
-    .> step/sure
+    .> step/asked
     .> (p -> said db (titled p))
 
-fn titled none
+fn titled _:web/absent
   "no post"
 
 fn titled p
@@ -17,14 +18,14 @@ fn titled p
 
 pub fn comments viewer db id
   models/where viewer db comment/comment_model "post_id" id
-    .> step/sure
+    .> step/asked
     .> (cs -> said db "as [{viewer}]: {bodies cs}")
 
 # The same read through the comment model's own finder, as an action makes
 # it: `comment/where db field value`.
 pub fn by_post db id
   comment/where db "post_id" id
-    .> step/sure
+    .> step/asked
     .> (cs -> said db "{comment/noun}s on post {id}: {bodies cs}")
 
 fn bodies cs

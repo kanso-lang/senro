@@ -139,8 +139,7 @@ A path no route matches, and an action that answers `http/not_found`, get
 `not_found_page`, and an action that fails gets `failed_page`, with the reason
 on standard error. Only those plain answers are replaced: an action that
 draws its own 404 page, or answers JSON, is left alone, and so is a request
-that asked for something other than a page. Not finding a record stays a
-value an action returns; nothing is raised. If drawing an error page fails,
+that asked for something other than a page. If an error page cannot be drawn,
 the plain answer goes out (`spec/serve/error_page_fails`).
 
 `job` writes `tidy_job.kso` and adds its import to the entry. A module named
@@ -514,7 +513,7 @@ handed the event's `detail` as text (kata/README.md, Components).
   no server, keeps its cookies between requests, and holds the last answer's
   status, headers and body. `visit/within` is the `around` hook that wraps an
   example in a transaction and rolls it back; `visit/to` is the same for one
-  function. Steps that end in a failure are rolled back too.
+  function.
 - `names`: how senro names an app's parts, kept apart from the server so a
   program that only draws pages can read it. `names/plural` makes a model's
   table, `names/action_path` the path an action answers, and
@@ -648,8 +647,8 @@ handed the event's `detail` as text (kata/README.md, Components).
   serve. A new change is a new migration. Each change does nothing when its work is
   already done, so a database made before migrations were recorded takes the
   list safely the first time. Then `models/compared db schema` reads the live
-  tables and answers the session when they agree with the schema, or an err
-  naming every column whose name, type or nullness differs and every table that
+  tables and answers the session when they agree with the schema, or a
+  `models/differs` naming every column whose name, type or nullness differs and every table that
   is missing. Defaults and constraints are not compared, so a key added with
   `models/add_foreign_key table column parent` leaves the schema as it was; it
   makes the column hold a row of `parent` and removes the row with its parent,
@@ -703,7 +702,7 @@ handed the event's `detail` as text (kata/README.md, Components).
 
   | call | answers |
   |---|---|
-  | `note/find db id` | the record, or none |
+  | `note/find db id` | the record, or `web/absent` |
   | `note/find_by db "title" t` | the first record whose field holds the value, or none |
   | `note/all db` | every record, oldest first |
   | `note/newest db` | every record, the one made last first |
@@ -732,7 +731,12 @@ handed the event's `detail` as text (kata/README.md, Components).
   A read shows only what the viewer's read policy allows. A write asks the
   model's `create?`, `update?` or `destroy?` about the same viewer and
   answers `web/denied` on a no, and `update` and `destroy` answer
-  `web/absent` for an id no row has. A field or an order written out in
+  `web/absent` for an id no row has. Any of these calls may answer a
+  `pg/failure`, when the database could not be asked or would not do it. The
+  typeset `web/refused` covers all of them, so one arm for `f:web/refused`
+  that answers `f` hands on whatever went wrong. `web/then w next` does the
+  same without a function of its own: it answers `w` when `w` is refused, and
+  `next w` when it is not. A field or an order written out in
   the call is checked against the table's columns when the app is checked
   (`spec/errors/order_not_a_column`), and one that arrives in a variable
   is checked before any SQL is sent (`spec/db/asked`,
@@ -864,12 +868,12 @@ handed the event's `detail` as text (kata/README.md, Components).
   reboot starts both or an upgrade restarts Postgres, waits for it: `app/run`
   tries the first connection again once a second while it is refused, for a
   minute, and says so once (`spec/started_early`).
-  An action
-  that fails is answered with a 500, its reason goes to standard error, and the
+  An action may hand on what a model or a library refused, as it got it.
+  `web/denied` goes out as a 403, `web/absent` as a 404 and `web/invalid` as
+  a 422 with its problems. A failure of the database, the file system or the
+  object store goes out as a 500, with its reason on standard error, and the
   server keeps serving. An action that answers something other than a
-  response, such as a page's text on its own, is answered the same way. A
-  model's refusal is the exception: an action may hand it on as it got it,
-  and it goes out as the 403 or 404 `web/refusal` makes of it. A connection
+  response, such as a page's text on its own, is a 500 too. A connection
   is closed once its request is answered, and also when its client hangs
   up first or never sends one, so a client that leaves costs the server
   nothing it keeps. The server
@@ -890,8 +894,7 @@ handed the event's `detail` as text (kata/README.md, Components).
   `referrer-policy: strict-origin-when-cross-origin`;
   `x-permitted-cross-domain-policies: none`; and `x-xss-protection: 0`. An
   answer that sets one of them itself keeps its own (`spec/serve/guarded`).
-  A failure the app expects
-  should be a value its action answers. It serves files under the app's
+  It serves files under the app's
   `public/`, answers `web/redirect`, and answers `web/json status value`,
   as Rails' `render json:` does, for a request that asks for JSON
   (`web/wants_json? req`): one whose path ends `.json`, matched as the path
@@ -944,8 +947,6 @@ handed the event's `detail` as text (kata/README.md, Components).
   each page is sent a comment line, and a page it cannot be written to is let
   go; that takes two such lines, so a closed tab is forgotten within half a
   minute whether or not anyone is writing.
-  `web/refusal` answers a `web/denied` with 403 Forbidden and a `web/absent`
-  with 404 Not Found.
 - `passwords`: passwords kept as PBKDF2-SHA-256 digests under a salt from
   the operating system's secure source (`os/random_bytes`).
   `passwords/digested password` describes the stored text, which names its
@@ -1032,7 +1033,8 @@ handed the event's `detail` as text (kata/README.md, Components).
   name to a function of the session and the arguments. A worker claims a job
   with `for update skip locked`, so two workers never take the same one, and
   holds it for five minutes, after which a worker that died leaves it to
-  another. A job that succeeds is deleted. One that fails waits attempts^4 +
+  another. A job that succeeds is deleted. One that hands on a failure, or
+  answers `jobs/try_again why` with a reason of its own, waits attempts^4 +
   2 seconds and runs again, and after five attempts it stays in the table
   with the reason. `jobs/worked` takes one step of that loop at a moment the
   caller names, which is how `spec/db/jobs` runs it. `jobs/beside connect

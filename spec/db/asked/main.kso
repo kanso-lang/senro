@@ -48,5 +48,5 @@ pg/connect "127.0.0.1" 54329 "postgres" "postgres" ""
   .> (db -> reading/removed db "bob" 3 .> (_ -> db))
   .> (db -> reading/removed db "ada" 3 .> (_ -> db))
   .> (db -> reading/seen db "ada" .> (_ -> db))
-  .> (db -> reading/sorted db "body; drop table notes")
+  .> (db -> reading/stray db "body; drop table notes")
   .> step/told

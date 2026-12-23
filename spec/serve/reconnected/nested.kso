@@ -16,7 +16,7 @@ pub fn index _ _
 # A POST changes something, so the server announces it on Postgres after
 # the action has answered. The first one after the ending lands on a dead
 # session: its action answers, and its announcement fails.
-posted = step/heard 24431 post_request .> (raw -> effect (code raw))
+posted = step/heard 24431 post_request .> code
 
 post_request = "POST /reading HTTP/1.1\r\nhost: localhost\r\n{empty}"
 
@@ -29,7 +29,14 @@ fn reads n got
   asked "/reading" .> (raw -> reads (n - 1) (push got (code raw)))
 
 fn asked path
-  step/heard 24431 "GET {path} HTTP/1.1\r\nhost: localhost\r\n\r\n"
+  step/heard 24431 "GET {path} HTTP/1.1\r\nhost: localhost\r\n\r\n" .> whole
+
+# A server that closed the connection without a word answered "".
+fn whole none
+  ""
+
+fn whole raw
+  raw
 
 fn said ended p got
   all = text/join (list/to_list got) " "
@@ -37,6 +44,9 @@ fn said ended p got
   effect (http/text_page told)
 
 # The status code of a raw response, or "none" for no response at all.
+fn code none
+  "none"
+
 fn code raw
   words (text/split raw "\r\n")[1]
 

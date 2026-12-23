@@ -23,8 +23,7 @@ fn asked _ _ f:web/refused _
   f
 
 fn asked req db u email
-  user/find_by db "email" email
-    .> (held -> checked req db u email held)
+  user/find_by db "email" email .> (held -> checked req db u email held)
 
 fn checked _ _ _ _ f:web/refused
   f

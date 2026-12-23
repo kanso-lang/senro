@@ -952,8 +952,19 @@ fn paged? req
 fn page none _ r
   effect r
 
-fn page row req _
-  row["action"] req
+fn page row req r
+  row["action"] req .> (drawn -> paged_or r drawn)
+
+# An error page that could not be drawn, as when its layout is broken, leaves
+# the server's plain answer standing.
+fn paged_or _ drawn:http/response
+  drawn
+
+fn paged_or r f
+  told_broken f .> (_ -> r)
+
+fn told_broken f
+  io/write_err "senro: an error page could not be drawn: {f}\n"
 
 # What an action answered, as a response. A model's refusal is handed on by
 # the action and answered here: 404 for a row that is not there, 403 for a
@@ -1814,10 +1825,10 @@ fn current _ _ _ f:pg/failure _
 
 fn current req open s bound go
   fresh = said s["bound"] == fingerprint req.secret bound
-  return go req .> (r -> effect (seen_again r req s)) if fresh
+  return go req .> answer_of .> (r -> effect (seen_again r req s)) if fresh
   return turned_back req (forgotten s) if not open
   ended = forgotten s
-  go (reheard req ended) .> (r -> effect (forgetting req r ended))
+  go (reheard req ended) .> answer_of .> (r -> effect (forgetting req r ended))
 
 # A request from a session with an idle window moves the session's last
 # moment on to its own, at most once a second, unless the action set a

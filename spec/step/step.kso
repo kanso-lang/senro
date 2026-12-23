@@ -30,6 +30,17 @@ pub fn sure f:web/refused
 pub fn sure answer
   answer
 
+# What a model answered, for a spec that prints a refusal as it prints a row:
+# only a database that could not be asked stops it.
+pub fn asked none
+  none
+
+pub fn asked f:pg/failure
+  stopped "{f}"
+
+pub fn asked answer
+  answer
+
 # What a step that ought to be refused answered: the reason alone, or
 # that it was let through.
 pub fn told f:models/differs

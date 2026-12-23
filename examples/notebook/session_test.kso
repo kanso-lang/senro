@@ -1,6 +1,7 @@
 import "../../jobs"
 import "../../models"
 import "../../visit"
+import "../../web"
 import "./credential"
 import "./unconfirmed_job"
 import "./user"
@@ -50,35 +51,42 @@ fn turned_back v
 fn trapped v
   visit/post v "/registration" { "email":address "website":"spam.example" }
     .> (v -> visit/mailed v)
-    .> (letters -> effect (expect (length letters) . to (equal 0)))
+    .> (letters -> web/then letters unwritten)
+
+fn unwritten letters
+  expect (length letters) . to (equal 0)
 
 # An account nobody confirms is removed by the job its sign-up queued for a
 # day later, and the address can make an account again.
 fn lapsed v
   signed_up v address
-    .> (m -> day_out m.visit)
-    .> (v -> visit/post v "/registration" { "email":address })
-    .> (v -> effect (expect v.status . to (equal 200)))
+    .> (m -> begun_again m.visit)
+    .> (status -> effect (expect status . to (equal 200)))
 
-# Its passkeys go with it.
+# Its passkeys go with it: it held one, and the address is free again.
 fn lapsed_keyed v
   signed_up v address
     .> (m -> user/find_by m.visit.db "email" address .> (u -> keyed m.visit u))
-    .> (v -> day_out v)
-    .> (v -> visit/post v "/registration" { "email":address })
-    .> (v -> effect (expect v.status . to (equal 200)))
+    .> (told -> effect (expect told . to (equal [1 200])))
+
+fn keyed _ none
+  "no account holds the address"
+
+fn keyed _ f:web/refused
+  f
 
 fn keyed v u
   key = { "counter":"0" "key_id":"k" "user_id":"{u.id}" "x":"x" "y":"y" }
   credential/create (models/as_app v.db) key
-    .> (_ -> credential/count_of v.db "user_id" u.id)
-    .> (n -> held_one v n)
+    .> (w -> web/then w (_ -> credential/count_of v.db "user_id" u.id))
+    .> (n -> begun_again v .> (status -> effect [n status]))
 
-fn held_one v 1
-  effect v
+# What the address is answered when it makes an account a day later.
+fn begun_again v
+  day_out v .> (d -> web/then d registering)
 
-fn held_one _ n
-  err "the account holds {n} passkeys"
+fn registering v
+  visit/post v "/registration" { "email":address } .> (v -> effect v.status)
 
 # A sign-in before the address is confirmed mails the link again, and the
 # job the sign-up queued leaves the account to the newer link's job, which
@@ -86,43 +94,49 @@ fn held_one _ n
 fn kept_longer v
   signed_up v address
     .> (m -> visit/post m.visit "/session" (account_of m))
-    .> (v -> jobs/queued_on v.db jobs/default_queue .> (q -> split_run v q))
-    .> (s -> effect (expect s . to (equal "kept, then gone")))
+    .> (v -> split_ways v)
+    .> (s -> effect (expect s . to (equal ["kept" "gone"])))
+
+fn split_ways v
+  jobs/queued_on v.db jobs/default_queue
+    .> (q -> web/then q (queued -> split_run v queued))
 
 # `jobs/queued_on` lists the newest first.
 fn split_run v queued
   early = list/to_list (list/drop queued 1)
-  ran v early .> (_ -> held v) .> (kept -> last_run v queued kept)
+  ran v early
+    .> (d -> web/then d held)
+    .> (early_on -> last_run v queued .> (late -> effect [early_on late]))
 
-fn last_run v queued kept
-  ran v [queued[1]]
-    .> (_ -> held v)
-    .> (later -> effect "{word kept}, then {word later}")
+fn last_run v queued
+  ran v [queued[1]] .> (d -> web/then d held)
 
 fn held v
-  user/find_by v.db "email" address .> (u -> effect (u != none))
+  user/find_by v.db "email" address .> standing
 
-fn word true
-  "kept"
-
-fn word false
+fn standing none
   "gone"
+
+fn standing f:web/refused
+  f
+
+fn standing _
+  "kept"
 
 # A confirmed account outlasts that job: its address is still held.
 fn kept v
-  day_out v
-    .> (v -> visit/post v "/registration" { "email":address })
-    .> (v -> effect (expect v.status . to (equal 422)))
+  begun_again v .> (status -> effect (expect status . to (equal 422)))
 
 # The jobs the visit queued, each run as the worker runs it once its day is
 # out.
 fn day_out v
-  jobs/queued_on v.db jobs/default_queue .> (queued -> ran v queued)
+  jobs/queued_on v.db jobs/default_queue
+    .> (q -> web/then q (queued -> ran v queued))
 
 fn ran v queued
   return effect v if length queued == 0
   rest = list/to_list (list/drop queued 1)
-  unconfirmed_job/perform v.db queued[1] .> (_ -> ran v rest)
+  unconfirmed_job/perform v.db queued[1] .> (w -> web/then w (_ -> ran v rest))
 
 fn held_back v
   signed_up v address
@@ -171,9 +185,10 @@ fn blank s
   s
 
 # The link opens a page with a button, and the button's form sends a PATCH
-# to the same path without `/edit`.
-fn confirmed _ none
-  err "making the account mailed no link"
+# to the same path without `/edit`. An account that was mailed no link stays
+# unconfirmed, and the sign-in after this is refused.
+fn confirmed v none
+  effect v
 
 fn confirmed v letter
   visit/patch v (text/replace (visit/link_in letter) "/edit" "") {}

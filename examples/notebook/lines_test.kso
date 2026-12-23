@@ -1,4 +1,5 @@
 import "../../visit"
+import "../../web"
 import "./given"
 import "std/expect"
 import "std/spec"
@@ -48,10 +49,23 @@ fn gone v at
     .> (v -> visit/get v at)
     .> (v -> effect (expect v.status . to (equal 404)))
 
-# A page for an example's lines to sit under, and the path to them.
+# A page for an example's lines to sit under, and the path to them. One that
+# could not be made leaves no path to them.
 fn lines_path v
   note/create v.db given/note
-    .> (g -> page/create v.db (put given/page "note_id" "{g.id}"))
-    .> (n -> effect "/pages/{n.id}/lines")
+    .> (n -> page_in v n)
+    .> (n -> effect (lines_of n))
+
+fn page_in _ f:web/refused
+  f
+
+fn page_in v n
+  page/create v.db (put given/page "note_id" "{n.id}")
+
+fn lines_of _:web/refused
+  "/no-page"
+
+fn lines_of n
+  "/pages/{n.id}/lines"
 
 edited = put given/line "words" "bread"

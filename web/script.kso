@@ -1,20 +1,17 @@
 # How the page script runs an app's browser module, as JavaScript of its
-# own: a WASI host with the event in the environment and a page's bytes as
-# the one file there is to open. The page script holds it, and
-# spec/browser/module.mjs runs this same text under node, so the specs that
-# run a module without a browser run it the way a page does.
+# own: a WASI host with the event in the environment. The page script holds
+# it, and spec/browser/module.mjs runs this same text under node, so the
+# specs that run a module without a browser run it the way a page does.
 runner = """
     class Exit \{}
 
     // One run of an app's module against a fresh runtime, both handed over
-    // compiled: the event in SENRO_EVENT, and what the module printed. A
-    // page's bytes are the one file the module can open, /senro/page, since
-    // an environment variable cannot hold them. What the module writes to
-    // its second stream goes to `told`, when there is one.
-    const module_run = async (runtime, app, event, page, told) => \{
+    // compiled: the event in SENRO_EVENT, and what the module printed. What
+    // the module writes to its second stream goes to `told`, when there is
+    // one.
+    const module_run = async (runtime, app, event, told) => \{
       const out = [];
       let memory = null;
-      let read = 0;
       const bytes = () => new Uint8Array(memory.buffer);
       const view = () => new DataView(memory.buffer);
       const env = [new TextEncoder().encode("SENRO_EVENT=" + event + "\\0")];
@@ -49,44 +46,6 @@ runner = """
         },
         fd_fdstat_get(fd, stat) \{
           bytes().fill(0, stat, stat + 24);
-          return 0;
-        },
-        fd_prestat_get(fd, stat) \{
-          if (fd !== 3 || !page) return 8;
-          view().setUint32(stat, 0, true);
-          view().setUint32(stat + 4, 1, true);
-          return 0;
-        },
-        fd_prestat_dir_name(fd, name) \{
-          bytes()[name] = 47;
-          return 0;
-        },
-        path_open(dir, flags, path, len, o, base, inheriting, f, opened) \{
-          const name = new TextDecoder().decode(bytes().slice(path, path + len));
-          if (!page || name !== "senro/page") return 44;
-          read = 0;
-          view().setUint32(opened, 4, true);
-          return 0;
-        },
-        fd_seek(fd, by, whence, place) \{
-          if (fd !== 4) return 8;
-          const from = whence === 0 ? 0 : whence === 1 ? read : page.length;
-          read = Math.max(0, Math.min(page.length, from + Number(by)));
-          view().setBigUint64(place, BigInt(read), true);
-          return 0;
-        },
-        fd_read(fd, iovs, n, got) \{
-          if (fd !== 4) return 8;
-          let total = 0;
-          for (let k = 0; k < n; k++) \{
-            const at = view().getUint32(iovs + k * 8, true);
-            const len = view().getUint32(iovs + k * 8 + 4, true);
-            const some = page.subarray(read, read + len);
-            bytes().set(some, at);
-            read += some.length;
-            total += some.length;
-          }
-          view().setUint32(got, total, true);
           return 0;
         },
         proc_exit() \{ throw new Exit(); },
@@ -238,14 +197,16 @@ script = """
       if (pushed && moved) scrollTo(0, 0);
     };
 
-    // A page sent as data is bytes, which the app's module renders with the
-    // same views the server renders with. A module that cannot read them,
+    // A page sent as data is bytes, which the app's module is handed in
+    // base64 and renders with the same views the server renders with. A module that cannot read them,
     // say one from an older deploy whose pages take other values, renders
     // nothing, and the page is left to the browser to load.
     const rendered = async (r) => \{
       const page = new Uint8Array(await r.arrayBuffer());
+      let bytes = "";
+      for (const b of page) bytes += String.fromCharCode(b);
       try \{
-        const html = await ran("\\n\\n", page);
+        const html = await ran("\\n\\n" + btoa(bytes));
         return html.trim() === "" ? null : html;
       } catch (e) \{
         return null;
@@ -521,10 +482,10 @@ script = """
     })().catch(() => \{});
 
     {runner}
-    const ran = async (event, page) => \{
+    const ran = async (event) => \{
       began();
       try \{
-        return await module_run(runtime, app, event, page);
+        return await module_run(runtime, app, event);
       } finally \{
         ended();
       }
@@ -542,10 +503,8 @@ script = """
     // finished, and the visits after it ask for HTML.
     const drew = async (first) => \{
       if (!app) return false;
-      const bytes = atob(first.textContent.trim());
-      const page = Uint8Array.from(bytes, (c) => c.charCodeAt(0));
       try \{
-        const html = await ran("\\n\\n", page);
+        const html = await ran("\\n\\n" + first.textContent.trim());
         if (html.trim() === "") return false;
         const next = new DOMParser().parseFromString(html, "text/html");
         morph(document.body, next.body);

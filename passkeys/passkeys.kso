@@ -139,6 +139,9 @@ fn json_of s
   json/decode s
 
 fn client_problem _ _ none
+  "the client data is not text"
+
+fn client_problem _ _ _:json/parse_failure
   "the client data is not JSON"
 
 fn client_problem want kind c:map[some some]

@@ -641,7 +641,7 @@ fn typed _ raw
 # next read. `w` is what writing the question answered, since a question that
 # never left has no reply.
 fn replies f:net/failure _ _
-  lost "{f}"
+  lost (gone f)
 
 fn replies _ c done?
   reading c done? [] []
@@ -650,7 +650,7 @@ fn reading c done? buf ms
   net/read_bytes c .> (more -> landed c done? buf ms more)
 
 fn landed _ _ _ _ f:net/failure
-  lost "{f}"
+  lost (gone f)
 
 fn landed c done? buf ms more
   return lost "the server closed the connection" if length more == 0
@@ -659,6 +659,14 @@ fn landed c done? buf ms more
   return g.messages if g.finished
   reading c done? (bytes_of (slice whole g.rest (length whole - g.rest + 1)))
     g.messages
+
+# A session the server ended says so in the same words whether the write or
+# the read met it first, which is a matter of timing.
+fn gone _:net/closed
+  "the server closed the connection"
+
+fn gone f
+  "{f}"
 
 fn split_off buf at ms done?
   left = length buf - at + 1

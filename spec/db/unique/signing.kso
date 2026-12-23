@@ -9,16 +9,16 @@ import "./like"
 # refused, or the record it wrote.
 pub fn made db label handle
   models/created "" db account/account_model { "handle":handle }
-    .> step/sure
+    .> step/asked
     .> (w -> told label w)
     .> (_ -> effect db)
 
 # The account holding `from` is changed to hold `to`.
 pub fn renamed db label from to
   pg/query db held [from]
-    .> step/sure
+    .> step/asked
     .> (r -> changed db (first_id r.rows) to)
-    .> step/sure
+    .> step/asked
     .> (w -> told label w)
     .> (_ -> effect db)
 
@@ -40,22 +40,25 @@ fn told label none
 fn told label w:web/invalid
   print "{label}: {w.problems}"
 
+fn told label w:web/refused
+  print "{label}: {w}"
+
 fn told label w
   print "{label}: {w.handle}"
 
 # A like of `track` by `handle`.
 pub fn liked db label handle track
   models/created "" db like/like_model { "handle":handle "track":track }
-    .> step/sure
+    .> step/asked
     .> (w -> told_like label w)
     .> (_ -> effect db)
 
 # The like `handle` holds of `track` is changed to be `to`'s.
 pub fn passed db label handle track to
   pg/query db like_held [handle track]
-    .> step/sure
+    .> step/asked
     .> (r -> moved db (first_id r.rows) to)
-    .> step/sure
+    .> step/asked
     .> (w -> told_like label w)
     .> (_ -> effect db)
 
@@ -72,6 +75,9 @@ fn told_like label none
 
 fn told_like label w:web/invalid
   print "{label}: {w.problems}"
+
+fn told_like label w:web/refused
+  print "{label}: {w}"
 
 fn told_like label w
   print "{label}: {w.handle} likes {w.track}"

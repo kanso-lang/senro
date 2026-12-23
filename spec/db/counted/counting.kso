@@ -8,33 +8,39 @@ import "./tally"
 # The app makes an account for itself: no policy lets a viewer make one.
 pub fn opened db
   account/create (models/as_app db) { "name":"ada" }
-    .> step/sure
-    .> (a -> print "the app makes {a.name}: {a.failures} wrong")
+    .> step/asked
+    .> (a -> print "the app makes ada: {said a}")
 
 pub fn tried db label
   account/create db { "name":"eve" }
-    .> step/sure
+    .> step/asked
     .> (w -> print "{label}: {said w}")
 
 pub fn missed db label
   account/increment db 1 "failures"
-    .> step/sure
+    .> step/asked
     .> (w -> print "{label}: {said w}")
 
 pub fn cleared db label
   account/update db 1 { "failures":"0" }
-    .> step/sure
+    .> step/asked
     .> (w -> print "{label}: {said w}")
 
 # A change that names no field writes nothing and answers the row as it is.
 pub fn untouched db label
-  account/update db 1 {} .> step/sure .> (w -> print "{label}: {said w}")
+  account/update db 1 {} .> step/asked .> (w -> print "{label}: {said w}")
 
 pub fn missed_in db field
   account/increment (models/as_app db) 1 field
 
 fn said _:web/denied
   "denied"
+
+fn said _:web/absent
+  "absent"
+
+fn said w:web/invalid
+  "{w.problems}"
 
 fn said a
   "{a.failures} wrong"
@@ -48,8 +54,8 @@ pub fn raced db n
   raced db (n - 1)
 
 counted_once = pg/connect "127.0.0.1" 54329 "postgres" "postgres" ""
-  .> step/sure
-  .> (c -> pg/run c "set search_path to senro_spec" .> step/sure .> (_ -> c))
+  .> step/asked
+  .> (c -> pg/run c "set search_path to senro_spec" .> step/asked .> (_ -> c))
   .> one_more
 
 fn one_more c
@@ -61,7 +67,7 @@ fn noted c a
   tally/create (models/as_app c) { "seen":a.failures }
 
 fn settled db tries
-  tally/all (models/as_app db) .> step/sure .> (ts -> waited db tries ts)
+  tally/all (models/as_app db) .> step/asked .> (ts -> waited db tries ts)
 
 fn waited db tries ts
   return print "eight at once saw: {tally/counts ts}" if length ts == 8

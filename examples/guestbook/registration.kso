@@ -27,8 +27,10 @@ pub fn create req db
   f = web/input req
   name = text/trim (web/value f "name")
   email = text/lowercase (text/trim (web/value f "email"))
-  account/find_by db "name" name
-    .> (n -> web/then n (_ -> named req db (signup name email) n))
+  account/find_by db "name" name .> (n -> named req db (signup name email) n)
+
+fn named _ _ _ f:web/refused
+  f
 
 fn named req db asked by_name
   account/find_by db "email" asked.email .> (m -> joined req db asked by_name m)
