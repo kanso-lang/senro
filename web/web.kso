@@ -1188,6 +1188,10 @@ fn sheet_at path had at m
   os/read_file path
     .> (css -> os/read_file "importmap.json" .> (map -> sheet css map had at m))
 
+# removed between the two reads
+fn sheet _:os/file_not_found _ _ _ _
+  effect http/not_found
+
 fn sheet css map had at m
   body = imported css (sheets_of map)
   tag = "\"{at}-{stamp m}-{length (text/bytes css)}\""
