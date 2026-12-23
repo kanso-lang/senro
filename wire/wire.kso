@@ -226,7 +226,7 @@ fn uttered none _
 fn uttered run next
   sound (text/utf8 run) next
 
-fn sound _:<some>effect _
+fn sound none _
   lost
 
 fn sound s next
@@ -301,7 +301,7 @@ fn as_bytes none
 fn as_bytes codes
   kept (text/to_bytes codes)
 
-fn kept _:<some>effect
+fn kept none
   none
 
 fn kept bs

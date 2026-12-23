@@ -120,11 +120,11 @@ fn texted none _
 fn texted b next
   said (text/utf8 b) next
 
-fn said s:string next
-  read s next
-
-fn said _ _
+fn said none _
   none
+
+fn said s next
+  read s next
 
 # `count` bytes from `from`, or none when the input ends first.
 fn span bs from count

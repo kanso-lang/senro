@@ -1,4 +1,5 @@
 import "../objects"
+import "std/io"
 import "std/list"
 import "std/net"
 import "std/net/http"
@@ -14,6 +15,10 @@ type span
 
 type beyond
   size
+
+# What a file that could not be kept answers: what the disk said, or the
+# store.
+type unkept objects/unstored os/failure
 
 # A request the server answers itself, before any action sees it.
 pub type refused_with
@@ -48,18 +53,27 @@ blank_line = text/bytes "\r\n\r\n"
 fn gathered c had wanted
   net/read_bytes c .> (more -> gathered_after c had wanted more)
 
+fn gathered_after _ _ _ f:net/failure
+  f
+
 fn gathered_after c had wanted more
-  return effect had if length more == 0
+  return had if length more == 0
   raw = text/append had more
   want = wanted_of raw wanted
-  return effect raw if whole? raw want
+  return raw if whole? raw want
   return continued c raw want if wanted < 0 and want >= 0 and expects? raw
   gathered c raw want
 
 # A client that sends `Expect: 100-continue` waits to hear that the server
 # will take its body before it sends it, as curl does for a large upload.
 fn continued c raw want
-  net/write c "HTTP/1.1 100 Continue\r\n\r\n" .> (_ -> gathered c raw want)
+  net/write c "HTTP/1.1 100 Continue\r\n\r\n" .> (w -> gathered_on w c raw want)
+
+fn gathered_on f:net/failure _ _ _
+  f
+
+fn gathered_on _ c raw want
+  gathered c raw want
 
 fn expects? raw
   at = found raw blank_line 1
@@ -136,7 +150,7 @@ fn text_or_blank none
   ""
 
 fn text_or_blank bs
-  text/utf8 bs .? (_ -> effect "")
+  text_or_blank_of (text/utf8 bs)
 
 # The request as text, as the rest of the server reads it: a multipart body
 # becomes the form it carries, with each file stored and named by its key.
@@ -146,18 +160,15 @@ fn request_text raw
   text_at raw (found raw blank_line 1)
 
 fn text_at raw none
-  utf8_or_refused raw
+  effect (utf8_or_refused raw)
 
 fn text_at raw at
   head = text/slice raw 1 (at - 1)
   body = some_bytes (text/slice raw (at + 4) (length raw))
-  utf8_or_refused head .> (h -> from_head h body)
+  from_head (utf8_or_refused head) body
 
-fn from_head none _
-  effect (refused_with 400 "Bad Request")
-
-fn from_head h:refused_with _
-  effect h
+fn from_head r:refused_with _
+  effect r
 
 fn from_head h body
   too_big = length_promised (header_in h "content-length") > body_limit
@@ -165,23 +176,38 @@ fn from_head h body
   from_parts h body (boundary_of (header_in h "content-type"))
 
 fn from_parts h body none
-  utf8_or_refused body .> (b -> joined h b)
+  effect (joined h (utf8_or_refused body))
 
 fn from_parts h body boundary
   fields = parts_of body boundary
-  stored_all fields .> (pairs -> joined h (encoded_form pairs))
+  stored_all fields .> (pairs -> formed h pairs)
+
+# A file that could not be kept is the server's trouble, so the request is
+# answered 500 and the reason goes to standard error.
+fn formed _ f:unkept
+  io/write_err "senro: an upload failed: {f}\n"
+    .> (_ -> refused_with 500 "Internal Server Error")
+
+fn formed h pairs
+  joined h (encoded_form pairs)
 
 fn joined _ b:refused_with
-  effect b
+  b
 
 fn joined h b
-  effect "{h}\r\n\r\n{b}"
+  "{h}\r\n\r\n{b}"
 
 fn utf8_or_refused none
-  effect ""
+  ""
 
 fn utf8_or_refused bs
-  text/utf8 bs .? (_ -> effect (refused_with 400 "Bad Request"))
+  text_or_refused (text/utf8 bs)
+
+fn text_or_refused none
+  refused_with 400 "Bad Request"
+
+fn text_or_refused s
+  s
 
 # The boundary a multipart/form-data body is cut along, or none for any other
 # body.
@@ -282,14 +308,23 @@ fn param acc kv
 fn stored_all parts
   list/fold parts (effect []) (acc p -> acc .> (got -> added got p))
 
+fn added f:unkept _
+  f
+
 fn added got p
-  stored_part p .> (pair -> effect (push got pair))
+  stored_part p .> (pair -> paired got pair)
+
+fn paired _ f:unkept
+  f
+
+fn paired got pair
+  push got pair
 
 fn stored_part p
   stored_as p p.filename
 
 fn stored_as p none
-  text_or_blank p.content .> (v -> effect [(field_name p.name) v])
+  effect [(field_name p.name) (text_or_blank p.content)]
 
 fn stored_as p ""
   effect [(field_name p.name) ""]
@@ -297,7 +332,13 @@ fn stored_as p ""
 fn stored_as p filename
   os/random_bytes 16
     .> (r -> written (hexed r) p filename)
-    .> (key -> effect [(field_name p.name) key])
+    .> (key -> keyed_field p key)
+
+fn keyed_field _ f:unkept
+  f
+
+fn keyed_field p key
+  [(field_name p.name) key]
 
 fn field_name none
   ""
@@ -309,16 +350,24 @@ fn written key p filename
   storage .> (place -> written_in place key p filename)
 
 fn written_in dir:string key p filename
+  about = "{p.kind}\n{filename}"
   os/make_dir dir
-    .> (_ -> os/write_file "{dir}/{key}" p.content)
-    .> (_ -> os/write_file "{dir}/{key}.meta" "{p.kind}\n{filename}")
-    .> (_ -> effect key)
+    .> (w -> then w (_ -> os/write_file "{dir}/{key}" p.content))
+    .> (w -> then w (_ -> os/write_file "{dir}/{key}.meta" about))
+    .> (w -> then w (_ -> key))
 
 # In a store, the kind and the name travel as the headers the store answers
 # a download with.
 fn written_in store key p filename
   heads = blob_headers (text_or_blank_of p.kind) filename
-  objects/upload store key heads p.content .> (_ -> effect key)
+  objects/upload store key heads p.content .> (w -> then w (_ -> key))
+
+# The next step of keeping a file, or what kept the last from being done.
+fn then f:unkept _
+  f
+
+fn then answer next
+  next answer
 
 # Where files are kept: the directory SENRO_STORAGE names, or storage/
 # beside the app. `s3://<bucket>` names a bucket in an S3-compatible store
@@ -423,11 +472,17 @@ fn hex_digit? c
 fn blob_read _ _ _:os/file_not_found _
   effect http/not_found
 
+fn blob_read _ _ f:os/failure _
+  f
+
 fn blob_read dir key meta asked
   os/read_bytes "{dir}/{key}" .> (bs -> blob_answer meta bs asked)
 
 fn blob_answer _ _:os/file_not_found _
   effect http/not_found
+
+fn blob_answer _ f:os/failure _
+  f
 
 fn blob_answer meta bs asked
   lines = text/split meta "\n"
