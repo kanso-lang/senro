@@ -1,5 +1,6 @@
 import "../../../passkeys"
 import "std/list"
+import "std/os"
 import "std/text"
 
 # Each line of cases.txt checked as passkeys checks what a browser sends: a
@@ -9,10 +10,14 @@ want = passkeys/expecting challenge "https://example.test" "example.test"
 
 challenge = "c2Vucm8tc3BlYy1jaGFsbGVuZ2UtMzItYnl0ZXMhIQ"
 
-pub fn all lines
-  rows = list/to_list (list/select lines (l -> l != ""))
+pub fn all _:os/file_not_found
+  "cases.txt is not there"
+
+pub fn all cases
+  rows = list/to_list (list/select (text/split cases "\n") (l -> l != ""))
   made = registered (text/split (field rows 1) "|")
-  list/to_list (list/map rows (r -> said (text/split r "|") made))
+  told_each = list/map rows (r -> said (text/split r "|") made)
+  text/join (list/to_list told_each) "\n"
 
 fn registered fields
   passkeys/registered want (hex (field fields 3)) (hex (field fields 4))

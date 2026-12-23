@@ -1,8 +1,7 @@
 import "std/list"
-import "std/net/http"
 import "std/text"
 
-# A request as the server hands one to an action: the request as parsed, and
+# A request as the server hands one to an action: what the browser sent, and
 # the secret the app signs its sessions with.
 type request
   method
@@ -11,13 +10,12 @@ type request
   headers
   secret
 
-pub fn carrying r secret
-  request r.method r.path r.body r.headers secret
+pub fn carrying headers secret
+  request "GET" "/" "" headers secret
 
 # A request carrying `v` as its senro cookie, beside one the app did not set.
 pub fn asked v secret
-  raw = "GET / HTTP/1.1\r\ncookie: theme=dark; senro={v}\r\n\r\n"
-  carrying (http/parsed raw) secret
+  carrying { "cookie":"theme=dark; senro={v}" } secret
 
 # The senro cookie's value in a rendered response, as a browser would keep it.
 pub fn sealed_from rendered
@@ -35,8 +33,7 @@ pub fn forged sealed
 
 # The same, as the server hands it on, stamped with the time it arrived.
 pub fn asked_at v t secret
-  raw = "GET / HTTP/1.1\r\ncookie: senro={v}\r\nsenro-at: {t}\r\n\r\n"
-  carrying (http/parsed raw) secret
+  carrying { "cookie":"senro={v}" "senro-at":"{t}" } secret
 
 # What the senro cookie in a rendered response says after its value: its
 # path, flags and, when it outlives the browser, its age.

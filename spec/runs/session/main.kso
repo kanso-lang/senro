@@ -18,7 +18,7 @@ import "std/net/http"
 # own, until it is signed out.
 secret = "a spec's secret"
 
-bare = cookies/carrying (http/parsed "GET / HTTP/1.1\r\n\r\n") secret
+bare = cookies/carrying {} secret
 
 answered = web/kept bare (http/text_page "ok") { "name":"ada" }
 

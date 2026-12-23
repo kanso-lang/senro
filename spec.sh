@@ -410,6 +410,9 @@ made=$({
   "$KANSO" run generate -- scaffold "$gen" book note:references page:references
   "$KANSO" run generate -- authentication "$gen"
   "$KANSO" run generate -- authentication spec/nowhere
+  "$KANSO" run generate -- migration spec/nowhere add_pages_to_books pages:int
+  SENRO_HOME=spec/nowhere "$KANSO" run generate -- new spec/homeless >/dev/null
+  rm -rf spec/homeless
 } 2>&1)
 # The secret is 32 random bytes in hex, and the copy compared is given a
 # fixed one.
