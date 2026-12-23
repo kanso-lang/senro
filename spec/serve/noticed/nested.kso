@@ -1,5 +1,5 @@
+import "../../step"
 import "std/list"
-import "std/net"
 import "std/net/http"
 import "std/text"
 
@@ -25,18 +25,16 @@ fn over_tls heard_so_far
     .> (last -> said (list/concat heard_so_far last))
 
 fn asked method path cookie
-  net/dial "127.0.0.1" 24415 .> (c -> sent c method path cookie "")
+  sent method path cookie ""
 
 fn forwarded method path cookie
   proxied = "\r\nx-forwarded-proto: https"
-  net/dial "127.0.0.1" 24415 .> (c -> sent c method path cookie proxied)
+  sent method path cookie proxied
 
-fn sent c method path cookie more
+fn sent method path cookie more
   line = "{method} {path} HTTP/1.1\r\nhost: localhost"
   head = "{line}{carried cookie}{more}"
-  net/write c "{head}\r\ncontent-length: 0\r\n\r\n"
-    .> (_ -> net/read c)
-    .> (raw -> net/close_conn c .> (_ -> effect raw))
+  step/heard 24415 "{head}\r\ncontent-length: 0\r\n\r\n"
 
 fn carried ""
   ""

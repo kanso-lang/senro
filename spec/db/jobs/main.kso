@@ -1,5 +1,6 @@
 import "../../../jobs"
 import "../../../pg"
+import "../../step"
 import "./work"
 
 # Four jobs on the default queue and one on another, worked at times the
@@ -20,12 +21,18 @@ left = """
 """
 
 pg/connect "127.0.0.1" 54329 "postgres" "postgres" ""
-  .> (db -> pg/run db fresh .> (_ -> db))
+  .> (db -> step/ran db [fresh])
   .> (db -> jobs/prepared db)
+  .> step/sure
   .> (db -> jobs/later db "default" "greet" { "name":"Ada" } work/t)
+  .> step/sure
   .> (db -> jobs/later db "default" "broken" {} work/t)
+  .> step/sure
   .> (db -> jobs/later db "default" "missing" {} work/t)
+  .> step/sure
   .> (db -> jobs/later db "default" "greet" { "name":"Bo" } (work/t + 60000))
+  .> step/sure
   .> (db -> jobs/later db "mail" "greet" { "name":"Cy" } work/t)
+  .> step/sure
   .> (db -> work/stepped db work/times)
-  .> (db -> pg/query db left [] .> (r -> print r.rows))
+  .> (db -> step/rows db left)

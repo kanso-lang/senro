@@ -1,6 +1,6 @@
 import "../../../wire"
+import "../../step"
 import "std/list"
-import "std/net"
 import "std/net/http"
 import "std/text"
 
@@ -65,13 +65,8 @@ fn as_one got one
     .> (e -> said (list/concat got [a b c d e]))))))
 
 fn asked method path cookie from sending
-  net/dial "127.0.0.1" 24420 .> (c -> sent c method path cookie from sending)
-
-fn sent c method path cookie from sending
   head = "{method} {path} HTTP/1.1\r\nhost: localhost{carried cookie from}"
-  net/write c "{head}\r\ncontent-length: {length sending}\r\n\r\n{sending}"
-    .> (_ -> net/read c)
-    .> (raw -> net/close_conn c .> (_ -> effect raw))
+  step/heard 24420 "{head}\r\ncontent-length: {length sending}\r\n\r\n{sending}"
 
 fn carried cookie from
   page = "\r\nsenro-page: spec"

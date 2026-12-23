@@ -1,5 +1,6 @@
 import "../../../models"
 import "../../../pg"
+import "../../step"
 import "./migrations"
 import "./notes"
 import "./writing"
@@ -28,7 +29,7 @@ emptied = { "body":"" }
 edited = { "body":"edited" }
 
 pg/connect "127.0.0.1" 54329 "postgres" "postgres" ""
-  .> (db -> pg/run db fresh .> (_ -> pg/run db made) .> (_ -> db))
+  .> (db -> step/ran db [fresh made])
   .> (db -> writing/tried "ada" db fine)
   .> (db -> writing/tried "ada" db blank)
   .> (db -> writing/tried "ada" db long)

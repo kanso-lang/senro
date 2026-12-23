@@ -1,5 +1,6 @@
 import "../../../models"
 import "../../../pg"
+import "../../step"
 import "./told"
 import "std/list"
 import "std/text"
@@ -29,9 +30,9 @@ asked = ["2" "" "x" "0" "-3" "2.5"]
 numbers = list/to_list (list/map asked (a -> "{models/page_number a}"))
 
 pg/connect "127.0.0.1" 54329 "postgres" "postgres" ""
-  .> (db -> pg/run db fresh .> (_ -> db))
+  .> (db -> step/ran db [fresh])
   .> (db -> models/migrated db "paged" all)
-  .> (db -> pg/run db written .> (_ -> db))
+  .> (db -> step/ran db [written])
   .> (db -> told/told db listed [] 1)
   .> (db -> told/told db listed [] 3)
   .> (db -> told/told db listed [] 4)

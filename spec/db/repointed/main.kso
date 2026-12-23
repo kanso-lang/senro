@@ -1,5 +1,6 @@
 import "../../../models"
 import "../../../pg"
+import "../../step"
 import "std/list"
 
 # An albums table whose `owner` named an account by its address comes to
@@ -41,11 +42,15 @@ made = [users albums]
 moved_back = "update albums set owner = 'eve@example.test' where id = 1"
 
 pg/connect "127.0.0.1" 54329 "postgres" "postgres" ""
-  .> (db -> pg/run db fresh .> (_ -> db))
+  .> (db -> step/ran db [fresh])
   .> (db -> models/migrated db "shop" made)
-  .> (db -> pg/run db seeded .> (_ -> db))
+  .> (db -> step/ran db [seeded])
   .> (db -> models/migrated db "shop" (list/concat made [repointed]))
-  .> (db -> pg/query db owners [] .> (r -> print r.rows) .> (_ -> db))
-  .> (db -> pg/run db moved_back .> (_ -> db))
+  .> step/sure
+  .> (db -> step/rows db owners)
+  .> step/sure
+  .> (db -> step/ran db [moved_back])
   .> (db -> models/migrated db "shop" (list/concat made [repointed]))
-  .> (db -> pg/query db owners [] .> (r -> print r.rows) .> (_ -> db))
+  .> step/sure
+  .> (db -> step/rows db owners)
+  .> step/sure

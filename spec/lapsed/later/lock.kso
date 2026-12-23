@@ -1,4 +1,5 @@
 import "../../../pg"
+import "../../step"
 
 # Stands in for an hour passing. The guestbook keeps the moment an account
 # was locked and reads the clock at each sign-in, so moving that moment
@@ -15,4 +16,5 @@ pub fn moved none
 
 pub fn moved name
   pg/connect "127.0.0.1" 54329 "postgres" "postgres" ""
-    .> (db -> pg/query db earlier [name] .> (_ -> pg/close db))
+    .> step/sure
+    .> (db -> pg/query db earlier [name] .> step/sure .> (_ -> pg/close db))

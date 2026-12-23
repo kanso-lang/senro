@@ -14,9 +14,16 @@ pub broken = mail/composed "book@guestbook.test" "ana" "Your password" body
 
 # Queues `broken`, printing why it is refused, and answers what was queued.
 pub fn refused db
-  mail/delivered_later db broken
-    .? (u -> print "refused: {u.reason}")
-    .> (_ -> pg/query db queued [])
+  mail/delivered_later db broken .> outcome .> (_ -> pg/query db queued [])
+
+fn outcome u:mail/unsent
+  print "refused: {u.reason}"
+
+fn outcome u:pg/failure
+  print "{u}"
+
+fn outcome _
+  print "it was queued"
 
 queued = "select queue, name, args from senro_jobs order by id"
 

@@ -1,10 +1,13 @@
 import "../../../models"
+import "../../step"
 import "./comment"
 import "./post"
 import "std/list"
 
 pub fn post db id
-  models/found "" db post/post_model id .> (p -> said db (titled p))
+  models/found "" db post/post_model id
+    .> step/sure
+    .> (p -> said db (titled p))
 
 fn titled none
   "no post"
@@ -14,12 +17,14 @@ fn titled p
 
 pub fn comments viewer db id
   models/where viewer db comment/comment_model "post_id" id
+    .> step/sure
     .> (cs -> said db "as [{viewer}]: {bodies cs}")
 
 # The same read through the comment model's own finder, as an action makes
 # it: `comment/where db field value`.
 pub fn by_post db id
   comment/where db "post_id" id
+    .> step/sure
     .> (cs -> said db "{comment/noun}s on post {id}: {bodies cs}")
 
 fn bodies cs
@@ -27,9 +32,7 @@ fn bodies cs
 
 pub fn unread db
   field = "author_id"
-  models/where "" db comment/comment_model field 1
-    .> (cs -> said db "read {length cs}")
-    .? (e -> said db "refused: {e.reason}")
+  models/where "" db comment/comment_model field 1 .> step/told .> (_ -> db)
 
 fn said db line
   print line .> (_ -> effect db)

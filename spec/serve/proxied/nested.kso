@@ -1,5 +1,5 @@
+import "../../step"
 import "std/list"
-import "std/net"
 import "std/net/http"
 import "std/text"
 
@@ -17,14 +17,9 @@ pub fn index _ _
 one = "203.0.113.1"
 
 fn knocked who
-  net/dial "127.0.0.1" 24424 .> (c -> knocking c who)
-
-fn knocking c who
   claimed = "x-forwarded-for: 10.9.9.9, {who}"
   head = "POST /door HTTP/1.1\r\nhost: localhost\r\n{claimed}"
-  net/write c "{head}\r\ncontent-length: 0\r\n\r\n"
-    .> (_ -> net/read c)
-    .> (raw -> net/close_conn c .> (_ -> effect raw))
+  step/heard 24424 "{head}\r\ncontent-length: 0\r\n\r\n"
 
 fn said answers
   lines = text/join (list/to_list (list/map answers heard)) "\n"

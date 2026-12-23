@@ -1,8 +1,7 @@
 import "../../../models"
 import "../../../pg"
+import "../../step"
 import "./migrations"
-import "std/io"
-import "std/os"
 
 derive models/tables
 
@@ -20,6 +19,6 @@ live = """
 # start-up would, so the golden holds the differences and not the line in
 # senro's library where the err was made.
 pg/connect "127.0.0.1" 54329 "postgres" "postgres" ""
-  .> (db -> pg/run db live .> (_ -> models/compared db schema))
-  .> (_ -> print "the database agrees")
-  .? (u -> io/write_err "{u.reason}\n" .> (_ -> os/exit 1))
+  .> step/sure
+  .> (db -> pg/run db live .> step/sure .> (_ -> models/compared db schema))
+  .> step/told

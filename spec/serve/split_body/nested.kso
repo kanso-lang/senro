@@ -1,3 +1,4 @@
+import "../../step"
 import "std/net"
 import "std/net/http"
 import "std/text"
@@ -16,13 +17,16 @@ fn both one two
   http/text_page "nested saw {one}\nnested saw {two}"
 
 fn asked body
-  net/dial "127.0.0.1" 24409 .> (c -> sent c body)
+  net/dial "127.0.0.1" 24409 .> step/sure .> (c -> sent c body)
 
 fn sent c body
   net/write c (head_for body)
+    .> step/sure
     .> (_ -> time/sleep 300)
     .> (_ -> net/write c body)
+    .> step/sure
     .> (_ -> net/read c)
+    .> step/sure
     .> (raw -> told c raw)
 
 fn head_for body

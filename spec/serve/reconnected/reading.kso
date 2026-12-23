@@ -1,9 +1,11 @@
 import "../../../pg"
+import "../../step"
 import "std/net/http"
 
 # A page that reads the database.
 pub fn index _ db
   pg/query db "select 1 as one" []
+    .> step/sure
     .> (r -> effect (http/text_page (told r.rows)))
 
 fn told rows

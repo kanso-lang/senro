@@ -1,5 +1,6 @@
 import "../../../models"
 import "../../../pg"
+import "../../step"
 import "./migrations"
 import "./notes"
 import "./reading"
@@ -24,8 +25,8 @@ written = """
 """
 
 pg/connect "127.0.0.1" 54329 "postgres" "postgres" ""
-  .> (db -> pg/run db fresh .> (_ -> pg/run db made) .> (_ -> db))
-  .> (db -> pg/run db written .> (_ -> db))
+  .> (db -> step/ran db [fresh made])
+  .> (db -> step/ran db [written])
   .> (db -> reading/seen db "ada" .> (_ -> db))
   .> (db -> reading/seen db "bob" .> (_ -> db))
   .> (db -> reading/unnamed db .> (_ -> db))
@@ -48,4 +49,4 @@ pg/connect "127.0.0.1" 54329 "postgres" "postgres" ""
   .> (db -> reading/removed db "ada" 3 .> (_ -> db))
   .> (db -> reading/seen db "ada" .> (_ -> db))
   .> (db -> reading/sorted db "body; drop table notes")
-  .? (u -> print u.reason)
+  .> step/told

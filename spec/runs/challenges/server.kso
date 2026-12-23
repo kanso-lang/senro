@@ -1,4 +1,5 @@
 import "../../../pg"
+import "../../step"
 import "std/list"
 import "std/net"
 import "std/text"
@@ -17,9 +18,13 @@ fn paired l p challenge
 
 fn joined p
   pg/connect "127.0.0.1" p "u" "d" "secret"
-    .> (_ -> "signed in")
-    .? (e -> "{e}")
-    .> (said -> print said)
+    .> (answer -> print (outcome answer))
+
+fn outcome f:pg/failure
+  "{f}"
+
+fn outcome _
+  "signed in"
 
 fn serve l challenge
   net/accept l
@@ -40,4 +45,4 @@ fn asks c challenge
 fn asking method rest
   bs = list/to_list (text/bytes rest)
   size = length bs + 8
-  text/to_bytes (list/concat [82 0 0 0 size 0 0 0 method] bs)
+  step/bytes (list/concat [82 0 0 0 size 0 0 0 method] bs)

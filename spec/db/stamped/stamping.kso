@@ -1,12 +1,15 @@
 import "../../../models"
 import "../../../pg"
+import "../../step"
 import "./note"
 
 pub fn made db fields
-  models/created "" db note/note_model fields .> (_ -> effect db)
+  models/created "" db note/note_model fields .> step/sure .> (_ -> effect db)
 
 pub fn changed db id fields
-  models/updated "" db note/note_model "{id}" fields .> (_ -> effect db)
+  models/updated "" db note/note_model "{id}" fields
+    .> step/sure
+    .> (_ -> effect db)
 
 stamps = """
   select (created_at > '2020-01-01')::text as created,
@@ -16,4 +19,7 @@ stamps = """
 """
 
 pub fn asked db label
-  pg/query db stamps [] .> (r -> print "{label}: {r.rows}") .> (_ -> effect db)
+  pg/query db stamps []
+    .> step/sure
+    .> (r -> print "{label}: {r.rows}")
+    .> (_ -> effect db)

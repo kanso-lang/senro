@@ -1,11 +1,16 @@
 import "../../../jobs"
 import "../../../pg"
+import "../../step"
 
 # A session in the spec's schema, as the worker opens each of its own.
-pub connect = pg/connect "127.0.0.1" 54329 "postgres" "postgres" "" .> placed
+pub connect = pg/connect "127.0.0.1" 54329 "postgres" "postgres" ""
+  .> step/sure
+  .> placed
 
 fn placed db
-  pg/run db "set search_path to senro_rejoined_spec" .> (_ -> effect db)
+  pg/run db "set search_path to senro_rejoined_spec"
+    .> step/sure
+    .> (_ -> effect db)
 
 ended = """
   select count(pg_terminate_backend(pid)) from pg_stat_activity
@@ -13,7 +18,7 @@ ended = """
 """
 
 fn queued w n
-  jobs/perform_later w "note" { "n":n } .> (_ -> effect w)
+  jobs/perform_later w "note" { "n":n } .> step/sure .> (_ -> effect w)
 
 fn turns _ db 0
   effect db
@@ -24,7 +29,7 @@ fn turns p db n
 
 fn heard w n
   asked = "select count(*) as c from heard where n = $1::int"
-  pg/query w asked ["{n}"] .> (r -> said n "{counted r.rows}")
+  pg/query w asked ["{n}"] .> step/sure .> (r -> said n "{counted r.rows}")
 
 fn counted rows
   return "0" if length rows < 1
@@ -40,6 +45,6 @@ fn said n _
 pub fn worked w db p
   queued w "1"
     .> (_ -> turns p db 1)
-    .> (d -> heard w 1 .> (_ -> pg/query w ended []) .> (_ -> effect d))
+    .> (d -> heard w 1 .> (_ -> step/ran w [ended]) .> (_ -> effect d))
     .> (d -> queued w "2" .> (_ -> turns p d 2))
     .> (_ -> heard w 2)

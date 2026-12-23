@@ -1,5 +1,6 @@
 import "../../../models"
 import "../../../pg"
+import "../../step"
 import "./migrations"
 import "./note"
 import "./stamping"
@@ -24,7 +25,7 @@ backdated = { "body":"first" "created_at":old "updated_at":old }
 edited = { "body":"edited" "updated_at":old }
 
 pg/connect "127.0.0.1" 54329 "postgres" "postgres" ""
-  .> (db -> pg/run db fresh .> (_ -> pg/run db made) .> (_ -> db))
+  .> (db -> step/ran db [fresh made])
   .> (db -> stamping/made db backdated)
   .> (db -> stamping/asked db "made now, not as the form said")
   .> (db -> stamping/changed db 1 edited)

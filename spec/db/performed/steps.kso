@@ -1,5 +1,6 @@
 import "../../../jobs"
 import "std/list"
+import "std/os"
 import "std/time"
 
 # The moment `greet` is queued for. It is long past, so both jobs are due
@@ -19,7 +20,8 @@ fn step db table
 
 # What a worker with nothing to perform would connect with, and what is
 # served beside it.
-pub unreachable = time/now .> (_ -> err "a worker started with nothing to do")
+pub unreachable = print "a worker started with nothing to do"
+  .> (_ -> os/exit 1)
 
 pub served = print "served, with no worker beside it"
 

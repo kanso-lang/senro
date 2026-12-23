@@ -1,5 +1,5 @@
+import "../../step"
 import "std/list"
-import "std/net"
 import "std/net/http"
 import "std/text"
 
@@ -22,9 +22,9 @@ upload_heads = [
 
 script_page = text/bytes "<script>alert(1)</script>"
 
-song = text/to_bytes [73 68 51 3 0 0 0 0 0 10 255 251]
+song = step/bytes [73 68 51 3 0 0 0 0 0 10 255 251]
 
-body = text/to_bytes (list/to_list (list/fold pieces [] list/concat))
+body = step/bytes (list/to_list (list/fold pieces [] list/concat))
 
 pieces = [
   text/bytes (file_head "notes" "x.html" "text/html")
@@ -53,14 +53,14 @@ fn spanned tune
 
 # A key asked of the app, and the redirect it answers followed to the store.
 fn read_back name key want extra
-  asked 24425 "GET /senro/blobs/{key}" [] (text/to_bytes [])
+  asked 24425 "GET /senro/blobs/{key}" [] (step/bytes [])
     .> (r -> to_store name key want extra (header_of r "location"))
 
 fn to_store name key want extra at
   signed = "X-Amz-Algorithm=AWS4-HMAC-SHA256&"
   pointed = text/starts_with? at "http://127.0.0.1:5056/tunes/{key}?{signed}"
   path = blank (text/split at "127.0.0.1:5056")[2]
-  asked 5056 "GET {path}" extra (text/to_bytes [])
+  asked 5056 "GET {path}" extra (step/bytes [])
     .> (r -> effect [(said name pointed r want)])
 
 fn said name pointed r want
@@ -80,16 +80,7 @@ fn asked port line heads b
   opening = ["{line} HTTP/1.1" "host: 127.0.0.1:{port}" "connection: close"]
   lines = list/concat opening heads
   head = "{text/join lines "\r\n"}\r\n\r\n"
-  net/dial "127.0.0.1" port
-    .> (c -> net/write c head .> (_ -> net/write c b) .> (_ -> effect c))
-    .> (c -> heard c (text/to_bytes []))
-
-fn heard c had
-  net/read_bytes c .> (more -> heard_more c had more)
-
-fn heard_more c had more
-  return net/close_conn c .> (_ -> effect had) if length more == 0
-  heard c (list/concat had more)
+  step/heard_whole port [head b]
 
 fn head_lines raw
   text/split (decoded (text/slice raw 1 (gap raw 1 - 1))) "\r\n"
@@ -119,4 +110,4 @@ fn decoded none
   ""
 
 fn decoded bs
-  text/utf8 bs
+  blank (text/utf8 bs)

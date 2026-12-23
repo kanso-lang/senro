@@ -1,5 +1,5 @@
+import "../../step"
 import "std/list"
-import "std/net"
 import "std/net/http"
 import "std/text"
 
@@ -21,14 +21,9 @@ fn gated a b c d
   asked "GET" "/notes/new" (cookie_of c) "" .> (e -> said [a b c d e])
 
 fn asked method path cookie form
-  net/dial "127.0.0.1" 24407 .> (c -> sent c method path cookie form)
-
-fn sent c method path cookie form
   head = "{method} {path} HTTP/1.1\r\nhost: localhost{carried cookie}"
   sized = "content-length: {length (text/bytes form)}"
-  net/write c "{head}\r\n{sized}\r\n\r\n{form}"
-    .> (_ -> net/read c)
-    .> (raw -> net/close_conn c .> (_ -> effect raw))
+  step/heard 24407 "{head}\r\n{sized}\r\n\r\n{form}"
 
 fn carried ""
   ""

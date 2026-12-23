@@ -1,5 +1,6 @@
 import "../../../models"
 import "../../../pg"
+import "../../step"
 
 # A page belongs to a note: its `note_id` holds a note's id, and removing the
 # note removes its pages. A page naming a note that is not there is refused.
@@ -36,13 +37,14 @@ constraints = """
 left = "select string_agg(title, ' ' order by id) as titles from pages"
 
 pg/connect "127.0.0.1" 54329 "postgres" "postgres" ""
-  .> (db -> pg/run db fresh .> (_ -> db))
+  .> (db -> step/ran db [fresh])
   .> (db -> models/migrated db "notebook" all)
+  .> step/sure
   .> (db -> models/migrated db "copy" all)
-  .> (db -> pg/query db constraints [] .> (r -> print r.rows) .> (_ -> db))
-  .> (db -> pg/run db written .> (_ -> db))
-  .> (db -> pg/run db "delete from notes where id = 1" .> (_ -> db))
-  .> (db -> pg/query db left [] .> (r -> print r.rows) .> (_ -> db))
+  .> step/sure
+  .> (db -> step/rows db constraints)
+  .> (db -> step/ran db [written])
+  .> (db -> step/ran db ["delete from notes where id = 1"])
+  .> (db -> step/rows db left)
   .> (db -> pg/run db "insert into pages (note_id, title) values (9, 'x')")
-  .> (_ -> print "a page with no note was kept")
-  .? (u -> print u.reason)
+  .> step/told

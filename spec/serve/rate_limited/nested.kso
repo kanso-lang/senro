@@ -1,5 +1,5 @@
+import "../../step"
 import "std/list"
-import "std/net"
 import "std/net/http"
 import "std/text"
 
@@ -15,13 +15,8 @@ pub fn index _ _
   doors .> (ds -> gates .> (gs -> said (list/concat ds gs)))
 
 fn knocked path
-  net/dial "127.0.0.1" 24404 .> (c -> knocking c path)
-
-fn knocking c path
   head = "POST {path} HTTP/1.1\r\nhost: localhost\r\nsenro-peer: 10.0.0.9"
-  net/write c "{head}\r\ncontent-length: 0\r\n\r\n"
-    .> (_ -> net/read c)
-    .> (raw -> net/close_conn c .> (_ -> effect raw))
+  step/heard 24404 "{head}\r\ncontent-length: 0\r\n\r\n"
 
 fn said answers
   lines = text/join (list/to_list (list/map answers heard)) "\n"

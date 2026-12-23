@@ -2,6 +2,7 @@ import "../../../pg"
 import "../../../routes"
 import "../../../web"
 import "./nested"
+import "std/os"
 
 derive routes/rest
 
@@ -9,7 +10,7 @@ connected = pg/connect "127.0.0.1" 54329 "postgres" "postgres" ""
 
 # Error pages that fail as they are drawn, as a broken layout would. The
 # server answers with its plain text instead.
-missing = (_ -> err "the layout broke")
-broken = (_ -> err "the layout broke")
+missing = (_ -> os/read_file "layout.html")
+broken = (_ -> os/read_file "layout.html")
 
 web/serve 24433 (web/error_pages routes missing broken) connected

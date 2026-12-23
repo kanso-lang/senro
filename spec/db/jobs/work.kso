@@ -21,7 +21,7 @@ fn greeted _ args
   print "hello, {args["name"]}"
 
 fn broken _ _
-  err "it broke"
+  jobs/try_again "it broke"
 
 # Works the default queue once at each time in `times`, printing what each
 # step did.

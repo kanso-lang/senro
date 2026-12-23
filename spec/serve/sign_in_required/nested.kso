@@ -1,5 +1,5 @@
+import "../../step"
 import "std/list"
-import "std/net"
 import "std/net/http"
 import "std/text"
 
@@ -17,13 +17,8 @@ fn signing a b
     .> (c -> asked "GET" "/notes/new" (cookie_of c) .> (d -> said [a b c d]))
 
 fn asked method path cookie
-  net/dial "127.0.0.1" 24405 .> (c -> sent c method path cookie)
-
-fn sent c method path cookie
   head = "{method} {path} HTTP/1.1\r\nhost: localhost{carried cookie}"
-  net/write c "{head}\r\ncontent-length: 0\r\n\r\n"
-    .> (_ -> net/read c)
-    .> (raw -> net/close_conn c .> (_ -> effect raw))
+  step/heard 24405 "{head}\r\ncontent-length: 0\r\n\r\n"
 
 fn carried ""
   ""

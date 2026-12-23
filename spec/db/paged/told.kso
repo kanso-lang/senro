@@ -1,4 +1,5 @@
 import "../../../models"
+import "../../step"
 import "std/list"
 import "std/text"
 
@@ -9,5 +10,6 @@ fn shown p
 # Page `number` of `sql`, two to a page, printed; then the session again.
 pub fn told db sql params number
   models/paged db sql params number 2
+    .> step/sure
     .> (p -> print (shown p))
     .> (_ -> effect db)
