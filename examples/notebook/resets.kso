@@ -95,7 +95,7 @@ fn chose req db token true
 fn chose _ _ _ f:web/refused
   f
 
-fn proposing _ _ none
+fn proposing _ _ _:web/absent
   effect (web/redirect (routes/path_to "resets/new") expired)
 
 fn proposing _ _ f:web/refused
@@ -146,7 +146,7 @@ fn checked req db token
   id = id_text (tokens/id_of token)
   user/find db id .> (u -> time/now .> (t -> effect (standing req token u t)))
 
-fn standing _ _ none _
+fn standing _ _ _:web/absent _
   false
 
 fn standing _ _ f:web/refused _

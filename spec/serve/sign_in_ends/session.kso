@@ -8,8 +8,10 @@ pub secret = "the spec's secret"
 pub fn new _ _
   effect (http/text_page "sign in here")
 
-# Anyone who asks is signed in as ada, resting on what the form names.
+# Anyone who asks is signed in as whoever the form names, resting on what
+# it names.
 pub fn create req _
-  bound = web/value (web/input req) "bound"
+  f = web/input req
   s = web/session req
-  effect (web/signed_in req (web/redirect "/notes") s "ada" bound)
+  back = web/redirect "/notes"
+  effect (web/signed_in req back s (web/value f "who") (web/value f "bound"))

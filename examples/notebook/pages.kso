@@ -5,7 +5,6 @@ import "./note"
 import "./page"
 import "./views"
 import "std/list"
-import "std/net/http"
 
 # A row of `pages` belongs to a note, so each action takes the note's id and
 # the routes nest under it: `index` answers GET /notes/:note_id/pages. A row
@@ -47,9 +46,6 @@ pub fn destroy _ db note_id:int id:int
     .> (w -> effect (gone note_id w))
 
 # A page of the note's rows, or a 404 when it is not there.
-fn listed _ none _
-  effect http/not_found
-
 fn listed _ f:web/refused _
   f
 
@@ -60,40 +56,28 @@ fn listed req parent asked
 fn within db id then
   note/find db id .> (found -> held found then)
 
-fn held none _
-  effect http/not_found
-
 fn held f:web/refused _
   f
 
 fn held _ then
   then
 
-# The row with this id under this note, or none.
+# The row with this id under this note, or a 404.
 fn under db note_id id
   page/find db id .> (r -> effect (owned note_id r))
-
-fn owned _ none
-  none
 
 fn owned _ f:web/refused
   f
 
 fn owned note_id r
-  if ("{r.note_id}" == "{note_id}") r none
+  if ("{r.note_id}" == "{note_id}") r web/absent
 
 # A write to a row under another note finds nothing.
-fn updating _ _ _ none
-  effect web/absent
-
 fn updating _ _ _ f:web/refused
   f
 
 fn updating db id given _
   page/update db id given
-
-fn removing _ _ none
-  effect web/absent
 
 fn removing _ _ f:web/refused
   f
@@ -117,9 +101,6 @@ fn listing req parent p
   page = views/pages_index_view parent.id p.rows p.number p.more
   views/answer req 200 "Pages" page
 
-fn shown _ none
-  http/not_found
-
 fn shown _ f:web/refused
   f
 
@@ -128,9 +109,6 @@ fn shown req record
   return web/json 200 attributes if web/wants_json? req
   page = views/pages_show_view record
   views/answer req 200 "Page" page
-
-fn editing _ _ _ none
-  http/not_found
 
 fn editing _ _ _ f:web/refused
   f

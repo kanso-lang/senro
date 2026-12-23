@@ -1710,7 +1710,8 @@ fn unformatted path
 # the guestbook, and `signed_in` keeps a fingerprint of it in the session.
 # `bound_of db id` reads it now, at every action, open or not. When the two
 # differ, as they do once the password has changed, the sign-in is over, as
-# a new password ends every older sign-in in Devise. An action that asks for
+# a new password ends every older sign-in in Devise. So is one whose account
+# `bound_of` answers is `absent`. An action that asks for
 # a sign-in sends the visitor to sign in again. An open one runs for a
 # visitor who is not signed in, reading the session as `signed_out` leaves
 # it, and its answer tells the browser to forget the sign-in too. An app
@@ -1824,11 +1825,19 @@ fn current _ _ _ f:pg/failure _
   f
 
 fn current req open s bound go
-  fresh = said s["bound"] == fingerprint req.secret bound
-  return go req .> answer_of .> (r -> effect (seen_again r req s)) if fresh
+  seen = (r -> effect (seen_again r req s))
+  return go req .> answer_of .> seen if standing? req s bound
   return turned_back req (forgotten s) if not open
   ended = forgotten s
   go (reheard req ended) .> answer_of .> (r -> effect (forgetting req r ended))
+
+# Whether the sign-in still rests on what its account holds. One whose
+# account is gone rests on nothing.
+fn standing? _ _ _:absent
+  false
+
+fn standing? req s bound
+  said s["bound"] == fingerprint req.secret bound
 
 # A request from a session with an idle window moves the session's last
 # moment on to its own, at most once a second, unless the action set a

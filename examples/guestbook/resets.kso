@@ -89,9 +89,6 @@ fn set req db id d password
 # it unlocks an account that wrong passwords locked, as Devise's does.
 # Nobody is signed in, so the app writes it on its own account, to the
 # account the checked token names.
-fn renewed _ none _ _
-  effect web/absent
-
 fn renewed _ f:web/refused _ _
   f
 
@@ -125,7 +122,7 @@ fn checked req db token
   account/find db id
     .> (a -> time/now .> (t -> effect (standing req token a t)))
 
-fn standing _ _ none _
+fn standing _ _ _:web/absent _
   false
 
 fn standing _ _ f:web/refused _

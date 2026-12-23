@@ -57,12 +57,6 @@ fn kept_of f:web/refused
   f
 
 fn kept_of u
-  digest_in u
-
-fn digest_in none
-  ""
-
-fn digest_in u
   u.digest
 
 # Signing in and out. The session is the signed cookie `web` keeps, and
@@ -173,7 +167,7 @@ fn counted req db row n
     .> (w -> web/then w (_ -> user/find db row.user_id))
     .> (u -> keyed_in req db u)
 
-fn keyed_in req _ none
+fn keyed_in req _ _:web/absent
   opened req "" { "passkey":"That passkey's account is gone." } 422
 
 fn keyed_in _ _ f:web/refused

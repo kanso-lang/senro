@@ -33,9 +33,6 @@ fn listing f:web/refused
 fn listing p
   web/json 200 (list/to_list (list/map p.rows reading/reading_attributes))
 
-fn shown none
-  http/not_found
-
 fn shown f:web/refused
   f
 

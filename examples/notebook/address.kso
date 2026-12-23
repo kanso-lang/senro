@@ -3,7 +3,6 @@ import "../../models"
 import "../../web"
 import "./account_mailer"
 import "./user"
-import "std/net/http"
 import "std/text"
 
 # A new address for the signed-in account, as Devise's reconfirmable takes
@@ -15,9 +14,6 @@ import "std/text"
 pub fn update req db
   email = text/lowercase (text/trim (web/value (web/input req) "email"))
   user/find db (web/viewer req) .> (u -> asked req db u email)
-
-fn asked _ _ none _
-  effect http/not_found
 
 fn asked _ _ f:web/refused _
   f

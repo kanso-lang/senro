@@ -6,7 +6,6 @@ import "./credential"
 import "./user"
 import "./views"
 import "std/list"
-import "std/net/http"
 
 # The signed-in visitor's own account, as Devise's registrations#edit is:
 # the address it signs in with and its passkeys, with a passkey added from
@@ -25,9 +24,6 @@ pub fn show req db
 # made with the old (senro#180).
 pub fn update req db
   user/find db (web/viewer req) .> (u -> renewing req db u)
-
-fn renewing _ _ none
-  effect http/not_found
 
 fn renewing _ _ f:web/refused
   f
@@ -73,9 +69,6 @@ fn blank_if_none v
 
 # The account's page, with a new challenge for adding a passkey, kept in the
 # session for the authenticator's answer to match.
-fn opened _ _ none _
-  effect http/not_found
-
 fn opened _ _ f:web/refused _
   f
 

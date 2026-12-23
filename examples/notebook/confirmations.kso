@@ -83,7 +83,7 @@ fn held req db token
   confirms = (u t -> checked req token id u t)
   user/find db id .> (u -> time/now .> (t -> effect (confirms u t)))
 
-fn checked _ _ _ none _
+fn checked _ _ _ _:web/absent _
   none
 
 fn checked _ _ _ f:web/refused _

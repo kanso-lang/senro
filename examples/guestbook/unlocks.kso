@@ -52,7 +52,7 @@ fn held req db token
   account/find db id
     .> (a -> time/now .> (t -> effect (standing req token a t)))
 
-fn standing _ _ none _
+fn standing _ _ _:web/absent _
   false
 
 fn standing _ _ f:web/refused _

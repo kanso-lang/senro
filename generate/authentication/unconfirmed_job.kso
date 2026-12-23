@@ -23,7 +23,7 @@ pub fn perform db args
   sent = or_blank args["sent"]
   user/find db id .> (u -> removed db u sent)
 
-fn removed _ none _
+fn removed _ _:web/absent _
   effect ""
 
 fn removed _ f:web/refused _

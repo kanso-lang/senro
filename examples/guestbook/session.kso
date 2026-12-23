@@ -6,7 +6,6 @@ import "../../web"
 import "./account"
 import "./account_mailer"
 import "./views"
-import "std/list"
 import "std/text"
 import "std/time"
 
@@ -45,16 +44,13 @@ pub locked_minutes = 60
 # changes it, so a password reset signs out every session made before it.
 pub signed_against = (db name -> account/find_by db "name" name .> kept_of)
 
+fn kept_of none
+  web/absent
+
 fn kept_of f:web/refused
   f
 
 fn kept_of a
-  digest_in a
-
-fn digest_in none
-  ""
-
-fn digest_in a
   a.digest
 
 # Signing in and out. The session is the signed cookie `web` keeps, and
