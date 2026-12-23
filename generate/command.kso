@@ -101,12 +101,12 @@ fn chosen "migration" rest
   return usage if app == "" or name == ""
   named = migration/misnamed name
   return refused "cannot name a migration `{name}`: {named}" if named != ""
-  os/read_file "{app}/main.kso" .> (main -> migrating app name words main)
+  main_of app .> (main -> migrating app name words main)
 
 fn chosen "authentication" rest
   app = said (list/first rest)
   return usage if app == ""
-  os/read_file "{app}/main.kso" .> (main -> authenticated app main)
+  main_of app .> (main -> authenticated app main)
 
 fn chosen _ _
   usage
@@ -128,6 +128,28 @@ usage_lines = [
 
 fn refused why
   io/write_err "generate: {why}\n" .> (_ -> os/exit 2)
+
+# What an app's `main.kso` holds. Every generator but `new` adds to an app
+# that is there, so one that is not stops the command.
+fn main_of app
+  os/read_file "{app}/main.kso" .> (m -> main_or_stop app m)
+
+fn main_or_stop app _:os/file_not_found
+  refused "{app}/main.kso is not there; make the app with `new` first"
+
+fn main_or_stop _ main
+  done_or_stop main
+
+# A file the command could not read or write stops it, and the message says
+# which and why.
+fn done_or_stop f:os/failure
+  refused "{f}"
+
+fn done_or_stop answer
+  effect answer
+
+fn dir_made path
+  os/make_dir path .> done_or_stop
 
 # The path from an app's directory back up to senro's, one `..` for each
 # directory the app's path names.
@@ -216,13 +238,13 @@ fn home_of home _ _
   home
 
 fn made_app app home senro name
-  os/make_dir app
-    .> (_ -> os/make_dir "{app}/views")
+  dir_made app
+    .> (_ -> dir_made "{app}/views")
     .> (_ -> written "{app}/main.kso" (app/entry senro name))
     .> (_ -> written "{app}/home.kso" (app/home name))
     .> (_ -> written "{app}/browser.kso" (app/browser senro))
     .> (_ -> written "{app}/home_test.kso" (specs/home senro))
-    .> (_ -> os/make_dir "{app}/migrations")
+    .> (_ -> dir_made "{app}/migrations")
     .> (_ -> written "{app}/migrations/.keep" "")
     .> (_ -> written "{app}/views/layout.kata" (app/layout name))
     .> (_ -> written "{app}/views/home.kata" app/home_view)
@@ -230,9 +252,9 @@ fn made_app app home senro name
     .> (_ -> written "{app}/views/server_error.html" app/server_error_page)
     .> (_ -> written "{app}/.gitignore" "/node_modules/\n/public/senro/\n")
     .> (_ -> written "{app}/package.json" (app/packages name))
-    .> (_ -> os/make_dir "{app}/javascript")
+    .> (_ -> dir_made "{app}/javascript")
     .> (_ -> written "{app}/javascript/application.js" app/script)
-    .> (_ -> os/make_dir "{app}/stylesheets")
+    .> (_ -> dir_made "{app}/stylesheets")
     .> (_ -> list/fold app/sheets (effect "") (sheet_then app home))
 
 fn sheet_then app home
@@ -261,10 +283,7 @@ fn controlled true app plural _
   refused "{app}/{plural}.kso is there already"
 
 fn controlled false app plural actions
-  os/read_file "{app}/main.kso" .> (m -> with_actions app plural actions m)
-
-fn with_actions app _ _ _:os/file_not_found
-  refused "{app}/main.kso is not there; make the app with `new` first"
+  main_of app .> (m -> with_actions app plural actions m)
 
 fn with_actions app plural actions main
   os/env "PWD"
@@ -304,9 +323,12 @@ fn app_name app _
 fn written _ f:os/file_not_found
   refused "{f.path} is not there, and senro keeps it in its own directory"
 
+fn written _ f:os/failure
+  done_or_stop f
+
 fn written path content
   tidy = tidied path content
-  os/write_file path tidy .> (_ -> io/write "  create {path}\n")
+  os/write_file path tidy .> done_or_stop .> (_ -> io/write "  create {path}\n")
 
 # A kanso file's opening imports in the order the formatter asks for. Each
 # generator writes senro's imports before the app's own, which is that
@@ -358,11 +380,7 @@ fn read_main app singular fields
   grand_of app fields .> (g -> main_with app singular fields g)
 
 fn main_with app singular fields grand
-  os/read_file "{app}/main.kso"
-    .> (main -> with_main app singular fields grand main)
-
-fn with_main app _ _ _ _:os/file_not_found
-  refused "{app}/main.kso is not there; make the app with `new` first"
+  main_of app .> (main -> with_main app singular fields grand main)
 
 fn with_main app singular fields grand main
   migrations_in app .> (names -> wrote app singular fields grand main names)
@@ -379,8 +397,7 @@ fn grand_from _ none
 
 fn grand_from app parent
   parents = names/plural (scaffold/parent_name parent)
-  os/read_file "{app}/{parents}.kso"
-    .> (text -> effect (scaffold/grandparent_key text))
+  os/read_file "{app}/{parents}.kso" .> (text -> scaffold/grandparent_key text)
 
 fn wrote app singular fields grand main names
   plural = names/plural singular
@@ -407,7 +424,7 @@ fn wrote app singular fields grand main names
     .> (_ -> written "{views}/{plural}_form.kata" form)
     .> (_ -> written "{app}/{plural}_test.kso" spec)
     .> (_ -> given_in app (specs/given singular fields))
-    .> (_ -> stamped app names made (migration/create senro plural fields))
+    .> (_ -> shaped app names made (migration/create senro plural fields))
     .> (_ -> changed "{app}/main.kso" (said entry))
 
 # A model's map joins the app's `given` module, which the first makes.
@@ -417,6 +434,9 @@ fn given_in app map
 
 fn given_with path _:os/file_not_found map
   written path "{specs/about_given}\n{map}\n"
+
+fn given_with _ f:os/failure _
+  done_or_stop f
 
 fn given_with path held map
   changed path "{held}\n{map}\n"
@@ -445,10 +465,7 @@ fn model_fresh true app singular _
   refused "{app}/{singular}.kso is there already"
 
 fn model_fresh false app singular fields
-  os/read_file "{app}/main.kso" .> (main -> model_in app singular fields main)
-
-fn model_in app _ _ _:os/file_not_found
-  refused "{app}/main.kso is not there; make the app with `new` first"
+  main_of app .> (main -> model_in app singular fields main)
 
 fn model_in app singular fields main
   migrations_in app .> (names -> model_wrote app singular fields main names)
@@ -463,7 +480,7 @@ fn model_wrote app singular fields main names
   return refused bare if entry == none
   return refused "{app}/migrations/{held} is there already" if held != ""
   written "{app}/{singular}.kso" (scaffold/model senro singular fields)
-    .> (_ -> stamped app names made (migration/create senro plural fields))
+    .> (_ -> shaped app names made (migration/create senro plural fields))
     .> (_ -> changed "{app}/main.kso" (said entry))
 
 # `resource` writes the model as `model` does, and an API over it in
@@ -481,10 +498,7 @@ fn resource_fresh true app singular _
   refused "{app}/{names/plural singular}.kso is there already"
 
 fn resource_fresh false app singular fields
-  os/read_file "{app}/main.kso" .> (m -> resource_in app singular fields m)
-
-fn resource_in app _ _ _:os/file_not_found
-  refused "{app}/main.kso is not there; make the app with `new` first"
+  main_of app .> (m -> resource_in app singular fields m)
 
 fn resource_in app singular fields main
   migrations_in app .> (names -> resource_wrote app singular fields main names)
@@ -504,17 +518,14 @@ fn resource_wrote app singular fields main names
     .> (_ -> written "{app}/{plural}.kso" api)
     .> (_ -> written "{app}/{plural}_test.kso" spec)
     .> (_ -> given_in app (specs/given singular fields))
-    .> (_ -> stamped app names made (migration/create senro plural fields))
+    .> (_ -> shaped app names made (migration/create senro plural fields))
     .> (_ -> changed "{app}/main.kso" (said entry))
 
 fn mailed true app name _
   refused "{app}/{mailer/file name} is there already"
 
 fn mailed false app name letters
-  os/read_file "{app}/main.kso" .> (main -> mail_in app name letters main)
-
-fn mail_in app _ _ _:os/file_not_found
-  refused "{app}/main.kso is not there; make the app with `new` first"
+  main_of app .> (main -> mail_in app name letters main)
 
 fn mail_in app name letters main
   senro = senro_in main (up_from app)
@@ -525,10 +536,7 @@ fn jobbed true app name
   refused "{app}/{job/file name} is there already"
 
 fn jobbed false app name
-  os/read_file "{app}/main.kso" .> (main -> job_in app name main)
-
-fn job_in app _ _:os/file_not_found
-  refused "{app}/main.kso is not there; make the app with `new` first"
+  main_of app .> (main -> job_in app name main)
 
 # A job is found by the entry's derivation, so an entry without one is
 # told what to add before anything is written.
@@ -559,7 +567,7 @@ fn names_in false _
   effect []
 
 fn names_in true app
-  os/list_dir "{app}/migrations"
+  os/list_dir "{app}/migrations" .> done_or_stop
 
 # A migration written under the app's `migrations/`, stamped with now.
 fn stamped app _ _ w:migration/too_wide
@@ -575,9 +583,6 @@ fn stamped app names name content
 
 fn stamped_path dir now names name
   "{dir}/{migration/file (migration/stamp_at now names) name}"
-
-fn migrating app _ _ _:os/file_not_found
-  refused "{app}/main.kso is not there; make the app with `new` first"
 
 fn migrating app name words main
   migrations_in app .> (names -> moved app name words main names)
@@ -598,20 +603,17 @@ fn made_dir true _
   effect ""
 
 fn made_dir false path
-  os/make_dir path
+  dir_made path
 
 fn changed path content
   tidy = tidied path content
-  os/write_file path tidy .> (_ -> io/write "  change {path}\n")
+  os/write_file path tidy .> done_or_stop .> (_ -> io/write "  change {path}\n")
 
 fn said none
   ""
 
 fn said s
   s
-
-fn authenticated app _:os/file_not_found
-  refused "{app}/main.kso is not there; make the app with `new` first"
 
 fn authenticated app main
   paths = list/to_list (list/map auth/copied (f -> "{app}/{f}"))
@@ -648,9 +650,9 @@ fn signing app main names
   return refused there if passkeys_held != ""
   os/random_bytes 32
     .> (b -> copied app senro (auth/secret_of b))
-    .> (_ -> stamped app names "create_users" (users_made senro))
+    .> (_ -> shaped app names "create_users" (users_made senro))
     .> (_ -> migrations_in app)
-    .> (now -> stamped app now "create_credentials" (credentials_made senro))
+    .> (now -> shaped app now "create_credentials" (credentials_made senro))
     .> (_ -> changed "{app}/main.kso" (said entry))
 
 fn users_made senro
@@ -683,7 +685,7 @@ fn copy app home senro secret f
 
 # A file of senro's own that is not where the command looked goes on as it
 # is, for `written` to say so.
-fn localized f:os/file_not_found _ _
+fn localized f:os/failure _ _
   f
 
 fn localized t senro secret

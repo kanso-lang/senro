@@ -711,8 +711,8 @@ handed the event's `detail` as text (kata/README.md, Components).
   | `note/where db "title" t` | the records whose field holds the value |
   | `note/paged db number per` | one page of the records, oldest first |
   | `note/paged db "author" a number per` | one page of the records whose field holds the value |
-  | `note/create db fields` | the record as stored, or `models/invalid` |
-  | `note/update db id changes` | the record as changed, or `models/invalid` |
+  | `note/create db fields` | the record as stored, or `web/invalid` |
+  | `note/update db id changes` | the record as changed, or `web/invalid` |
   | `note/destroy db id` | the record as it was |
   | `note/increment db id "views"` | the record after one is added to the column |
   | `like/count_of db "track_id" id` | how many records hold the value in the field |
@@ -803,7 +803,7 @@ handed the event's `detail` as text (kata/README.md, Components).
   `models/email_address field value` is the rule that a value is shaped like
   an email address: one @, something on each side of it, and no spaces.
   A record that breaks a rule comes back as
-  `models/invalid`, holding each broken field's message and the record as
+  `web/invalid`, holding each broken field's message and the record as
   given, so the action can show the form again with both.
 - `pg`: a Postgres client written in kanso, speaking the wire protocol over a
   socket, with SCRAM-SHA-256 login and parameterized queries.

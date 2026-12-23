@@ -9,7 +9,7 @@ pub fn tried viewer db fields
     .> (w -> print "{viewer}: {told w}")
     .> (_ -> effect db)
 
-fn told w:models/invalid
+fn told w:web/invalid
   "invalid, body: {w.problems["body"]}, kept: \"{w.record.body}\""
 
 fn told w

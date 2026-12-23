@@ -28,6 +28,9 @@ pub fn edit req db id
 fn offered _ _ none
   to_sign_in stale
 
+fn offered _ _ f:web/refused
+  f
+
 fn offered req id u
   effect (shown req id u.email)
 
@@ -41,11 +44,14 @@ pub fn update req db id
 fn confirmed _ none
   to_sign_in stale
 
+fn confirmed _ f:web/refused
+  f
+
 fn confirmed db u
   return changed db u if u.changing
   time/now
     .> (t -> user/update (models/as_app db) u.id { "confirmed":"{t}" })
-    .> (_ -> to_sign_in confirmed_notice)
+    .> (w -> web/then w (_ -> to_sign_in confirmed_notice))
 
 confirmed_notice = "Your address is confirmed. Sign in with it."
 
@@ -53,15 +59,18 @@ confirmed_notice = "Your address is confirmed. Sign in with it."
 # since it was asked for. Sessions name the account by id, so every
 # sign-in stands (kanso#2523).
 fn changed db u
-  user/find_by db "email" u.email .> (other -> moved db u (other != none))
+  user/find_by db "email" u.email .> (other -> moved db u other)
 
-fn moved _ _ true
-  to_sign_in taken
-
-fn moved db u false
+fn moved db u none
   changes = { "email":u.email "unconfirmed_email":"" }
   user/update (models/as_app db) u.id changes
-    .> (_ -> to_sign_in changed_notice)
+    .> (w -> web/then w (_ -> to_sign_in changed_notice))
+
+fn moved _ _ f:web/refused
+  f
+
+fn moved _ _ _
+  to_sign_in taken
 
 taken = "That address has an account now. Ask for another from your account."
 
@@ -76,6 +85,9 @@ fn held req db token
 
 fn checked _ _ _ none _
   none
+
+fn checked _ _ _ f:web/refused _
+  f
 
 fn checked req token id u t
   good = accounts/confirms? req token u.email u.confirmed t

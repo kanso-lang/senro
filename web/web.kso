@@ -1,4 +1,5 @@
 import "../data"
+import "../objects"
 import "../pg"
 import "../wire"
 import "std/base64"
@@ -46,19 +47,28 @@ type component
   pages
 
 # What a model answers in place of the record it was asked for: `absent` when
-# no such row is there, `denied` when its policy says no, and what Postgres
-# could not do. An action takes all of them with one arm and hands them on,
+# no such row is there, `denied` when its policy says no, `invalid` when a
+# write breaks the model's rules, and what Postgres, a store of files or the
+# system could not do. An action takes all of them with one arm and hands
+# them on,
 #
 #   fn shown _ w:web/refused
 #     w
 #
-# and the server answers a 404, a 403, or a 500 whose reason goes to standard
-# error.
-pub type refused absent denied pg/failure
+# and the server answers a 404, a 403, a 422 that says each problem, or a 500
+# whose reason goes to standard error. A form is drawn again with its
+# problems by an arm for `invalid` above that one.
+pub type refused absent denied invalid objects/unstored os/failure pg/failure
 
 pub type denied
 
 pub type absent
+
+# The problems, a map from each field that breaks a rule to its message, and
+# the record as it was given, to fill the form in again.
+pub type invalid
+  problems
+  record
 
 # What the server hands a server component's action besides its state.
 type handed
@@ -87,6 +97,20 @@ type request
   body
   headers
   secret
+
+pub fn unfit problems record
+  invalid problems record
+
+# The next step of an action, handed what the last one answered, or what was
+# refused, handed on. It reads as each step of a chain does:
+#
+#   user/find db id
+#     .> (u -> web/then u (row -> account_mailer/reset req db row))
+pub fn then f:refused _
+  f
+
+pub fn then answer next
+  next answer
 
 # A server for an app's route table. Each connection is answered in a fiber
 # of its own beside the one that accepts the next, so a slow request holds up
@@ -814,9 +838,9 @@ fn noticed r message
   http/respond r.status (push kept_lines "{line}; SameSite=Lax") r.body
 
 # The notice the request carries, which the answer before it left with
-# `noticed`, or "" when it carries none.
+# `noticed`, or "" when it carries none, or bytes that spell no text.
 pub fn notice req
-  percent_decoded (cookie req.headers["cookie"] notice_cookie)
+  blank_if_none (percent_decoded (cookie req.headers["cookie"] notice_cookie))
 
 # An answer to senro's page script carries the version of the app's browser
 # modules, so a page that loaded an older deploy's modules learns of the new
@@ -933,9 +957,9 @@ fn page row req _
 
 # What an action answered, as a response. A model's refusal is handed on by
 # the action and answered here: 404 for a row that is not there, 403 for a
-# policy's no, and for what Postgres could not do, a 500 with the reason on
-# standard error. Anything else that is no response is the app's mistake, and
-# is reported the same way.
+# policy's no, 422 for a write that breaks a rule, and for what could not be
+# done, a 500 with the reason on standard error. Anything else that is no
+# response is the app's mistake, and is reported the same way.
 fn answered_by action req db
   routed action req db .> answer_of
 
@@ -948,14 +972,24 @@ fn answer_of denied
 fn answer_of absent
   effect http/not_found
 
-fn answer_of f:pg/failure
+fn answer_of w:invalid
+  each = list/to_list (list/map (keys w.problems) (f -> problem_line w f))
+  effect (http/respond 422 [plain] (text/join each ""))
+
+fn answer_of f:objects/unstored
   reported "{f}"
 
 fn answer_of f:os/failure
   reported "{f}"
 
+fn answer_of f:pg/failure
+  reported "{f}"
+
 fn answer_of r
   reported "an action answered `{r}`, which is no response"
+
+fn problem_line w named
+  "{named}: {w.problems[named]}\n"
 
 fn reported reason
   io/write_err "senro: a request failed: {reason}\n"

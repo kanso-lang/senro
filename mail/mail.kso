@@ -38,6 +38,15 @@ pub type unsent
 fn to_string u:unsent
   "a mail was not sent: {u.reason}"
 
+# Says on standard error that `what` was not mailed, and why, and answers ""
+# either way. An action asks this when its visitor is told the same thing
+# whether or not a letter went, as one that mails a reset link does.
+pub fn told_of what f:failure
+  io/write_err "{what}: {f}\n" .> (_ -> "")
+
+pub fn told_of _ _
+  ""
+
 # The address of `path` on the app's site, for a link in a mail: what
 # `SENRO_URL` holds, such as `https://guestbook.example`, then the path.
 # Unset, it is `http://127.0.0.1:3000`, where a development server listens.
@@ -297,9 +306,9 @@ fn located scheme who place
   given = text/join (list/to_list (list/drop place 1)) ":"
   port = if (given == "") (default_port scheme) (text/to_int given)
   named = text/split who ":"
-  user = web/percent_decoded (held (list/first named))
+  user = held (web/percent_decoded (held (list/first named)))
   rest = text/join (list/to_list (list/drop named 1)) ":"
-  server scheme user (web/percent_decoded rest) host port
+  server scheme user (held (web/percent_decoded rest)) host port
 
 fn default_port "smtps"
   465

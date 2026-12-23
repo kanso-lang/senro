@@ -50,14 +50,17 @@ fn checked req _ email _ false
 
 fn checked req db email f true
   user/find_by db "email" email
-    .> (held -> joined req db email (held != none) f)
+    .> (held -> joined req db email held f)
 
 not_a_person = "We could not tell that a person sent this. Try again."
+
+fn joined _ _ _ f:web/refused _
+  f
 
 fn joined req db email taken f
   found = models/problems [
     (models/email_address "email" email)
-    (models/rule "email" taken "That address has an account.")
+    (models/rule "email" (taken != none) "That address has an account.")
   ]
   return opened req email found 422 if models/problems? found
   return keyed req db email f if web/value f "passkey_id" != ""
@@ -89,11 +92,11 @@ fn key_kept req db made:user/user c
     "y":(passkeys/url_spelled c.y)
   }
   credential/create (models/as_app db) key
-    .> (_ -> confirming req db made)
-    .> (_ -> effect (made_with_key req))
+    .> (w -> web/then w (_ -> confirming req db made))
+    .> (m -> web/then m (_ -> made_with_key req))
 
-fn key_kept _ _ _ _
-  effect web/denied
+fn key_kept _ _ w _
+  w
 
 fn made_with_key req
   heading = "Your account is made"
@@ -120,10 +123,11 @@ fn fields_of email digest
 # shows the password the app chose, in a form a password manager offers to
 # save.
 fn made req db made:user/user password d
-  confirming req db made .> (_ -> effect (shown req made password d))
+  confirming req db made
+    .> (m -> web/then m (_ -> shown req made password d))
 
-fn made _ _ _ _ _
-  effect web/denied
+fn made _ _ w _ _
+  w
 
 # An account nobody confirms is removed a day after the last link to
 # confirm it (`unconfirmed_job`).
@@ -152,7 +156,7 @@ pub fn update req db
   refused = web/redirect (routes/path_to "registration/new") unoffered
   return effect refused if id == "" or not passwords/matches? given pending
   user/update (models/as_app db) id { "digest":pending }
-    .> (_ -> effect (saved req))
+    .> (w -> web/then w (_ -> saved req))
 
 fn saved req
   back = web/redirect (routes/path_to "session/new") saved_told

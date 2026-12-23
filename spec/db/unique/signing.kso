@@ -29,7 +29,7 @@ fn changed _ none _
 fn changed db id handle
   models/updated "" db account/account_model id { "handle":handle }
 
-fn told label w:models/invalid
+fn told label w:web/invalid
   print "{label}: {w.problems}"
 
 fn told label w
@@ -56,7 +56,7 @@ fn moved _ none _
 fn moved db id to
   models/updated "" db like/like_model id { "handle":to }
 
-fn told_like label w:models/invalid
+fn told_like label w:web/invalid
   print "{label}: {w.problems}"
 
 fn told_like label w

@@ -29,6 +29,9 @@ pub fn update req db
 fn renewing _ _ none
   effect http/not_found
 
+fn renewing _ _ f:web/refused
+  f
+
 fn renewing req db u
   given = web/value (web/input req) "password"
   return saving req db u given if given != ""
@@ -52,7 +55,7 @@ fn saving req db u given
   pending = blank_if_none (web/session req)["pending"]
   return effect (unsaved req) if not passwords/matches? given pending
   user/update (models/as_app db) "{u.id}" { "digest":pending }
-    .> (_ -> effect (saved req u pending))
+    .> (w -> web/then w (_ -> saved req u pending))
 
 fn saved req u digest
   back = web/redirect "/account" "Your new password is saved."
@@ -73,9 +76,17 @@ fn blank_if_none v
 fn opened _ _ none _
   effect http/not_found
 
+fn opened _ _ f:web/refused _
+  f
+
 fn opened req db u told
-  credential/paged db "user_id" u.id 1 key_most
-    .> (p -> passkeys/challenge .> (c -> effect (page req u p.rows c told)))
+  credential/paged db "user_id" u.id 1 key_most .> (p -> with_keys req u p told)
+
+fn with_keys _ _ f:web/refused _
+  f
+
+fn with_keys req u p told
+  passkeys/challenge .> (c -> effect (page req u p.rows c told))
 
 # More passkeys than anyone holds, so one page reads them all.
 key_most = 100

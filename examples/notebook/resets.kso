@@ -1,4 +1,5 @@
 import "../../bots"
+import "../../mail"
 import "../../models"
 import "../../passwords"
 import "../../routes"
@@ -7,7 +8,6 @@ import "../../web"
 import "./account_mailer"
 import "./user"
 import "./views"
-import "std/io"
 import "std/text"
 import "std/time"
 
@@ -44,13 +44,16 @@ fn requested req db f true
   email = text/lowercase (text/trim (web/value f "email"))
   user/find_by db "email" email
     .> (u -> sent req db u)
-    .? (u -> io/write_err "no reset mail: {u.reason}\n")
+    .> (m -> mail/told_of "no reset mail" m)
     .> (_ -> effect (web/redirect (routes/path_to "session/new") on_its_way))
 
 on_its_way = "If that address has an account, a link is on its way to it."
 
 fn sent _ _ none
-  effect ""
+  ""
+
+fn sent _ _ f:web/refused
+  f
 
 fn sent req db u
   account_mailer/reset req db u.id u.email u.digest
@@ -64,6 +67,9 @@ fn offered req token true
 
 fn offered _ _ false
   effect (web/redirect (routes/path_to "resets/new") expired)
+
+fn offered _ _ f:web/refused
+  f
 
 expired = "That link has expired or was used. Ask for another."
 
@@ -84,7 +90,19 @@ fn chose req db token true
   id = id_text (tokens/id_of token)
   given = web/value (web/input req) "password"
   return saving req db token id given if given != ""
-  user/find db id .> (u -> passwords/chosen .> (p -> proposed req token u p))
+  user/find db id .> (u -> proposing req token u)
+
+fn chose _ _ _ f:web/refused
+  f
+
+fn proposing _ _ none
+  effect (web/redirect (routes/path_to "resets/new") expired)
+
+fn proposing _ _ f:web/refused
+  f
+
+fn proposing req token u
+  passwords/chosen .> (p -> proposed req token u p)
 
 fn proposed req token u password
   passwords/digested password .> (d -> effect (shown req token u password d))
@@ -104,7 +122,7 @@ fn saving req db token id given
   again = routes/path_to "resets/edit" token
   return effect (web/redirect again unoffered) if not offered? given pending
   user/update (models/as_app db) id { "digest":pending }
-    .> (_ -> effect (saved req))
+    .> (w -> web/then w (_ -> saved req))
 
 fn offered? given pending
   passwords/matches? given pending
@@ -126,12 +144,15 @@ fn blank_if_none v
 # Whether `token` is good now for the account it names.
 fn checked req db token
   id = id_text (tokens/id_of token)
-  user/find db id .> (u -> time/now .> (t -> effect (good? req token u t)))
+  user/find db id .> (u -> time/now .> (t -> effect (standing req token u t)))
 
-fn good? _ _ none _
+fn standing _ _ none _
   false
 
-fn good? req token u t
+fn standing _ _ f:web/refused _
+  f
+
+fn standing req token u t
   tokens/valid? "reset" req token u.digest t
 
 fn id_text none

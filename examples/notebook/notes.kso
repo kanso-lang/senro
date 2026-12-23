@@ -34,6 +34,9 @@ pub fn update req db id:int
 pub fn destroy _ db id:int
   note/destroy db id .> (w -> effect (gone w))
 
+fn listing _ f:web/refused
+  f
+
 fn listing req p
   as_json = note/note_attributes
   mapped = list/to_list (list/map p.rows as_json)
@@ -44,6 +47,9 @@ fn listing req p
 fn shown _ none
   http/not_found
 
+fn shown _ f:web/refused
+  f
+
 fn shown req record
   attributes = note/note_attributes record
   return web/json 200 attributes if web/wants_json? req
@@ -53,38 +59,35 @@ fn shown req record
 fn editing _ _ none
   http/not_found
 
+fn editing _ _ f:web/refused
+  f
+
 fn editing req id record
   path = routes/path_to "notes/update" id
   form req path "PATCH" (filled record) {} 200
 
-fn made req w:models/invalid
+fn made req w:web/invalid
   path = routes/path_to "notes/create"
   form req path "POST" (filled w.record) w.problems 422
 
-fn made _ w:web/denied
-  web/refusal w
+fn made _ f:web/refused
+  f
 
 fn made _ w
   web/redirect (routes/path_to "notes/show" w.id)
 
-fn changed req id w:models/invalid
+fn changed req id w:web/invalid
   path = routes/path_to "notes/update" id
   form req path "PATCH" (filled w.record) w.problems 422
 
-fn changed _ _ w:web/denied
-  web/refusal w
-
-fn changed _ _ w:web/absent
-  web/refusal w
+fn changed _ _ f:web/refused
+  f
 
 fn changed _ id _
   web/redirect (routes/path_to "notes/show" id)
 
-fn gone w:web/denied
-  web/refusal w
-
-fn gone w:web/absent
-  web/refusal w
+fn gone f:web/refused
+  f
 
 fn gone _
   web/redirect (routes/path_to "notes/index")

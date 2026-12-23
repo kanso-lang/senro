@@ -16,10 +16,6 @@ type span
 type beyond
   size
 
-# What a file that could not be kept answers: what the disk said, or the
-# store.
-type unkept objects/unstored os/failure
-
 # A request the server answers itself, before any action sees it.
 pub type refused_with
   status
@@ -184,7 +180,7 @@ fn from_parts h body boundary
 
 # A file that could not be kept is the server's trouble, so the request is
 # answered 500 and the reason goes to standard error.
-fn formed _ f:unkept
+fn formed _ f:refused
   io/write_err "senro: an upload failed: {f}\n"
     .> (_ -> refused_with 500 "Internal Server Error")
 
@@ -308,13 +304,13 @@ fn param acc kv
 fn stored_all parts
   list/fold parts (effect []) (acc p -> acc .> (got -> added got p))
 
-fn added f:unkept _
+fn added f:refused _
   f
 
 fn added got p
   stored_part p .> (pair -> paired got pair)
 
-fn paired _ f:unkept
+fn paired _ f:refused
   f
 
 fn paired got pair
@@ -334,7 +330,7 @@ fn stored_as p filename
     .> (r -> written (hexed r) p filename)
     .> (key -> keyed_field p key)
 
-fn keyed_field _ f:unkept
+fn keyed_field _ f:refused
   f
 
 fn keyed_field p key
@@ -363,12 +359,6 @@ fn written_in store key p filename
   objects/upload store key heads p.content .> (w -> then w (_ -> key))
 
 # The next step of keeping a file, or what kept the last from being done.
-fn then f:unkept _
-  f
-
-fn then answer next
-  next answer
-
 # Where files are kept: the directory SENRO_STORAGE names, or storage/
 # beside the app. `s3://<bucket>` names a bucket in an S3-compatible store
 # such as Cloudflare R2: SENRO_S3_ENDPOINT says where to ask it,

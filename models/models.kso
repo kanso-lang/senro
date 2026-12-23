@@ -80,13 +80,6 @@ type reading
   schema
   table
 
-# What a create answers when the record breaks its model's rules: the
-# problems, a map from each field that breaks one to its message, and the
-# record as it was given, to fill the form in again.
-pub type invalid
-  problems
-  record
-
 # One of a model's rules, as `rule` writes it.
 type ruled
   field
@@ -1256,7 +1249,7 @@ pub fn created viewer db model fields
   was = row_read model["read"] given
   return web/denied if not allowed? model["create"] viewer was
   broken = checked_by model["problems"] was
-  return invalid broken was if problems? broken
+  return web/unfit broken was if problems? broken
   cols = column_list model["columns"]
   inserted db model cols given .> (r -> kept db model given was r)
 
@@ -1278,7 +1271,7 @@ fn refused_for f:pg/failure _
   f
 
 fn refused_for t was
-  invalid t was
+  web/unfit t was
 
 # The problems of the unique indexes that `changes` touches, where another
 # row holds the values `row` gives the index's columns. `id` is the row being
@@ -1354,7 +1347,7 @@ fn update_found viewer db model asked row
   now = list/fold (keys changes) row (acc k -> put acc k changes[k])
   changed = row_read model["read"] now
   broken = checked_by model["problems"] changed
-  return invalid broken changed if problems? broken
+  return web/unfit broken changed if problems? broken
   cols = column_list model["columns"]
   sent = stamped cols changes
   taken db model changes now "{id_of row}"
@@ -1368,7 +1361,7 @@ fn rewritten _ _ _ _ _ _ f:pg/failure
   f
 
 fn rewritten db model cols row sent changed t
-  return invalid t changed if t != {}
+  return web/unfit t changed if t != {}
   pg/update_by_id db (table_of model["table"]) cols "{id_of row}" sent
     .> (r -> rewrote model changed r)
 

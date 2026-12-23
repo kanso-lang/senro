@@ -36,7 +36,7 @@ pub fn create req db
 
 # A signature the rules turned back: the page again, answered 422, with the
 # form as the visitor filled it in and what to fix.
-fn signed req db w:models/invalid
+fn signed req db w:web/invalid
   s = web/session req
   form = filled w.record.message w.problems
   signature/newest db .> (book -> shown req book s form 422)

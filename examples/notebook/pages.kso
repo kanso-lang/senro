@@ -50,6 +50,9 @@ pub fn destroy _ db note_id:int id:int
 fn listed _ none _
   effect http/not_found
 
+fn listed _ f:web/refused _
+  f
+
 fn listed req parent asked
   asked .> (p -> effect (listing req parent p))
 
@@ -59,6 +62,9 @@ fn within db id then
 
 fn held none _
   effect http/not_found
+
+fn held f:web/refused _
+  f
 
 fn held _ then
   then
@@ -70,6 +76,9 @@ fn under db note_id id
 fn owned _ none
   none
 
+fn owned _ f:web/refused
+  f
+
 fn owned note_id r
   if ("{r.note_id}" == "{note_id}") r none
 
@@ -77,11 +86,17 @@ fn owned note_id r
 fn updating _ _ _ none
   effect web/absent
 
+fn updating _ _ _ f:web/refused
+  f
+
 fn updating db id given _
   page/update db id given
 
 fn removing _ _ none
   effect web/absent
+
+fn removing _ _ f:web/refused
+  f
 
 fn removing db id _
   page/destroy db id
@@ -91,6 +106,9 @@ fn listed_path note_id
 
 fn shown_path note_id id
   routes/path_to "pages/show" note_id id
+
+fn listing _ _ f:web/refused
+  f
 
 fn listing req parent p
   as_json = page/page_attributes
@@ -102,6 +120,9 @@ fn listing req parent p
 fn shown _ none
   http/not_found
 
+fn shown _ f:web/refused
+  f
+
 fn shown req record
   attributes = page/page_attributes record
   return web/json 200 attributes if web/wants_json? req
@@ -111,37 +132,34 @@ fn shown req record
 fn editing _ _ _ none
   http/not_found
 
+fn editing _ _ _ f:web/refused
+  f
+
 fn editing req note_id id record
   form req (shown_path note_id id) "PATCH" (filled record) {} 200
 
-fn made req note_id w:models/invalid
+fn made req note_id w:web/invalid
   path = listed_path note_id
   form req path "POST" (filled w.record) w.problems 422
 
-fn made _ _ w:web/denied
-  web/refusal w
+fn made _ _ f:web/refused
+  f
 
 fn made _ note_id w
   web/redirect (shown_path note_id w.id)
 
-fn changed req note_id id w:models/invalid
+fn changed req note_id id w:web/invalid
   path = shown_path note_id id
   form req path "PATCH" (filled w.record) w.problems 422
 
-fn changed _ _ _ w:web/denied
-  web/refusal w
-
-fn changed _ _ _ w:web/absent
-  web/refusal w
+fn changed _ _ _ f:web/refused
+  f
 
 fn changed _ note_id id _
   web/redirect (shown_path note_id id)
 
-fn gone _ w:web/denied
-  web/refusal w
-
-fn gone _ w:web/absent
-  web/refusal w
+fn gone _ f:web/refused
+  f
 
 fn gone note_id _
   web/redirect (listed_path note_id)

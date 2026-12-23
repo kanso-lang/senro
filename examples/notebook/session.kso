@@ -1,4 +1,5 @@
 import "../../accounts"
+import "../../mail"
 import "../../models"
 import "../../passkeys"
 import "../../passwords"
@@ -9,7 +10,6 @@ import "./credential"
 import "./unconfirmed_job"
 import "./user"
 import "./views"
-import "std/io"
 import "std/text"
 import "std/time"
 
@@ -53,8 +53,11 @@ pub locked_minutes = 60
 # address leaves the sign-in standing (kanso#2523).
 pub signed_against = (db id -> user/find db id .> kept_of)
 
+fn kept_of f:web/refused
+  f
+
 fn kept_of u
-  effect (digest_in u)
+  digest_in u
 
 fn digest_in none
   ""
@@ -80,10 +83,16 @@ pub fn create req db
   password = web/value f "password"
   user/find_by db "email" email
     .> (u -> held u)
-    .> (a -> time/now .> (t -> entered req db email a password t))
+    .> (a -> web/then a (h -> timed req db email h password))
+
+fn timed req db email a password
+  time/now .> (t -> entered req db email a password t)
 
 fn held none
   passwords/stand_in .> (d -> effect (holder "" "" d "" "" "" true))
+
+fn held f:web/refused
+  f
 
 fn held u
   at = u.current_sign_in_at
@@ -101,13 +110,16 @@ fn entered req db email a password t
   accounts/attempt req db model a password locks_after locked_minutes t
     .> (v -> answered req db email a v)
 
+fn answered _ _ _ _ f:web/refused
+  f
+
 fn answered req db email a v
   return signed req a if v.outcome == "signed"
   return unconfirmed req db email a if v.outcome == "inactive"
   return shut req email if v.outcome == "locked"
   return refused req email if v.stamp == ""
   account_mailer/unlock req db a.id a.email v.stamp
-    .? (u -> io/write_err "no unlock mail: {u.reason}\n")
+    .> (m -> mail/told_of "no unlock mail" m)
     .> (_ -> refused req email)
 
 fn shut req email
@@ -137,6 +149,9 @@ fn stored req _ _ none
   unknown = "That passkey is not one this app knows."
   opened req "" { "passkey":unknown } 422
 
+fn stored _ _ _ f:web/refused
+  f
+
 fn stored req db f row
   asked = said (web/session req)["passkey"]
   x = or_empty (passkeys/url_read row.x)
@@ -155,11 +170,14 @@ fn counted req _ _ r:passkeys/refusal
 
 fn counted req db row n
   credential/update (models/as_app db) row.id { "counter":"{n}" }
-    .> (_ -> user/find db row.user_id)
+    .> (w -> web/then w (_ -> user/find db row.user_id))
     .> (u -> keyed_in req db u)
 
 fn keyed_in req _ none
   opened req "" { "passkey":"That passkey's account is gone." } 422
+
+fn keyed_in _ _ f:web/refused
+  f
 
 fn keyed_in req db u
   return signed req u if u.confirmed != ""
