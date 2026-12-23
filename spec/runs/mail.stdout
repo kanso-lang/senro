@@ -69,4 +69,4 @@ C: QUIT
 sent
 C: EHLO guestbook.test
 C: QUIT
-not sent: err "the mail server at 127.0.0.1 offers no STARTTLS, and smtp:// sends only through TLS"
+not sent: the mail server at 127.0.0.1 offers no STARTTLS, and smtp:// sends only through TLS
