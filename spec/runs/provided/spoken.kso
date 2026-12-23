@@ -1,0 +1,8 @@
+import "std/json"
+
+# A round's answers as the browser is sent them, or that there were none.
+pub fn spoken none
+  "no answer"
+
+pub fn spoken round
+  json/encode round
