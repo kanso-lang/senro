@@ -35,7 +35,10 @@ pub fn filed m
     .> (_ -> os/run "rm" ["-r" dir])
 
 fn read_back dir name t
-  os/read_file! "{dir}/{name}" .> (f -> print "filed as {name}, {same f t}")
+  os/read_file "{dir}/{name}" .> (f -> print "filed as {name}, {same f t}")
+
+fn same _:os/file_not_found _
+  "and gone again"
 
 fn same f t
   if (f == t) "as sent" "changed"
