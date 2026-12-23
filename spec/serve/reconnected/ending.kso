@@ -9,12 +9,16 @@ pub fn index _ _
 
 fn ending other
   pg/query other ended []
-    .> (r -> pg/close other .> (_ -> effect (said r.rows[1]["n"])))
+    .> (r -> pg/close other .> (_ -> effect (said (counted r.rows))))
 
 ended = """
   select count(pg_terminate_backend(pid)) as n from pg_stat_activity
   where datname = current_database() and pid <> pg_backend_pid()
 """
+
+fn counted rows
+  return none if length rows < 1
+  rows[1]["n"]
 
 fn said none
   http/text_page "ended none"

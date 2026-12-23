@@ -24,7 +24,11 @@ fn turns p db n
 
 fn heard w n
   asked = "select count(*) as c from heard where n = $1::int"
-  pg/query w asked ["{n}"] .> (r -> said n "{r.rows[1]["c"]}")
+  pg/query w asked ["{n}"] .> (r -> said n "{counted r.rows}")
+
+fn counted rows
+  return "0" if length rows < 1
+  rows[1]["c"]
 
 fn said n "1"
   print "job {n} ran"

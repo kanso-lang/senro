@@ -13,11 +13,15 @@ pub fn made db label handle
 # The account holding `from` is changed to hold `to`.
 pub fn renamed db label from to
   pg/query db held [from]
-    .> (r -> changed db r.rows[1]["id"] to)
+    .> (r -> changed db (first_id r.rows) to)
     .> (w -> told label w)
     .> (_ -> effect db)
 
 held = "select id from accounts where handle = $1"
+
+fn first_id rows
+  return none if length rows < 1
+  rows[1]["id"]
 
 fn changed _ none _
   err "no account holds that handle"
@@ -40,7 +44,7 @@ pub fn liked db label handle track
 # The like `handle` holds of `track` is changed to be `to`'s.
 pub fn passed db label handle track to
   pg/query db like_held [handle track]
-    .> (r -> moved db r.rows[1]["id"] to)
+    .> (r -> moved db (first_id r.rows) to)
     .> (w -> told_like label w)
     .> (_ -> effect db)
 

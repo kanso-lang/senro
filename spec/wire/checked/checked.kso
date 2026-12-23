@@ -33,6 +33,9 @@ fn spelt bytes written
 fn judged _ none
   "not json"
 
+fn judged _ _:json/parse_failure
+  "not json"
+
 fn judged bytes value
   read = if (wire/unpacked bytes == value) "read" "misread"
   "{read}\t{wire/as_text (wire/packed value)}"

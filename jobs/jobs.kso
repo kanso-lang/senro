@@ -63,7 +63,7 @@ pub fn queued_on db queue
 waiting = "select args from senro_jobs where queue = $1 order by id desc"
 
 fn args_of rows
-  list/to_list (list/map rows (row -> json/decode (cell row "args")))
+  list/to_list (list/map rows (row -> args_in row))
 
 # An app's own jobs, by convention. A module named `<name>_job` is the job
 # `<name>`, as a Rails job is a class named for it, and its `perform db args`
@@ -204,8 +204,22 @@ fn run_by db perform j t
 
 finished = "delete from senro_jobs where id = $1::bigint"
 
+# The map a job was queued with, or none where the column holds something
+# `perform_later` did not write.
+fn args_in row
+  read_args (json/decode (cell row "args"))
+
+fn read_args none
+  none
+
+fn read_args _:json/parse_failure
+  none
+
+fn read_args args
+  args
+
 fn job_of row
-  args = json/decode (cell row "args")
+  args = args_in row
   tries = text_int (cell row "attempts")
   queued_job (cell row "id") (cell row "name") args tries
 

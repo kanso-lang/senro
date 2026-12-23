@@ -1,7 +1,6 @@
 import "../../../mail"
 import "../../../pg"
 import "std/json"
-import "std/list"
 
 body = "Choose a new one here:\n\nhttp://127.0.0.1:3000/resets/x/edit"
 
@@ -23,8 +22,9 @@ queued = "select queue, name, args from senro_jobs order by id"
 
 # Prints how many jobs were queued, and whether the first holds `letter`.
 pub fn told rows
-  row = list/first rows
-  args = json/decode (text_of row["args"])
+  return print "queued: 0" if length rows < 1
+  row = rows[1]
+  args = map_in (json/decode (text_of row["args"]))
   again = mail/composed
     (text_of args["from"])
     (text_of args["to"])
@@ -33,6 +33,15 @@ pub fn told rows
   same = mail/text_at again 0 "x" == mail/text_at letter 0 "x"
   held = "on {row["queue"]} as {row["name"]}, the letter given: {same}"
   print "queued: {length rows}" .> (_ -> print held)
+
+fn map_in none
+  {}
+
+fn map_in args:map[string some]
+  args
+
+fn map_in _
+  {}
 
 fn text_of none
   ""
