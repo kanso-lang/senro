@@ -1,5 +1,9 @@
 import "../../../web"
-import "std/net/http"
+
+# What `web/admits` reads of a request: the headers the server stamps with
+# the client's address and the time the request arrived.
+type asking
+  headers
 
 limit = { "count":2 "key":"create" "within":60000 }
 
@@ -25,13 +29,13 @@ fn held calls what
 
 # A request from `from` the server stamped as arriving at `t`.
 fn asked from t
-  http/parsed "POST / HTTP/1.1\r\nsenro-at: {t}\r\nsenro-peer: {from}\r\n\r\n"
+  asking { "senro-at":"{t}" "senro-peer":from }
 
 # One call from each client numbered `from` through `upto`, all at `t`.
 fn called calls from upto t
   return effect true if from > upto
-  asking = web/admits calls limit (asked "10.0.{from}" t)
-  asking .> (_ -> called calls (from + 1) upto t)
+  let_in = web/admits calls limit (asked "10.0.{from}" t)
+  let_in .> (_ -> called calls (from + 1) upto t)
 
 # Three calls from one client at `t`, answering whether the third was let in.
 fn thrice calls t

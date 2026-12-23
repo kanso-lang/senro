@@ -83,3 +83,5 @@ generate: spec/notebook has no volumes to nest chapters under
 generate: cannot read `page:references`: a resource nests under one parent
 generate: spec/notebook/account.kso is there already
 generate: spec/nowhere/main.kso is not there; make the app with `new` first
+generate: spec/nowhere/main.kso is not there; make the app with `new` first
+generate: spec/nowhere/generate/stylesheets/application.css is not there, and senro keeps it in its own directory
