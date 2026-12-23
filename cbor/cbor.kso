@@ -11,7 +11,7 @@ import "std/text"
 # integers. false and true are booleans and null is none. Integers past
 # sixty-three bits, tags, floats, other simple values and indefinite
 # lengths are not in WebAuthn's CBOR and are refused.
-type octets
+pub type octets
   data
 
 # A head's argument and the place its content starts.

@@ -132,11 +132,11 @@ pub fn url_read s
 fn client_json bytes
   json_of (text/utf8 bytes)
 
-fn json_of s:string
-  json/decode s
-
-fn json_of _
+fn json_of none
   none
+
+fn json_of s
+  json/decode s
 
 fn client_problem _ _ none
   "the client data is not JSON"

@@ -82,11 +82,25 @@ fn started name routes connected d port
   performers = or_empty d["performers"]
   working = jobs/beside connected jobs/default_queue performers serving
   ready connected waiting_seconds true
-    .> (db -> models/applied db name (or_none d["migrations"]))
-    .> (db -> models/compared db (or_empty d["schema"]))
-    .> (db -> jobs/prepared db)
-    .> (db -> pg/close db)
-    .> (_ -> mailed connected d["mailing"] working)
+    .> (db -> then db (s -> models/applied s name (or_none d["migrations"])))
+    .> (db -> then db (s -> models/compared s (or_empty d["schema"])))
+    .> (db -> then db jobs/prepared)
+    .> (db -> then db pg/close)
+    .> (r -> then r (_ -> mailed connected d["mailing"] working))
+
+# The next step of starting. An app whose database will not do what it asks
+# says why and stops, since it has nothing to serve.
+fn then f:pg/failure _
+  stopped "{f}"
+
+fn then d:models/differs _
+  stopped "{d}"
+
+fn then answer next
+  next answer
+
+fn stopped why
+  io/write_err "senro: {why}\n" .> (_ -> os/exit 1)
 
 # Postgres may still be starting when the app does: a reboot starts both,
 # and an unattended upgrade restarts Postgres while the app runs, so systemd
@@ -99,17 +113,21 @@ fn started name routes connected d port
 waiting_seconds = 60
 
 fn ready connected left first
-  connected .? (f -> refused connected left first f)
+  connected .> (db -> taken connected left first db)
 
-fn refused connected left first f
-  waiting = text/starts_with? f.reason "cannot connect"
-  return effect f if left == 0 or not waiting
-  said first f
+fn taken _ 0 _ u:pg/unreachable
+  u
+
+fn taken connected left first u:pg/unreachable
+  said first u
     .> (_ -> time/sleep 1000)
     .> (_ -> ready connected (left - 1) false)
 
+fn taken _ _ _ db
+  db
+
 fn said true f
-  io/write_err "senro: {f.reason}; waiting for Postgres\n"
+  io/write_err "senro: {f}; waiting for Postgres\n"
 
 fn said false _
   effect none

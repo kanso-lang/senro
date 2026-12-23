@@ -1,4 +1,5 @@
 import "../web"
+import "std/io"
 import "std/list"
 import "std/net"
 import "std/os"
@@ -53,6 +54,9 @@ fn over_tls host path body
 fn in_clear host port path body
   net/dial host port .> (c -> posted c host path body)
 
+fn posted f:net/failure _ _ _
+  unasked f
+
 fn posted c host path body
   lines = [
     "POST {path} HTTP/1.1"
@@ -63,8 +67,25 @@ fn posted c host path body
   ]
   head = "{text/join lines "\r\n"}\r\n\r\n"
   net/write c "{head}{body}"
-    .> (_ -> net/read c)
-    .> (raw -> net/close_conn c .> (_ -> effect (succeeded? raw)))
+    .> (w -> answer_on w c)
+    .> (raw -> net/close_conn c .> (_ -> judged raw))
+
+fn answer_on f:net/failure _
+  f
+
+fn answer_on _ c
+  net/read c
+
+fn judged f:net/failure
+  unasked f
+
+fn judged raw
+  effect (succeeded? raw)
+
+# A visitor nobody could vouch for is not let in, and the reason goes to
+# standard error for whoever runs the app.
+fn unasked f
+  io/write_err "senro: the bot check could not be asked: {f}\n" .> (_ -> false)
 
 fn succeeded? raw
   squeezed = text/replace raw " " ""
