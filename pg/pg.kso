@@ -79,7 +79,7 @@ wide = 1000000000000000000
 # development images do. Any other password is sent by SCRAM-SHA-256, which
 # never puts the password itself on the wire.
 pub fn connect host at user database password
-  net/dial host at .> (c -> started c user database password)
+  net/dial host at .> live .> (c -> started c user database password)
 
 # A session with the Postgres the environment names, as libpq reads it:
 # PGHOST, PGPORT, PGUSER, PGDATABASE and PGPASSWORD, each with libpq's
@@ -121,6 +121,14 @@ fn or_default "" fallback
 fn or_default v _
   v
 
+# A session is no use once its socket has gone, and nothing that asks for rows
+# can put it right, so what the network answered ends the work that asked.
+fn live f:net/failure
+  err "{f}"
+
+fn live answer
+  answer
+
 # The same login over TLS, as a hosted server asks for. Postgres starts TLS
 # inside the plain connection: the client sends an SSLRequest, the server
 # answers one byte, `S` to go ahead, and the handshake runs on the same
@@ -128,12 +136,16 @@ fn or_default v _
 # machine's trusted roots.
 pub fn connect_tls host at user database password
   net/dial host at
+    .> live
     .> (c -> asked c host)
+    .> live
     .> (c -> started c user database password)
 
 fn asked c host
   net/write c (text/to_bytes ssl_request)
+    .> live
     .> (_ -> net/read_bytes c)
+    .> live
     .> (b -> agreed c host b)
 
 fn agreed c host b
@@ -148,6 +160,7 @@ ssl_request = [0 0 0 8 4 210 22 47]
 # ever read as SQL.
 pub fn query s sql params
   net/write s.conn (extended sql params)
+    .> live
     .> (_ -> replies s.conn ready?)
     .> answered
 
@@ -207,6 +220,7 @@ pub fn delete_by_id s table id
 # that takes no parameters can go this way, several statements at once.
 pub fn run s sql
   net/write s.conn (text/to_bytes (framed 81 (cstring sql)))
+    .> live
     .> (_ -> replies s.conn ready?)
     .> answered
 
@@ -297,6 +311,7 @@ pub fn as_app s
 
 pub fn close s
   net/write s.conn (text/to_bytes (framed 88 []))
+    .> live
     .> (_ -> net/close_conn s.conn)
 
 # PGOPTIONS is sent as the startup's `options`, as libpq sends it, so the
@@ -310,6 +325,7 @@ fn began c user database password options
   wanted = list/concat named (options_of options)
   body = list/concat (be32 196608) (list/concat wanted [0])
   net/write c (text/to_bytes (list/concat (be32 (length body + 4)) body))
+    .> live
     .> (_ -> replies c opened?)
     .> (ms -> admitted c password ms)
 
@@ -357,6 +373,7 @@ fn scram c password nonce
   counted = list/concat (be32 (length first)) first
   body = list/concat (cstring "SCRAM-SHA-256") counted
   net/write c (text/to_bytes (framed 112 body))
+    .> live
     .> (_ -> replies c challenged?)
     .> (ms -> challenged c password first_bare ms)
 
@@ -413,6 +430,7 @@ fn answered first r salt times
   proved = proof first r (list/to_list salt) times
   answer = text/bytes "{proved.final},p={base64/encode proved.proof}"
   net/write first.conn (text/to_bytes (framed 112 answer))
+    .> live
     .> (_ -> replies first.conn ended?)
     .> (ms -> concluded first.conn proved.server ms)
 
@@ -529,7 +547,7 @@ fn replies c done?
   reading c done? [] []
 
 fn reading c done? buf ms
-  net/read_bytes c .> (more -> landed c done? buf ms more)
+  net/read_bytes c .> live .> (more -> landed c done? buf ms more)
 
 fn landed c done? buf ms more
   return err "the server closed the connection" if length more == 0

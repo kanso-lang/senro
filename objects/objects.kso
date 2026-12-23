@@ -54,9 +54,23 @@ fn uploaded s key headers body at
   sized = list/concat headers ["content-length: {size_of body}"]
   lines = list/concat ["PUT {target} HTTP/1.1" "host: {s.host}"] sized
   head = "{text/join (list/concat lines ["connection: close"]) "\r\n"}\r\n\r\n"
-  dialed s
-    .> (c -> net/write c head .> (_ -> net/write c body) .> (_ -> effect c))
-    .> (c -> net/read c .> (raw -> answered c raw))
+  dialed s .> reached .> (c -> sent c head body)
+
+fn sent c head body
+  net/write c head
+    .> reached
+    .> (_ -> net/write c body)
+    .> reached
+    .> (_ -> net/read c)
+    .> reached
+    .> (raw -> answered c raw)
+
+# A store the network keeps the app from has kept nothing.
+fn reached f:net/failure
+  err "{f}"
+
+fn reached answer
+  answer
 
 fn answered c raw
   status = blank_if_none (text/split raw "\r\n")[1]

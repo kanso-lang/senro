@@ -6,7 +6,10 @@ import "std/text"
 # A server that asks for SCRAM-SHA-256 and then sends the challenge it is
 # given, and what `pg/connect` makes of it.
 pub fn sent challenge
-  net/listen 0 .> (l -> net/port l .> (p -> paired l p challenge))
+  net/listen 0 .> net/or_exit .> (l -> asked_at l challenge)
+
+fn asked_at l challenge
+  net/port l .> net/or_exit .> (p -> paired l p challenge)
 
 fn paired l p challenge
   serve l challenge
@@ -20,13 +23,17 @@ fn joined p
 
 fn serve l challenge
   net/accept l
-    .> (c -> net/read c .> (_ -> asks c challenge))
+    .> net/or_exit
+    .> (c -> net/read c .> net/or_exit .> (_ -> asks c challenge))
     .> (_ -> net/close_listener l)
 
 fn asks c challenge
   net/write c (asking 10 "SCRAM-SHA-256")
+    .> net/or_exit
     .> (_ -> net/read c)
+    .> net/or_exit
     .> (_ -> net/write c (asking 11 challenge))
+    .> net/or_exit
     .> (_ -> net/close_conn c)
 
 # An authentication request: its kind, its length, a method, and the rest.
