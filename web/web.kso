@@ -2074,7 +2074,7 @@ fn opened none
 
 # A signed cookie holds JSON this app wrote, which is always a map.
 fn opened raw
-  read_back (json/decode (blank_if_none (text/utf8 (list/to_list raw))))
+  read_back (json/decode (blank_if_none (text/utf8 raw)))
 
 fn read_back none
   {}

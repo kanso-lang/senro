@@ -499,7 +499,7 @@ fn answered _ _ _ none
   unchallenged
 
 fn answered first r salt times
-  proved = proof first r (list/to_list salt) times
+  proved = proof first r salt times
   answer = text/bytes "{proved.final},p={base64/encode proved.proof}"
   put_out first.conn (framed 112 answer)
     .> (w -> replies w first.conn ended?)
