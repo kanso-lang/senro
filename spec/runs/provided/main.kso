@@ -1,8 +1,8 @@
 import "../../../data"
 import "../../../routes"
 import "../../../web"
+import "../../spoken"
 import "./shelf"
-import "./spoken"
 import "./stock"
 
 derive data/providers
