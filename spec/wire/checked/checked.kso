@@ -10,8 +10,8 @@ pub fn path none
 pub fn path named
   named
 
-pub fn answers (os/file_not_found missing)
-  "no cases at {missing}"
+pub fn answers missing:os/file_not_found
+  "no cases: {missing}"
 
 pub fn answers cases
   lines = list/reject (text/split cases "\n") (l -> l == "")
