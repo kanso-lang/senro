@@ -1,9 +1,9 @@
 import "../../../data"
 import "../../../routes"
 import "../../../web"
+import "../../spoken"
 import "./shelf"
 import "./stock"
-import "std/json"
 
 derive data/providers
 derive routes/rest
@@ -16,6 +16,6 @@ derive routes/rest
 # none when a call names a provider that table lacks.
 calls = [["stock/low" [3]] ["stock/recent" [2]]]
 web/answers stock/provided calls "ada" "no database"
-  .> (a -> print (json/encode a))
+  .> (a -> print (spoken/spoken a))
   .> (_ -> web/answers stock/provided [["nowhere" []]] "ada" "no database")
   .> (a -> print "an unknown provider answers {a}")
