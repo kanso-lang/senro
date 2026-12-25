@@ -15,10 +15,8 @@ fresh = """
 
 made = models/made schema
 
-pg/connect "127.0.0.1" 54329 "postgres" "postgres" ""
-  .> (db -> step/ran db [fresh made])
-  .> (db -> models/compared db schema)
-  .> step/sure
-  .> (db -> models/compared db schema)
-  .> step/sure
-  .> (_ -> print "the database agrees")
+db = pg/connect "127.0.0.1" 54329 "postgres" "postgres" ""
+db2 = step/ran db [fresh made]
+db3 = step/sure (models/compared db2 schema)
+step/sure (models/compared db3 schema)
+print "the database agrees"

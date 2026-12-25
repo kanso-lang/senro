@@ -9,7 +9,6 @@ fn shown p
 
 # Page `number` of `sql`, two to a page, printed; then the session again.
 pub fn told db sql params number
-  models/paged db sql params number 2
-    .> step/sure
-    .> (p -> print (shown p))
-    .> (_ -> effect db)
+  p = step/sure (models/paged db sql params number 2)
+  print (shown p)
+  db

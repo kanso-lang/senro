@@ -24,29 +24,49 @@ written = """
     ('ada', 'first'), ('bob', 'second'), ('ada', 'third')
 """
 
-pg/connect "127.0.0.1" 54329 "postgres" "postgres" ""
-  .> (db -> step/ran db [fresh made])
-  .> (db -> step/ran db [written])
-  .> (db -> reading/seen db "ada" .> (_ -> db))
-  .> (db -> reading/seen db "bob" .> (_ -> db))
-  .> (db -> reading/unnamed db .> (_ -> db))
-  .> (db -> reading/looked db "ada" 1 .> (_ -> db))
-  .> (db -> reading/looked db "bob" 1 .> (_ -> db))
-  .> (db -> reading/sorted db "body" .> (_ -> db))
-  .> (db -> reading/latest db .> (_ -> db))
-  .> (db -> reading/picked db .> (_ -> db))
-  .> (db -> reading/leafed db 1 .> (_ -> db))
-  .> (db -> reading/leafed db 2 .> (_ -> db))
-  .> (db -> reading/leafed_by db "ada" .> (_ -> db))
-  .> (db -> reading/leafed_by db "bob" .> (_ -> db))
-  .> (db -> reading/first_of db "bob" .> (_ -> db))
-  .> (db -> reading/first_of db "ada" .> (_ -> db))
-  .> (db -> reading/wrote db "bob" "ada" .> (_ -> db))
-  .> (db -> reading/wrote db "ada" "ada" .> (_ -> db))
-  .> (db -> reading/rewrote db "bob" 1 .> (_ -> db))
-  .> (db -> reading/rewrote db "ada" 1 .> (_ -> db))
-  .> (db -> reading/removed db "bob" 3 .> (_ -> db))
-  .> (db -> reading/removed db "ada" 3 .> (_ -> db))
-  .> (db -> reading/seen db "ada" .> (_ -> db))
-  .> (db -> reading/stray db "body; drop table notes")
-  .> step/told
+db = pg/connect "127.0.0.1" 54329 "postgres" "postgres" ""
+db2 = step/ran db [fresh made]
+db3 = step/ran db2 [written]
+reading/seen db3 "ada"
+db4 = db3
+reading/seen db4 "bob"
+db5 = db4
+reading/unnamed db5
+db6 = db5
+reading/looked db6 "ada" 1
+db7 = db6
+reading/looked db7 "bob" 1
+db8 = db7
+reading/sorted db8 "body"
+db9 = db8
+reading/latest db9
+db10 = db9
+reading/picked db10
+db11 = db10
+reading/leafed db11 1
+db12 = db11
+reading/leafed db12 2
+db13 = db12
+reading/leafed_by db13 "ada"
+db14 = db13
+reading/leafed_by db14 "bob"
+db15 = db14
+reading/first_of db15 "bob"
+db16 = db15
+reading/first_of db16 "ada"
+db17 = db16
+reading/wrote db17 "bob" "ada"
+db18 = db17
+reading/wrote db18 "ada" "ada"
+db19 = db18
+reading/rewrote db19 "bob" 1
+db20 = db19
+reading/rewrote db20 "ada" 1
+db21 = db20
+reading/removed db21 "bob" 3
+db22 = db21
+reading/removed db22 "ada" 3
+db23 = db22
+reading/seen db23 "ada"
+db24 = db23
+step/told (reading/stray db24 "body; drop table notes")

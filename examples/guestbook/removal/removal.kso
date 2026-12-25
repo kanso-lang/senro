@@ -7,4 +7,5 @@ import "../signature"
 # model, whose policy says no to anyone but the person who signed it, and a
 # no is the answer.
 pub fn removed db id
-  signature/destroy db id .> (w -> web/then w (_ -> id))
+  w = signature/destroy db id
+  web/then w (_ -> id)

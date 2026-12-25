@@ -14,7 +14,7 @@ import "std/text"
 import "std/time"
 
 # How an app starts. Its entry writes `derive app/conventions`, binds the
-# routes it serves and the effect that opens its database, and ends with
+# routes it serves and the function that opens its database, and ends with
 # one call:
 #
 #   derive app/conventions
@@ -75,18 +75,20 @@ fn mailer? name
 # its mail when it has a mailer. `senro migrate` stops before serving, so
 # the database it leaves, a test's among them, can queue both.
 pub fn run name routes connected d
-  os/env "PORT" .> (port -> started name routes connected d (port_of port))
+  port = os/env "PORT"
+  started name routes connected d (port_of port)
 
 fn started name routes connected d port
-  serving = web/serve port routes connected
+  serving = (() -> web/serve port routes connected)
   performers = or_empty d["performers"]
-  working = jobs/beside connected jobs/default_queue performers serving
-  ready connected waiting_seconds true
-    .> (db -> then db (s -> models/applied s name (or_none d["migrations"])))
-    .> (db -> then db (s -> models/compared s (or_empty d["schema"])))
-    .> (db -> then db jobs/prepared)
-    .> (db -> then db pg/close)
-    .> (r -> then r (_ -> mailed connected d["mailing"] working))
+  queue = jobs/default_queue
+  working = (() -> jobs/beside connected queue performers serving)
+  db = ready connected waiting_seconds true
+  db2 = then db (s -> models/applied s name (or_none d["migrations"]))
+  db3 = then db2 (s -> models/compared s (or_empty d["schema"]))
+  db4 = then db3 jobs/prepared
+  r = then db4 pg/close
+  then r (_ -> mailed connected d["mailing"] working)
 
 # The next step of starting. An app whose database will not do what it asks
 # says why and stops, since it has nothing to serve.
@@ -100,7 +102,8 @@ fn then answer next
   next answer
 
 fn stopped why
-  io/write_err "senro: {why}\n" .> (_ -> os/exit 1)
+  io/write_err "senro: {why}\n"
+  os/exit 1
 
 # Postgres may still be starting when the app does: a reboot starts both,
 # and an unattended upgrade restarts Postgres while the app runs, so systemd
@@ -113,15 +116,16 @@ fn stopped why
 waiting_seconds = 60
 
 fn ready connected left first
-  connected .> (db -> taken connected left first db)
+  db = connected ()
+  taken connected left first db
 
 fn taken _ 0 _ u:pg/unreachable
   u
 
 fn taken connected left first u:pg/unreachable
   said first u
-    .> (_ -> time/sleep 1000)
-    .> (_ -> ready connected (left - 1) false)
+  time/sleep 1000
+  ready connected (left - 1) false
 
 fn taken _ _ _ db
   db
@@ -130,16 +134,16 @@ fn said true f
   io/write_err "senro: {f}; waiting for Postgres\n"
 
 fn said false _
-  effect none
+  ()
 
 fn mailed connected true working
   jobs/beside connected "mail" mail/performers working
 
 fn mailed _ none working
-  working
+  working ()
 
 fn mailed _ false working
-  working
+  working ()
 
 fn or_empty none
   {}

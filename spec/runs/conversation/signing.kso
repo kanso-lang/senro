@@ -31,7 +31,8 @@ pub pretending = [asked_for challenged (proved "v=bm90IGl0")]
 # Each thing the client says and what the sign-in comes to, when the server
 # answers with these, one for each thing said.
 pub fn signed_in replies
-  print (seen first.bytes) .> (_ -> after first replies 1)
+  print (seen first.bytes)
+  after first replies 1
 
 fn after s:pg/say replies at
   reply_to s replies at replies[at]
@@ -50,7 +51,8 @@ fn reply_to s replies at bs
 
 fn heard r:pg/reply replies at
   next = pg/admitted r
-  spoken next .> (_ -> after next replies (at + 1))
+  spoken next
+  after next replies (at + 1)
 
 fn heard _:pg/talk _ _
   print "waiting for more"
@@ -62,7 +64,7 @@ fn spoken s:pg/say
   print (seen s.bytes)
 
 fn spoken _
-  effect 0
+  0
 
 # The bytes as text, with a dot for each that is no letter, digit or sign.
 fn seen bs

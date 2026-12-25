@@ -10,20 +10,23 @@ pub t = 1000000
 # Works the app's queue three times, a second after now, saying what each
 # step did.
 pub fn worked db table
-  list/fold [1 2 3] (effect db) (acc _ -> acc .> (_ -> step db table))
+  list/each [1 2 3] (_ -> step db table)
+  db
 
 fn step db table
-  time/now
-    .> (now -> jobs/worked db jobs/default_queue table (now + 1000))
-    .> (said -> print (told said))
-    .> (_ -> db)
+  now = time/now ()
+  said = jobs/worked db jobs/default_queue table (now + 1000)
+  print (told said)
+  db
 
 # What a worker with nothing to perform would connect with, and what is
 # served beside it.
-pub unreachable = print "a worker started with nothing to do"
-  .> (_ -> os/exit 1)
+pub fn unreachable ()
+  print "a worker started with nothing to do"
+  os/exit 1
 
-pub served = print "served, with no worker beside it"
+pub fn served ()
+  print "served, with no worker beside it"
 
 fn told none
   "nothing due"

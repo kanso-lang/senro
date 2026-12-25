@@ -24,10 +24,12 @@ written = """
 
 all = "select id, owner, body from notes order by id"
 
-pg/connect "127.0.0.1" 54329 "postgres" "postgres" ""
-  .> (db -> step/ran db [fresh made])
-  .> (db -> pg/run db written .> step/sure .> (_ -> pg/query db all []))
-  .> step/sure
-  .> (r -> listing/said "ada" r.rows .> (_ -> r))
-  .> (r -> listing/said "bob" r.rows .> (_ -> r))
-  .> (r -> listing/said "" r.rows)
+db = pg/connect "127.0.0.1" 54329 "postgres" "postgres" ""
+db2 = step/ran db [fresh made]
+step/sure (pg/run db2 written)
+r = step/sure (pg/query db2 all [])
+listing/said "ada" r.rows
+r2 = r
+listing/said "bob" r2.rows
+r3 = r2
+listing/said "" r3.rows

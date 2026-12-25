@@ -4,31 +4,29 @@ import "../../../web"
 import "../../step"
 import "./account"
 import "./tally"
+import "std/fiber"
 
 # The app makes an account for itself: no policy lets a viewer make one.
 pub fn opened db
-  account/create (models/as_app db) { "name":"ada" }
-    .> step/asked
-    .> (a -> print "the app makes ada: {said a}")
+  a = step/asked (account/create (models/as_app db) { "name":"ada" })
+  print "the app makes ada: {said a}"
 
 pub fn tried db label
-  account/create db { "name":"eve" }
-    .> step/asked
-    .> (w -> print "{label}: {said w}")
+  w = step/asked (account/create db { "name":"eve" })
+  print "{label}: {said w}"
 
 pub fn missed db label
-  account/increment db 1 "failures"
-    .> step/asked
-    .> (w -> print "{label}: {said w}")
+  w = step/asked (account/increment db 1 "failures")
+  print "{label}: {said w}"
 
 pub fn cleared db label
-  account/update db 1 { "failures":"0" }
-    .> step/asked
-    .> (w -> print "{label}: {said w}")
+  w = step/asked (account/update db 1 { "failures":"0" })
+  print "{label}: {said w}"
 
 # A change that names no field writes nothing and answers the row as it is.
 pub fn untouched db label
-  account/update db 1 {} .> step/asked .> (w -> print "{label}: {said w}")
+  w = step/asked (account/update db 1 {})
+  print "{label}: {said w}"
 
 pub fn missed_in db field
   account/increment (models/as_app db) 1 field
@@ -50,24 +48,23 @@ fn said a
 # so no two see the same count.
 pub fn raced db n
   return settled db 0 if n == 0
-  counted_once
-  raced db (n - 1)
+  fiber/beside counted_once (() -> raced db (n - 1))
 
-counted_once = pg/connect "127.0.0.1" 54329 "postgres" "postgres" ""
-  .> step/asked
-  .> (c -> pg/run c "set search_path to senro_spec" .> step/asked .> (_ -> c))
-  .> one_more
+fn counted_once ()
+  c = step/asked (pg/connect "127.0.0.1" 54329 "postgres" "postgres" "")
+  step/asked (pg/run c "set search_path to senro_spec")
+  one_more c
 
 fn one_more c
-  account/increment (models/as_app c) 1 "failures"
-    .> step/sure
-    .> (a -> noted c a)
+  a = step/sure (account/increment (models/as_app c) 1 "failures")
+  noted c a
 
 fn noted c a
-  tally/create (models/as_app c) { "seen":a.failures }
+  step/sure (tally/create (models/as_app c) { "seen":a.failures })
 
 fn settled db tries
-  tally/all (models/as_app db) .> step/asked .> (ts -> waited db tries ts)
+  ts = step/asked (tally/all (models/as_app db))
+  waited db tries ts
 
 fn waited db tries ts
   return print "eight at once saw: {tally/counts ts}" if length ts == 8

@@ -15,11 +15,14 @@ type keyed
 # signed under `session/secret`, the secret the app keeps in its source, is
 # not one of this server's sessions, so the list names nobody.
 pub fn index _ _
-  asked "POST" "/session" "" ""
-    .> (a -> asked "GET" "/notes" (cookie_of a) "" .> (b -> forging a b))
+  a = asked "POST" "/session" "" ""
+  b = asked "GET" "/notes" (cookie_of a) ""
+  forging a b
 
 fn forging a b
-  time/now .> (t -> asked "GET" "/notes" (forged t) "" .> (c -> said [a b c]))
+  t = time/now ()
+  c = asked "GET" "/notes" (forged t) ""
+  said [a b c]
 
 fn forged t
   held = { "seen":"{t}" "since":"{t}" "viewer":"ada" }
@@ -49,7 +52,7 @@ fn set_lines raw
 
 fn said answers
   told = text/join (list/to_list (list/map answers heard)) "\n"
-  effect (http/text_page told)
+  http/text_page told
 
 fn heard raw
   status = (lines raw)[1]

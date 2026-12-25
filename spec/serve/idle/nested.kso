@@ -13,24 +13,25 @@ pub without_sign_in = ["index"]
 # her. Then she is quiet for four seconds, and the next request is sent to
 # sign in.
 pub fn index _ _
-  asked "POST" "/session" "" ""
-    .> (a -> asked "GET" "/notes" (cookie_of a) "" .> (b -> paused a b))
+  a = asked "POST" "/session" "" ""
+  b = asked "GET" "/notes" (cookie_of a) ""
+  paused a b
 
 fn paused a b
   time/sleep 1500
-    .> (_ -> asked "GET" "/notes" (cookie_of a) "")
-    .> (c -> longer a b c)
+  c = asked "GET" "/notes" (cookie_of a) ""
+  longer a b c
 
 fn longer a b c
   time/sleep 2000
-    .> (_ -> asked "GET" "/notes" (jar (cookie_of a) c) "")
-    .> (d -> quiet a b c d)
+  d = asked "GET" "/notes" (jar (cookie_of a) c) ""
+  quiet a b c d
 
 fn quiet a b c d
   held = jar (jar (cookie_of a) c) d
   time/sleep 4000
-    .> (_ -> asked "GET" "/notes" held "")
-    .> (e -> said [a b c d e])
+  e = asked "GET" "/notes" held ""
+  said [a b c d e]
 
 # The cookie a browser sends after the answer `raw`: the one it set, or the
 # one it held before when the answer sets none.
@@ -61,7 +62,7 @@ fn set_lines raw
 
 fn said answers
   told = text/join (list/to_list (list/map answers heard)) "\n"
-  effect (http/text_page told)
+  http/text_page told
 
 fn heard raw
   status = (lines raw)[1]

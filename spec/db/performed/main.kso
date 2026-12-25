@@ -20,14 +20,11 @@ fresh = """
   set search_path to senro_performed_spec
 """
 
-pg/connect "127.0.0.1" 54329 "postgres" "postgres" ""
-  .> (db -> step/ran db [fresh])
-  .> (db -> jobs/prepared db)
-  .> step/sure
-  .> (db -> jobs/perform_at db "greet" { "name":"Ada" } steps/t)
-  .> step/sure
-  .> (db -> jobs/perform_later db "tidy" { "older_than":"30" })
-  .> step/sure
-  .> (db -> steps/worked db performers)
-  .> (db -> pg/close db)
-  .> (_ -> jobs/beside steps/unreachable jobs/default_queue {} steps/served)
+db = pg/connect "127.0.0.1" 54329 "postgres" "postgres" ""
+db2 = step/ran db [fresh]
+db3 = step/sure (jobs/prepared db2)
+db4 = step/sure (jobs/perform_at db3 "greet" { "name":"Ada" } steps/t)
+db5 = step/sure (jobs/perform_later db4 "tidy" { "older_than":"30" })
+db6 = steps/worked db5 performers
+pg/close db6
+jobs/beside steps/unreachable jobs/default_queue {} steps/served

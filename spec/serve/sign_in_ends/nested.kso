@@ -12,22 +12,27 @@ pub without_sign_in = ["index"]
 # whose answer sets that session too. Bob's sign-in rests on an account that
 # is gone, so it is over as well.
 pub fn index _ _
-  asked "POST" "/session" "" "who=ada&bound=now"
-    .> (a -> asked "GET" "/notes" (cookie_of a) "" .> (b -> again a b))
+  a = asked "POST" "/session" "" "who=ada&bound=now"
+  b = asked "GET" "/notes" (cookie_of a) ""
+  again a b
 
 fn again a b
-  asked "POST" "/session" "" "who=ada&bound=then"
-    .> (c -> asked "GET" "/notes" (cookie_of c) "" .> (d -> gated a b c d))
+  c = asked "POST" "/session" "" "who=ada&bound=then"
+  d = asked "GET" "/notes" (cookie_of c) ""
+  gated a b c d
 
 fn gated a b c d
-  asked "GET" "/notes/new" (cookie_of c) "" .> (e -> refused a b c d e)
+  e = asked "GET" "/notes/new" (cookie_of c) ""
+  refused a b c d e
 
 fn refused a b c d e
-  asked "POST" "/notes" (cookie_of c) "" .> (f -> gone [a b c d e f])
+  f = asked "POST" "/notes" (cookie_of c) ""
+  gone [a b c d e f]
 
 fn gone answers
-  asked "POST" "/session" "" "who=bob&bound=now"
-    .> (g -> asked "GET" "/notes" (cookie_of g) "" .> (h -> bob answers g h))
+  g = asked "POST" "/session" "" "who=bob&bound=now"
+  h = asked "GET" "/notes" (cookie_of g) ""
+  bob answers g h
 
 fn bob answers g h
   said (push (push answers g) h)
@@ -55,7 +60,7 @@ fn set_lines raw
 
 fn said answers
   told = text/join (list/to_list (list/map answers heard)) "\n"
-  effect (http/text_page told)
+  http/text_page told
 
 fn heard raw
   status = (lines raw)[1]

@@ -4,12 +4,12 @@ import "./tally"
 import "std/net/http"
 
 # Only the bookkeeper, viewer 1, may reach the ledger.
-pub fn admits _ viewer _
-  effect (viewer == "1")
+pub fn admits? _ viewer _
+  viewer == "1"
 
 # The ledger asks the server for the books' total, as a component's action
 # would from the browser, and draws the tally, whose action runs there.
 pub fn index _ _
   asks = data/asking? (books/total 3)
   drawn = tally/view "raised by nobody"
-  effect (http/text_page "the ledger, which asks the server: {asks}\n{drawn}")
+  http/text_page "the ledger, which asks the server: {asks}\n{drawn}"

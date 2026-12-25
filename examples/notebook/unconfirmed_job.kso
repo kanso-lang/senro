@@ -21,38 +21,40 @@ import "std/time"
 pub fn perform db args
   id = or_zero (text/to_int (or_blank args["id"]))
   sent = or_blank args["sent"]
-  user/find db id .> (u -> removed db u sent)
+  u = user/find db id
+  removed db u sent
 
 fn removed _ _:web/absent _
-  effect ""
+  ""
 
 fn removed _ f:web/refused _
   f
 
 fn removed db u sent
-  return effect "" if u.confirmed != ""
-  return effect "" if u.confirmation_sent_at != sent
+  return "" if u.confirmed != ""
+  return "" if u.confirmation_sent_at != sent
   user/destroy (models/as_app db) u.id
 
 # A link to confirm the address of the account `id`, mailed to `email` now,
 # with the account kept a day from now. A failure to queue the letter goes
 # to standard error, and the worker logs a failure to send.
 pub fn mailed req db id email
-  time/now
-    .> (t -> stamped db id t)
-    .> (t -> web/then t (sent -> queued req db id email sent))
-    .> (m -> mail/told_of "no confirmation mail" m)
+  t = time/now ()
+  t2 = stamped db id t
+  m = web/then t2 (sent -> queued req db id email sent)
+  mail/told_of "no confirmation mail" m
 
 fn queued req db id email t
-  jobs/perform_at db "unconfirmed" (args_of id t) (t + a_day)
-    .> (j -> web/then j (_ -> account_mailer/confirmation req db id email))
+  j = jobs/perform_at db "unconfirmed" (args_of id t) (t + a_day)
+  web/then j (_ -> account_mailer/confirmation req db id email)
 
 fn args_of id t
   { "id":id "sent":"{t}" }
 
 fn stamped db id t
   sent = { "confirmation_sent_at":"{t}" }
-  user/update (models/as_app db) id sent .> (w -> web/then w (_ -> t))
+  w = user/update (models/as_app db) id sent
+  web/then w (_ -> t)
 
 # A day, in the milliseconds `time/now` counts.
 a_day = 24 * 60 * 60 * 1000

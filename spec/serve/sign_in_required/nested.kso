@@ -9,12 +9,14 @@ pub without_sign_in = ["index"]
 # sent to sign in, signs in with the cookie it was given, and is sent back to
 # the page it asked for, which it can read now.
 pub fn index _ _
-  asked "GET" "/notes" ""
-    .> (a -> asked "GET" "/notes/new" "" .> (b -> signing a b))
+  a = asked "GET" "/notes" ""
+  b = asked "GET" "/notes/new" ""
+  signing a b
 
 fn signing a b
-  asked "POST" "/session" (cookie_of b)
-    .> (c -> asked "GET" "/notes/new" (cookie_of c) .> (d -> said [a b c d]))
+  c = asked "POST" "/session" (cookie_of b)
+  d = asked "GET" "/notes/new" (cookie_of c)
+  said [a b c d]
 
 fn asked method path cookie
   head = "{method} {path} HTTP/1.1\r\nhost: localhost{carried cookie}"
@@ -35,7 +37,7 @@ fn cookie_of raw
 
 fn said answers
   told = text/join (list/to_list (list/map answers heard)) "\n"
-  effect (http/text_page told)
+  http/text_page told
 
 fn heard raw
   status = (lines raw)[1]

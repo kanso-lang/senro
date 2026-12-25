@@ -335,9 +335,9 @@ test_notes = describe "notes" [
 ]
 
 fn made v
-  visit/post v "/notes" given/note
-    .> (v -> visit/followed v)
-    .> (v -> effect (expect v.body . to (contain "milk")))
+  sent = visit/post v "/notes" given/note
+  page = visit/followed sent
+  expect page.body . to (contain "milk")
 ```
 
 An example is handed a visit. `visit/get`, `visit/post`, `visit/patch` and
@@ -593,27 +593,26 @@ handed the event's `detail` as text (kata/README.md, Components).
   the browser to forget the sign-in. A component's action is answered as the
   page it was posted from, so the table goes through `web/components` first
   and then through `web/requiring_sign_in`, which applies that page's wall
-  and its `admits` to the action. An app whose sign-ins rest on nothing
+  and its `admits?` to the action. An app whose sign-ins rest on nothing
   passes `web/unbound` and "". A module says who may reach its pages with
-  `pub fn admits action viewer db`, which answers an effect of true or
-  false, as a Rails controller's `before_action` authorizes its actions. It
-  is asked once a request is past the sign-in, with the action's name, the
-  viewer's id and the session asking as that viewer, and an action it
-  refuses is answered 403 without running. It may read the database to
-  decide, which is why it answers an effect. A module that defines none
-  admits whoever the sign-in does.
+  `pub fn admits? action viewer db`, which answers true or false, as a
+  Rails controller's `before_action` authorizes its actions. It is asked
+  once a request is past the sign-in, with the action's name, the viewer's
+  id and the session asking as that viewer, and an action it refuses is
+  answered 403 without running. It may read the database to decide. A
+  module that defines none admits whoever the sign-in does.
 
   ```
-  pub fn admits "destroy" viewer _
-    effect (viewer == "1")
+  pub fn admits? "destroy" viewer _
+    viewer == "1"
 
-  pub fn admits _ _ _
-    effect true
+  pub fn admits? _ _ _
+    true
   ```
 
   The check is the page's, and what the page asks the server for is covered
   by it: a provider's request names its page, and the server asks that
-  page's `admits` once for the request before any provider runs (see
+  page's `admits?` once for the request before any provider runs (see
   `data` below). A record's own rules stay with its model, in `create?`,
   `update?`, `destroy?` and `visible?`.
 - `models`: the schema, folded at compile time from the app's migrations,
@@ -1145,7 +1144,7 @@ handed the event's `detail` as text (kata/README.md, Components).
   works that out from the app's calls, so a page that does not use a
   provider cannot be named to reach it. Behind `web/requiring_sign_in`, a
   page that asks for a sign-in answers only a visitor who has one, and the
-  module's `admits` is asked once for the whole request (see below). So a
+  module's `admits?` is asked once for the whole request (see below). So a
   provider checks nothing about the viewer that its page has checked. Its
   arguments are still the page's to choose, and what it reads for them goes
   through a model's policy as any read does (`spec/serve/admitted`,

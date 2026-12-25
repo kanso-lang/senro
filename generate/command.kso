@@ -39,7 +39,7 @@ fn chosen "scaffold" rest
   app = said (list/first rest)
   singular = said (list/first (list/drop rest 1))
   words = list/to_list (list/drop rest 2)
-  return usage if app == "" or singular == "" or length words == 0
+  return usage () if app == "" or singular == "" or length words == 0
   named = scaffold/resource_named singular
   return refused "cannot name a resource `{singular}`: {named}" if named != ""
   given (scaffold/fields_of words) app singular
@@ -48,7 +48,7 @@ fn chosen "resource" rest
   app = said (list/first rest)
   singular = said (list/first (list/drop rest 1))
   words = list/to_list (list/drop rest 2)
-  return usage if app == "" or singular == "" or length words == 0
+  return usage () if app == "" or singular == "" or length words == 0
   named = scaffold/resource_named singular
   return refused "cannot name a resource `{singular}`: {named}" if named != ""
   resourced (scaffold/fields_of words) app singular
@@ -57,19 +57,19 @@ fn chosen "controller" rest
   app = said (list/first rest)
   plural = said (list/first (list/drop rest 1))
   actions = list/to_list (list/drop rest 2)
-  return usage if app == "" or plural == "" or length actions == 0
+  return usage () if app == "" or plural == "" or length actions == 0
   named = scaffold/resource_named plural
   odd = list/to_list (list/select actions (a -> not controller/known? a))
   return refused "cannot name a controller `{plural}`: {named}" if named != ""
   return refused (controller/unknown odd[1]) if length odd > 0
-  os/exists "{app}/{plural}.kso"
-    .> (there -> controlled there app plural actions)
+  there = os/exists "{app}/{plural}.kso"
+  controlled there app plural actions
 
 fn chosen "model" rest
   app = said (list/first rest)
   singular = said (list/first (list/drop rest 1))
   words = list/to_list (list/drop rest 2)
-  return usage if app == "" or singular == ""
+  return usage () if app == "" or singular == ""
   named = scaffold/resource_named singular
   return refused "cannot name a model `{singular}`: {named}" if named != ""
   modelled (scaffold/fields_of words) app singular
@@ -78,40 +78,44 @@ fn chosen "mailer" rest
   app = said (list/first rest)
   name = said (list/first (list/drop rest 1))
   letters = list/to_list (list/drop rest 2)
-  return usage if app == "" or name == "" or length letters == 0
+  return usage () if app == "" or name == "" or length letters == 0
   named = scaffold/resource_named name
   odd = list/to_list (list/select letters unnamed?)
   return refused "cannot name a mailer `{name}`: {named}" if named != ""
   return refused "cannot name a letter `{said odd[1]}`" if length odd > 0
-  os/exists "{app}/{mailer/file name}"
-    .> (there -> mailed there app name letters)
+  there = os/exists "{app}/{mailer/file name}"
+  mailed there app name letters
 
 fn chosen "job" rest
   app = said (list/first rest)
   name = said (list/first (list/drop rest 1))
-  return usage if app == "" or name == ""
+  return usage () if app == "" or name == ""
   named = scaffold/resource_named name
   return refused "cannot name a job `{name}`: {named}" if named != ""
-  os/exists "{app}/{job/file name}" .> (there -> jobbed there app name)
+  there = os/exists "{app}/{job/file name}"
+  jobbed there app name
 
 fn chosen "migration" rest
   app = said (list/first rest)
   name = said (list/first (list/drop rest 1))
   words = list/to_list (list/drop rest 2)
-  return usage if app == "" or name == ""
+  return usage () if app == "" or name == ""
   named = migration/misnamed name
   return refused "cannot name a migration `{name}`: {named}" if named != ""
-  main_of app .> (main -> migrating app name words main)
+  main = main_of app
+  migrating app name words main
 
 fn chosen "authentication" rest
   app = said (list/first rest)
-  return usage if app == ""
-  main_of app .> (main -> authenticated app main)
+  return usage () if app == ""
+  main = main_of app
+  authenticated app main
 
 fn chosen _ _
-  usage
+  usage ()
 
-usage = refused (text/join usage_lines "\n")
+fn usage ()
+  refused (text/join usage_lines "\n")
 
 usage_lines = [
   "usage: kanso run generate -- new <app>"
@@ -127,12 +131,14 @@ usage_lines = [
 ]
 
 fn refused why
-  io/write_err "generate: {why}\n" .> (_ -> os/exit 2)
+  io/write_err "generate: {why}\n"
+  os/exit 2
 
 # What an app's `main.kso` holds. Every generator but `new` adds to an app
 # that is there, so one that is not stops the command.
 fn main_of app
-  os/read_file "{app}/main.kso" .> (m -> main_or_stop app m)
+  m = os/read_file "{app}/main.kso"
+  main_or_stop app m
 
 fn main_or_stop app _:os/file_not_found
   refused "{app}/main.kso is not there; make the app with `new` first"
@@ -146,10 +152,10 @@ fn done_or_stop f:os/failure
   refused "{f}"
 
 fn done_or_stop answer
-  effect answer
+  answer
 
 fn dir_made path
-  os/make_dir path .> done_or_stop
+  done_or_stop (os/make_dir path)
 
 # The path from an app's directory back up to senro's, one `..` for each
 # directory the app's path names.
@@ -163,10 +169,11 @@ fn last_of app
   said steps[length steps]
 
 fn made_new ""
-  usage
+  usage ()
 
 fn made_new app
-  os/exists app .> (there -> new_app there app)
+  there = os/exists app
+  new_app there app
 
 fn new_app true app
   refused "{app} is there already"
@@ -177,10 +184,12 @@ fn new_app true app
 # directory, that is the way back up from the app. Any other app imports
 # senro by its name, `kanso-lang/senro`, which `kanso install` fetches.
 fn new_app false app
-  os/env "SENRO_HOME" .> (home -> placed app (said home))
+  home = os/env "SENRO_HOME"
+  placed app (said home)
 
 fn placed app home
-  os/env "PWD" .> (here -> laid app home (senro_from home (said here) app))
+  here = os/env "PWD"
+  laid app home (senro_from home (said here) app)
 
 fn senro_from "" _ app
   up_from app
@@ -226,7 +235,8 @@ fn laid app home senro
   name = last_of app
   installed = if (senro == by_name) "  run  kanso install {app}\n" ""
   told = "{installed}  run  cd {app} && npm install && senro js install\n"
-  made_app app (home_of home app senro) senro name .> (_ -> io/write told)
+  made_app app (home_of home app senro) senro name
+  io/write told
 
 # Where senro's own files are, which `new` and `authentication` copy from:
 # SENRO_HOME, as the `senro` command sets it, or else the path the app
@@ -239,29 +249,27 @@ fn home_of home _ _
 
 fn made_app app home senro name
   dir_made app
-    .> (_ -> dir_made "{app}/views")
-    .> (_ -> written "{app}/main.kso" (app/entry senro name))
-    .> (_ -> written "{app}/home.kso" (app/home name))
-    .> (_ -> written "{app}/browser.kso" (app/browser senro))
-    .> (_ -> written "{app}/home_test.kso" (specs/home senro))
-    .> (_ -> dir_made "{app}/migrations")
-    .> (_ -> written "{app}/migrations/.keep" "")
-    .> (_ -> written "{app}/views/layout.kata" (app/layout name))
-    .> (_ -> written "{app}/views/home.kata" app/home_view)
-    .> (_ -> written "{app}/views/not_found.html" app/not_found_page)
-    .> (_ -> written "{app}/views/server_error.html" app/server_error_page)
-    .> (_ -> written "{app}/.gitignore" "/node_modules/\n/public/senro/\n")
-    .> (_ -> written "{app}/package.json" (app/packages name))
-    .> (_ -> dir_made "{app}/javascript")
-    .> (_ -> written "{app}/javascript/application.js" app/script)
-    .> (_ -> dir_made "{app}/stylesheets")
-    .> (_ -> list/fold app/sheets (effect "") (sheet_then app home))
-
-fn sheet_then app home
-  (acc f -> acc .> (_ -> sheet_copied app home f))
+  dir_made "{app}/views"
+  written "{app}/main.kso" (app/entry senro name)
+  written "{app}/home.kso" (app/home name)
+  written "{app}/browser.kso" (app/browser senro)
+  written "{app}/home_test.kso" (specs/home senro)
+  dir_made "{app}/migrations"
+  written "{app}/migrations/.keep" ""
+  written "{app}/views/layout.kata" (app/layout name)
+  written "{app}/views/home.kata" app/home_view
+  written "{app}/views/not_found.html" app/not_found_page
+  written "{app}/views/server_error.html" app/server_error_page
+  written "{app}/.gitignore" "/node_modules/\n/public/senro/\n"
+  written "{app}/package.json" (app/packages name)
+  dir_made "{app}/javascript"
+  written "{app}/javascript/application.js" app/script
+  dir_made "{app}/stylesheets"
+  list/each app/sheets (f -> sheet_copied app home f)
 
 fn sheet_copied app home f
-  os/read_file "{home}/{app/sheets_source}/{f}" .> (t -> written "{app}/{f}" t)
+  t = os/read_file "{home}/{app/sheets_source}/{f}"
+  written "{app}/{f}" t
 
 # Where an app that is there already keeps senro: the path its entry
 # imports `pg` by. An entry that imports none falls back to the way up from
@@ -283,11 +291,12 @@ fn controlled true app plural _
   refused "{app}/{plural}.kso is there already"
 
 fn controlled false app plural actions
-  main_of app .> (m -> with_actions app plural actions m)
+  m = main_of app
+  with_actions app plural actions m
 
 fn with_actions app plural actions main
-  os/env "PWD"
-    .> (here -> acted app plural actions main (app_name app (said here)))
+  here = os/env "PWD"
+  acted app plural actions main (app_name app (said here))
 
 fn acted app plural actions main name
   senro = senro_in main (up_from app)
@@ -296,17 +305,17 @@ fn acted app plural actions main name
   return refused bare if entry == none
   shown = list/to_list (list/select actions controller/shows?)
   views = "{app}/views"
-  os/is_dir views
-    .> (there -> made_dir there views)
-    .> (_ -> written "{app}/{plural}.kso" (module_of senro name plural actions))
-    .> (_ -> list/fold shown (effect "") (viewed views plural))
-    .> (_ -> changed "{app}/main.kso" (said entry))
+  there = os/is_dir views
+  made_dir there views
+  written "{app}/{plural}.kso" (module_of senro name plural actions)
+  list/each shown (viewed views plural)
+  changed "{app}/main.kso" (said entry)
 
 fn module_of senro name plural actions
   controller/module senro name plural actions
 
 fn viewed views plural
-  (acc a -> acc .> (_ -> view_written views plural a))
+  (a -> view_written views plural a)
 
 fn view_written views plural a
   path = "{views}/{controller/view_file plural a}"
@@ -328,7 +337,8 @@ fn written _ f:os/failure
 
 fn written path content
   tidy = tidied path content
-  os/write_file path tidy .> done_or_stop .> (_ -> io/write "  create {path}\n")
+  done_or_stop (os/write_file path tidy)
+  io/write "  create {path}\n"
 
 # A kanso file's opening imports in the order the formatter asks for. Each
 # generator writes senro's imports before the app's own, which is that
@@ -353,7 +363,8 @@ fn given f:scaffold/unreadable _ _
 fn given fields app singular
   plural = names/plural singular
   module = "{app}/{plural}.kso"
-  os/exists module .> (there -> fresh there app singular fields)
+  there = os/exists module
+  fresh there app singular fields
 
 fn fresh true app singular _
   refused "{app}/{names/plural singular}.kso is there already"
@@ -368,7 +379,8 @@ fn nested_in app singular fields none
 fn nested_in app singular fields parent
   parents = names/plural (scaffold/parent_name parent)
   module = "{app}/{parents}.kso"
-  os/exists module .> (there -> parent_there there app singular fields parents)
+  there = os/exists module
+  parent_there there app singular fields parents
 
 fn parent_there false app singular _ parents
   refused "{app} has no {parents} to nest {names/plural singular} under"
@@ -377,13 +389,16 @@ fn parent_there true app singular fields _
   read_main app singular fields
 
 fn read_main app singular fields
-  grand_of app fields .> (g -> main_with app singular fields g)
+  g = grand_of app fields
+  main_with app singular fields g
 
 fn main_with app singular fields grand
-  main_of app .> (main -> with_main app singular fields grand main)
+  main = main_of app
+  with_main app singular fields grand main
 
 fn with_main app singular fields grand main
-  migrations_in app .> (names -> wrote app singular fields grand main names)
+  names = migrations_in app
+  wrote app singular fields grand main names
 
 # The key of the parent's own parent, `book_id` for a chapter nested under
 # a book, or "" when the parent is not nested or there is none. A nested
@@ -393,11 +408,12 @@ fn grand_of app fields
   grand_from app (scaffold/parent_of fields)
 
 fn grand_from _ none
-  effect ""
+  ""
 
 fn grand_from app parent
   parents = names/plural (scaffold/parent_name parent)
-  os/read_file "{app}/{parents}.kso" .> (text -> scaffold/grandparent_key text)
+  text = os/read_file "{app}/{parents}.kso"
+  scaffold/grandparent_key text
 
 fn wrote app singular fields grand main names
   plural = names/plural singular
@@ -415,22 +431,23 @@ fn wrote app singular fields grand main names
   form = scaffold/form_view singular fields
   spec = specs/pages senro singular fields grand
   views = "{app}/views"
-  os/is_dir views
-    .> (there -> made_dir there views)
-    .> (_ -> written "{app}/{singular}.kso" model)
-    .> (_ -> written "{app}/{plural}.kso" module)
-    .> (_ -> written "{views}/{plural}_index.kata" index)
-    .> (_ -> written "{views}/{plural}_show.kata" shown)
-    .> (_ -> written "{views}/{plural}_form.kata" form)
-    .> (_ -> written "{app}/{plural}_test.kso" spec)
-    .> (_ -> given_in app (specs/given singular fields))
-    .> (_ -> shaped app names made (migration/create senro plural fields))
-    .> (_ -> changed "{app}/main.kso" (said entry))
+  there = os/is_dir views
+  made_dir there views
+  written "{app}/{singular}.kso" model
+  written "{app}/{plural}.kso" module
+  written "{views}/{plural}_index.kata" index
+  written "{views}/{plural}_show.kata" shown
+  written "{views}/{plural}_form.kata" form
+  written "{app}/{plural}_test.kso" spec
+  given_in app (specs/given singular fields)
+  shaped app names made (migration/create senro plural fields)
+  changed "{app}/main.kso" (said entry)
 
 # A model's map joins the app's `given` module, which the first makes.
 fn given_in app map
   path = "{app}/given.kso"
-  os/read_file path .> (held -> given_with path held map)
+  held = os/read_file path
+  given_with path held map
 
 fn given_with path _:os/file_not_found map
   written path "{specs/about_given}\n{map}\n"
@@ -458,17 +475,19 @@ fn modelled f:scaffold/unreadable _ _
   refused "cannot read `{f.word}`: {f.why}"
 
 fn modelled fields app singular
-  os/exists "{app}/{singular}.kso"
-    .> (there -> model_fresh there app singular fields)
+  there = os/exists "{app}/{singular}.kso"
+  model_fresh there app singular fields
 
 fn model_fresh true app singular _
   refused "{app}/{singular}.kso is there already"
 
 fn model_fresh false app singular fields
-  main_of app .> (main -> model_in app singular fields main)
+  main = main_of app
+  model_in app singular fields main
 
 fn model_in app singular fields main
-  migrations_in app .> (names -> model_wrote app singular fields main names)
+  names = migrations_in app
+  model_wrote app singular fields main names
 
 fn model_wrote app singular fields main names
   plural = names/plural singular
@@ -480,8 +499,8 @@ fn model_wrote app singular fields main names
   return refused bare if entry == none
   return refused "{app}/migrations/{held} is there already" if held != ""
   written "{app}/{singular}.kso" (scaffold/model senro singular fields)
-    .> (_ -> shaped app names made (migration/create senro plural fields))
-    .> (_ -> changed "{app}/main.kso" (said entry))
+  shaped app names made (migration/create senro plural fields)
+  changed "{app}/main.kso" (said entry)
 
 # `resource` writes the model as `model` does, and an API over it in
 # place of the pages `scaffold` writes.
@@ -491,17 +510,19 @@ fn resourced f:scaffold/unreadable _ _
 fn resourced fields app singular
   unfit = resource/unfit fields
   return refused "cannot make a resource of that: {unfit}" if unfit != ""
-  os/exists "{app}/{names/plural singular}.kso"
-    .> (there -> resource_fresh there app singular fields)
+  there = os/exists "{app}/{names/plural singular}.kso"
+  resource_fresh there app singular fields
 
 fn resource_fresh true app singular _
   refused "{app}/{names/plural singular}.kso is there already"
 
 fn resource_fresh false app singular fields
-  main_of app .> (m -> resource_in app singular fields m)
+  m = main_of app
+  resource_in app singular fields m
 
 fn resource_in app singular fields main
-  migrations_in app .> (names -> resource_wrote app singular fields main names)
+  names = migrations_in app
+  resource_wrote app singular fields main names
 
 fn resource_wrote app singular fields main names
   plural = names/plural singular
@@ -515,17 +536,18 @@ fn resource_wrote app singular fields main names
   api = resource/module senro singular fields
   spec = specs/api senro singular fields
   written "{app}/{singular}.kso" (scaffold/model senro singular fields)
-    .> (_ -> written "{app}/{plural}.kso" api)
-    .> (_ -> written "{app}/{plural}_test.kso" spec)
-    .> (_ -> given_in app (specs/given singular fields))
-    .> (_ -> shaped app names made (migration/create senro plural fields))
-    .> (_ -> changed "{app}/main.kso" (said entry))
+  written "{app}/{plural}.kso" api
+  written "{app}/{plural}_test.kso" spec
+  given_in app (specs/given singular fields)
+  shaped app names made (migration/create senro plural fields)
+  changed "{app}/main.kso" (said entry)
 
 fn mailed true app name _
   refused "{app}/{mailer/file name} is there already"
 
 fn mailed false app name letters
-  main_of app .> (main -> mail_in app name letters main)
+  main = main_of app
+  mail_in app name letters main
 
 fn mail_in app name letters main
   senro = senro_in main (up_from app)
@@ -536,7 +558,8 @@ fn jobbed true app name
   refused "{app}/{job/file name} is there already"
 
 fn jobbed false app name
-  main_of app .> (main -> job_in app name main)
+  main = main_of app
+  job_in app name main
 
 # A job is found by the entry's derivation, so an entry without one is
 # told what to add before anything is written.
@@ -548,26 +571,28 @@ fn job_in app name main
   return refused "{lacks}; `new` writes one" if not finds
   return refused bare if entry == none
   written "{app}/{job/file name}" (job/module name)
-    .> (_ -> changed "{app}/main.kso" (said entry))
+  changed "{app}/main.kso" (said entry)
 
 # The names in an app's `migrations/`, which is where each generator
 # writes a migration. An app that keeps its migrations in one file,
 # `migrations.kso`, is one the generators leave alone.
 fn migrations_in app
-  os/exists "{app}/migrations.kso" .> (one -> kept_apart one app)
+  one = os/exists "{app}/migrations.kso"
+  kept_apart one app
 
 fn kept_apart true app
   one = "{app}/migrations.kso keeps every migration in one file"
   refused "{one}; a generator writes each to a file in {app}/migrations"
 
 fn kept_apart false app
-  os/is_dir "{app}/migrations" .> (there -> names_in there app)
+  there = os/is_dir "{app}/migrations"
+  names_in there app
 
 fn names_in false _
-  effect []
+  []
 
 fn names_in true app
-  os/list_dir "{app}/migrations" .> done_or_stop
+  done_or_stop (os/list_dir "{app}/migrations")
 
 # A migration written under the app's `migrations/`, stamped with now.
 fn stamped app _ _ w:migration/too_wide
@@ -576,16 +601,17 @@ fn stamped app _ _ w:migration/too_wide
 
 fn stamped app names name content
   dir = "{app}/migrations"
-  os/is_dir dir
-    .> (there -> made_dir there dir)
-    .> (_ -> time/now)
-    .> (now -> written (stamped_path dir now names name) content)
+  there = os/is_dir dir
+  made_dir there dir
+  now = time/now ()
+  written (stamped_path dir now names name) content
 
 fn stamped_path dir now names name
   "{dir}/{migration/file (migration/stamp_at now names) name}"
 
 fn migrating app name words main
-  migrations_in app .> (names -> moved app name words main names)
+  names = migrations_in app
+  moved app name words main names
 
 fn moved app name words main names
   held = migration/holding names name
@@ -600,14 +626,15 @@ fn shaped app names name content
   stamped app names name content
 
 fn made_dir true _
-  effect ""
+  ""
 
 fn made_dir false path
   dir_made path
 
 fn changed path content
   tidy = tidied path content
-  os/write_file path tidy .> done_or_stop .> (_ -> io/write "  change {path}\n")
+  done_or_stop (os/write_file path tidy)
+  io/write "  change {path}\n"
 
 fn said none
   ""
@@ -617,14 +644,15 @@ fn said s
 
 fn authenticated app main
   paths = list/to_list (list/map auth/copied (f -> "{app}/{f}"))
-  list/fold paths (effect "") (acc p -> acc .> (seen -> first_there seen p))
-    .> (there -> unwritten there app main)
+  there = list/fold paths "" (acc p -> first_there acc p)
+  unwritten there app main
 
 fn first_there "" path
-  os/exists path .> (t -> effect (there_if t path))
+  t = os/exists path
+  there_if t path
 
 fn first_there seen _
-  effect seen
+  seen
 
 fn there_if true path
   path
@@ -633,7 +661,8 @@ fn there_if false _
   ""
 
 fn unwritten "" app main
-  migrations_in app .> (names -> signing app main names)
+  names = migrations_in app
+  signing app main names
 
 fn unwritten there _ _
   refused "{there} is there already"
@@ -648,12 +677,12 @@ fn signing app main names
   return refused "{app}/migrations/{held} is there already" if held != ""
   there = "{app}/migrations/{passkeys_held} is there already"
   return refused there if passkeys_held != ""
-  os/random_bytes 32
-    .> (b -> copied app senro (auth/secret_of b))
-    .> (_ -> shaped app names "create_users" (users_made senro))
-    .> (_ -> migrations_in app)
-    .> (now -> shaped app now "create_credentials" (credentials_made senro))
-    .> (_ -> changed "{app}/main.kso" (said entry))
+  b = os/random_bytes 32
+  copied app senro (auth/secret_of b)
+  shaped app names "create_users" (users_made senro)
+  now = migrations_in app
+  shaped app now "create_credentials" (credentials_made senro)
+  changed "{app}/main.kso" (said entry)
 
 fn users_made senro
   fields = scaffold/fields_of auth/fields
@@ -667,21 +696,21 @@ fn credentials_made senro
 
 fn copied app senro secret
   views = "{app}/views"
-  os/is_dir views
-    .> (there -> made_dir there views)
-    .> (_ -> os/env "SENRO_HOME")
-    .> (h -> list/fold auth/copied (effect "") (later app h senro secret))
+  there = os/is_dir views
+  made_dir there views
+  h = os/env "SENRO_HOME"
+  list/each auth/copied (later app h senro secret)
 
 fn later app none senro secret
   later app "" senro secret
 
 fn later app h senro secret
   home = home_of h app senro
-  (acc f -> acc .> (_ -> copy app home senro secret f))
+  (f -> copy app home senro secret f)
 
 fn copy app home senro secret f
-  os/read_file "{home}/{auth/source}/{f}"
-    .> (t -> written "{app}/{f}" (localized t senro secret))
+  t = os/read_file "{home}/{auth/source}/{f}"
+  written "{app}/{f}" (localized t senro secret)
 
 # A file of senro's own that is not where the command looked goes on as it
 # is, for `written` to say so.

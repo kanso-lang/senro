@@ -22,12 +22,13 @@ guards = [
 ]
 
 pub fn index _ _
-  list/fold asks (effect []) (acc k -> acc .> (got -> more got k))
-    .> (got -> effect (http/text_page (text/join got "\n")))
+  got = list/fold asks [] (acc k -> more acc k)
+  http/text_page (text/join got "\n")
 
 fn more got k
   line = "{list/first (text/split k "|")}"
-  asked k .> (raw -> effect (push got (heard line raw)))
+  raw = asked k
+  push got (heard line raw)
 
 fn asked k
   parts = text/split k "|"

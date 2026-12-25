@@ -7,11 +7,12 @@ import "../item"
 # policy decides whether the viewer the session asks for may.
 pub fn toggled db s
   next = not staple? s["staple"]
-  flagged db s["id"] next .> (w -> web/then w (_ -> put s "staple" next))
+  w = flagged db s["id"] next
+  web/then w (_ -> put s "staple" next)
 
 # A state that names no item writes nothing, as a row that is not there.
 fn flagged _ none _
-  effect web/absent
+  web/absent
 
 fn flagged db id next
   item/update db id { "staple":"{next}" }

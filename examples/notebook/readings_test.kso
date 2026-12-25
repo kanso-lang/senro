@@ -14,14 +14,15 @@ test_readings = describe "readings" [
 ]
 
 fn listed v
-  visit/get v "/readings" .> (v -> effect (expect v.status . to (equal 200)))
+  page = visit/get v "/readings"
+  expect page.status . to (equal 200)
 
 fn made v
-  visit/post v "/readings" given/reading
-    .> (v -> effect (expect v.status . to (equal 201)))
+  sent = visit/post v "/readings" given/reading
+  expect sent.status . to (equal 201)
 
 fn refused v
-  visit/post v "/readings" broken
-    .> (v -> effect (expect v.status . to (equal 422)))
+  sent = visit/post v "/readings" broken
+  expect sent.status . to (equal 422)
 
 broken = put given/reading "minutes" "many"

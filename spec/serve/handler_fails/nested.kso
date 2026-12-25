@@ -6,13 +6,15 @@ import "std/text"
 # a server that died with the first answers neither, and one that hung up
 # without a response answers the first with nothing.
 pub fn index _ _
-  asked "/broken" .> (first -> asked "/plain" .> (then -> said first then))
+  first = asked "/broken"
+  then = asked "/plain"
+  said first then
 
 fn asked path
   step/heard 24402 "GET {path} HTTP/1.1\r\nhost: localhost\r\n\r\n"
 
 fn said first then
-  effect (http/text_page "broken: {status first}; plain: {body then}")
+  http/text_page "broken: {status first}; plain: {body then}"
 
 fn status raw
   (text/split raw "\r\n")[1]

@@ -15,7 +15,7 @@ derive routes/rest
 # from the table the derivation wrote for the providers the shelf calls, and
 # none when a call names a provider that table lacks.
 calls = [["stock/low" [3]] ["stock/recent" [2]]]
-web/answers stock/provided calls "ada" "no database"
-  .> (a -> print (spoken/spoken a))
-  .> (_ -> web/answers stock/provided [["nowhere" []]] "ada" "no database")
-  .> (a -> print "an unknown provider answers {a}")
+a = web/answers stock/provided calls "ada" "no database"
+print (spoken/spoken a)
+a2 = web/answers stock/provided [["nowhere" []]] "ada" "no database"
+print "an unknown provider answers {a2}"

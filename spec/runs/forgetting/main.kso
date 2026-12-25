@@ -6,4 +6,4 @@ import "./clients"
 # have all aged out. Two thousand clients call once each. A minute later sixty
 # new ones call, and the server holds only the sixty. A client that calls a
 # third time inside its window is still turned away.
-web/counting .> clients/told
+clients/told (web/counting ())

@@ -8,24 +8,24 @@ import "std/net/http"
 # `update` read a posted form or a JSON object (`web/input`).
 pub fn index req db
   number = models/page_number (web/value (web/query req) "page")
-  reading/paged db number per_page .> (p -> effect (listing p))
+  listing (reading/paged db number per_page)
 
 # How many rows a page of the list holds.
 per_page = 25
 
 pub fn show _ db id:int
-  reading/find db id .> (r -> effect (shown r))
+  shown (reading/find db id)
 
 pub fn create req db
   given = taken (web/input req)
-  reading/create db given .> (w -> effect (made w))
+  made (reading/create db given)
 
 pub fn update req db id:int
   given = taken (web/input req)
-  reading/update db id given .> (w -> effect (changed w))
+  changed (reading/update db id given)
 
 pub fn destroy _ db id:int
-  reading/destroy db id .> (w -> effect (gone w))
+  gone (reading/destroy db id)
 
 fn listing f:web/refused
   f

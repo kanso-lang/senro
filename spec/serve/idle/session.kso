@@ -9,9 +9,9 @@ pub secret = "the spec's secret"
 pub idle_minutes = 0.05
 
 pub fn new _ _
-  effect (http/text_page "sign in here")
+  http/text_page "sign in here"
 
 # Anyone who asks is signed in as ada, for as long as she keeps asking.
 pub fn create req _
   s = web/idle_after (web/session req) idle_minutes
-  effect (web/signed_in req (web/redirect "/notes") s "ada" "")
+  web/signed_in req (web/redirect "/notes") s "ada" ""

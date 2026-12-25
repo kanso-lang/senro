@@ -7,8 +7,8 @@ import "std/text"
 # answer says so, or a browser keeps the connection to send another request
 # down it. This asks for a page and shows the answer's `connection` header.
 pub fn index _ _
-  step/heard 24412 "GET /note HTTP/1.1\r\nhost: localhost\r\n\r\n"
-    .> (raw -> effect (told raw))
+  raw = step/heard 24412 "GET /note HTTP/1.1\r\nhost: localhost\r\n\r\n"
+  told raw
 
 fn told raw
   head = text/split (said (text/split raw "\r\n\r\n")[1]) "\r\n"

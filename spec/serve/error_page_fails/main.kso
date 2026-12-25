@@ -6,7 +6,7 @@ import "std/os"
 
 derive routes/rest
 
-connected = pg/connect "127.0.0.1" 54329 "postgres" "postgres" ""
+connected = (() -> pg/connect "127.0.0.1" 54329 "postgres" "postgres" "")
 
 # Error pages that fail as they are drawn, as a broken layout would. The
 # server answers with its plain text instead.

@@ -11,7 +11,7 @@ import "./views"
 derive kata/views
 derive routes/rest
 
-connected = pg/connect "127.0.0.1" 54329 "postgres" "postgres" ""
+connected = (() -> pg/connect "127.0.0.1" 54329 "postgres" "postgres" "")
 
 # The app's error pages, each the plain HTML in views/ drawn in the layout.
 missing = (req -> views/answer req 404 "Not found" views/not_found)

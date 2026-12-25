@@ -7,4 +7,4 @@ pub everyone_limits = { "create":"3 per minute" }
 
 # Says who knocked, by the address the server took for the client.
 pub fn create req _
-  effect (http/text_page "from {web/peer req}")
+  http/text_page "from {web/peer req}"

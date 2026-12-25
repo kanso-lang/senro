@@ -19,34 +19,36 @@ type unconfirmed
 pub without_sign_in = ["edit" "update"]
 
 pub fn edit req db id
-  held req db id .> (a -> offered req id a)
+  a = held req db id
+  offered req id a
 
 fn offered _ _ none
-  effect (web/redirect (routes/path_to "home/index") stale)
+  web/redirect (routes/path_to "home/index") stale
 
 fn offered _ _ f:web/refused
   f
 
 fn offered req id a
-  effect (shown req id a.email)
+  shown req id a.email
 
 stale = "That link has expired or was used. Sign in to have it sent again."
 
 # Confirming stamps the account with the moment, which also retires the link:
 # it was bound to the column being empty.
 pub fn update req db id
-  held req db id .> (a -> confirmed req db a)
+  a = held req db id
+  confirmed req db a
 
 fn confirmed _ _ none
-  effect (web/redirect (routes/path_to "home/index") stale)
+  web/redirect (routes/path_to "home/index") stale
 
 fn confirmed _ _ f:web/refused
   f
 
 fn confirmed _ db a
-  time/now
-    .> (t -> account/update (models/as_app db) a.id { "confirmed":"{t}" })
-    .> (w -> web/then w (_ -> web/redirect home confirmed_notice))
+  t = time/now ()
+  w = account/update (models/as_app db) a.id { "confirmed":"{t}" }
+  web/then w (_ -> web/redirect home confirmed_notice)
 
 confirmed_notice = "Your address is confirmed. Sign in with it."
 
@@ -55,7 +57,9 @@ confirmed_notice = "Your address is confirmed. Sign in with it."
 fn held req db token
   id = id_text (tokens/id_of token)
   confirms = (a t -> checked req token id a t)
-  account/find db id .> (a -> time/now .> (t -> effect (confirms a t)))
+  a = account/find db id
+  t = time/now ()
+  confirms a t
 
 fn checked _ _ _ _:web/absent _
   none

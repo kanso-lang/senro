@@ -3,4 +3,4 @@ import "./steps"
 
 # A trusting server, as Docker's development image runs; give a password to
 # log in by SCRAM-SHA-256.
-pg/connect "127.0.0.1" 5432 "postgres" "postgres" "" .> steps/walked
+steps/walked (pg/connect "127.0.0.1" 5432 "postgres" "postgres" "")

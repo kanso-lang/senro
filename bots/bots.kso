@@ -18,20 +18,24 @@ import "std/text"
 # app's specs. TURNSTILE_VERIFY names another server to ask, as
 # `host:port/path`, for senro's own spec (spec/serve/bot_checked).
 # `site_key` is the key the page's widget takes, or "" when there is none.
-pub site_key = os/env "TURNSTILE_SITE_KEY" .> (k -> effect (blank k))
+pub fn site_key ()
+  k = os/env "TURNSTILE_SITE_KEY"
+  blank k
 
-# Whether a person sent the form `f`, as an effect of true or false.
+# Whether a person sent the form `f`.
 pub fn verified req f
-  os/env "TURNSTILE_SECRET_KEY" .> (secret -> checked req f (blank secret))
+  secret = os/env "TURNSTILE_SECRET_KEY"
+  checked req f (blank secret)
 
 fn checked _ _ ""
-  effect true
+  true
 
 fn checked req f secret
   token = web/value f "cf-turnstile-response"
-  return effect false if token == ""
+  return false if token == ""
   sent = "secret={coded secret}&response={coded token}&remoteip={web/peer req}"
-  os/env "TURNSTILE_VERIFY" .> (to -> asked (blank to) sent)
+  to = os/env "TURNSTILE_VERIFY"
+  asked (blank to) sent
 
 # Cloudflare's answer is JSON whose `success` says whether a person sent the
 # form. The answer is read as text, since only that field matters.
@@ -49,10 +53,12 @@ fn asked to body
 siteverify = "/turnstile/v0/siteverify"
 
 fn over_tls host path body
-  net/dial_tls host 443 .> (c -> posted c host path body)
+  c = net/dial_tls host 443
+  posted c host path body
 
 fn in_clear host port path body
-  net/dial host port .> (c -> posted c host path body)
+  c = net/dial host port
+  posted c host path body
 
 fn posted f:net/failure _ _ _
   unasked f
@@ -66,9 +72,10 @@ fn posted c host path body
     "connection: close"
   ]
   head = "{text/join lines "\r\n"}\r\n\r\n"
-  net/write c "{head}{body}"
-    .> (w -> answer_on w c)
-    .> (raw -> net/close_conn c .> (_ -> judged raw))
+  w = net/write c "{head}{body}"
+  raw = answer_on w c
+  net/close_conn c
+  judged raw
 
 fn answer_on f:net/failure _
   f
@@ -80,12 +87,13 @@ fn judged f:net/failure
   unasked f
 
 fn judged raw
-  effect (succeeded? raw)
+  succeeded? raw
 
 # A visitor nobody could vouch for is not let in, and the reason goes to
 # standard error for whoever runs the app.
 fn unasked f
-  io/write_err "senro: the bot check could not be asked: {f}\n" .> (_ -> false)
+  io/write_err "senro: the bot check could not be asked: {f}\n"
+  false
 
 fn succeeded? raw
   squeezed = text/replace raw " " ""

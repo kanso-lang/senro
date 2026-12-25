@@ -7,19 +7,21 @@ import "std/text"
 # checks.kso, whether a person sent each: one with the token a person's
 # widget made, one with a token the check refuses, and one with none.
 pub fn index _ _
-  sent "cf-turnstile-response=person"
-    .> (a -> sent "cf-turnstile-response=robot" .> (b -> effect [a b]))
-    .> (xs -> sent "" .> (c -> said (push xs c)))
+  a = sent "cf-turnstile-response=person"
+  b = sent "cf-turnstile-response=robot"
+  xs = [a b]
+  c = sent ""
+  said (push xs c)
 
 fn sent body
   kind = "content-type: application/x-www-form-urlencoded"
   head = "POST /door HTTP/1.1\r\nhost: localhost\r\n{kind}"
   size = "content-length: {length (text/bytes body)}"
-  step/heard 24426 "{head}\r\n{size}\r\n\r\n{body}"
-    .> (raw -> effect (heard raw))
+  raw = step/heard 24426 "{head}\r\n{size}\r\n\r\n{body}"
+  heard raw
 
 fn said answers
-  effect (http/text_page (text/join (list/to_list answers) "\n"))
+  http/text_page (text/join (list/to_list answers) "\n")
 
 fn heard raw
   parts = text/split raw "\r\n\r\n"

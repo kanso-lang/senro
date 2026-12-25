@@ -15,10 +15,11 @@ import "std/time"
 pub without_sign_in = ["edit" "update"]
 
 pub fn edit req db id
-  held req db id .> (good -> offered req id good)
+  good = held req db id
+  offered req id good
 
 fn offered req id true
-  effect (shown req id)
+  shown req id
 
 fn offered _ _ false
   to_sign_in stale
@@ -31,15 +32,16 @@ stale = "That link has expired or was used."
 # Unlocking clears the lock and the run of wrong passwords, which also
 # retires the link: it was bound to the moment of the lock.
 pub fn update req db id
-  held req db id .> (good -> opened db id good)
+  good = held req db id
+  opened db id good
 
 fn opened _ _ false
   to_sign_in stale
 
 fn opened db token true
   id = id_text (tokens/id_of token)
-  user/update (models/as_app db) id { "failures":"0" "locked":"" }
-    .> (w -> web/then w (_ -> to_sign_in unlocked_notice))
+  w = user/update (models/as_app db) id { "failures":"0" "locked":"" }
+  web/then w (_ -> to_sign_in unlocked_notice)
 
 fn opened _ _ f:web/refused
   f
@@ -49,7 +51,9 @@ unlocked_notice = "Your account is unlocked. Sign in."
 # Whether `token` is good now for the account it names.
 fn held req db token
   id = id_text (tokens/id_of token)
-  user/find db id .> (u -> time/now .> (t -> effect (standing req token u t)))
+  u = user/find db id
+  t = time/now ()
+  standing req token u t
 
 fn standing _ _ _:web/absent _
   false
@@ -72,4 +76,4 @@ fn shown req id
 
 # Back to the sign-in page, carrying `notice`.
 fn to_sign_in notice
-  effect (web/redirect (routes/path_to "session/new") notice)
+  web/redirect (routes/path_to "session/new") notice

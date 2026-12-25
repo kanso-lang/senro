@@ -8,4 +8,4 @@ pub secret = "the spec's secret"
 # Whoever asks is signed in as the viewer their request names.
 pub fn create req _
   s = web/session req
-  effect (web/signed_in req (http/text_page "signed in") s req.body "")
+  web/signed_in req (http/text_page "signed in") s req.body ""

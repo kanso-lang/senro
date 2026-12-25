@@ -21,12 +21,12 @@ import "std/text"
 #   ]
 #
 #   fn listed v
-#     visit/post v "/notes" { "title":"milk" }
-#       .> (v -> visit/followed v)
-#       .> (v -> effect (expect v.body . to (contain "milk")))
+#     sent = visit/post v "/notes" { "title":"milk" }
+#     page = visit/followed sent
+#     expect page.body . to (contain "milk")
 #
 # `signed` and `connected` are the names the app's entry binds: the routes
-# it serves and the effect that opens its database. `kanso test` lends a
+# it serves and the function that opens its database. `kanso test` lends a
 # test file beside `main.kso` both. `within` is the hook for `std/spec`'s
 # `around`, as a Rails test's transaction is set up around each example:
 # every example gets a visit of its own, in a transaction of its own.
@@ -50,21 +50,25 @@ pub fn within routes connect
   (_ rest -> to routes connect rest)
 
 pub fn to routes connect steps
-  connect .> (db -> begun routes steps db)
+  db = connect ()
+  begun routes steps db
 
 fn begun _ _ f:pg/failure
   f
 
 fn begun routes steps db
-  pg/run db "begin" .> (r -> rolled_back routes db steps r)
+  r = pg/run db "begin"
+  rolled_back routes db steps r
 
 fn rolled_back _ _ _ f:pg/failure
   f
 
 fn rolled_back routes db steps _
-  steps (visit routes db {} 0 [] "")
-    .> (answer -> pg/run db "rollback" .> (r -> undone r answer))
-    .> (answer -> pg/close db .> (_ -> answer))
+  answer = steps (visit routes db {} 0 [] "")
+  r = pg/run db "rollback"
+  answer2 = undone r answer
+  pg/close db
+  answer2
 
 fn undone f:pg/failure _
   f
@@ -103,7 +107,7 @@ pub fn followed v
   onward v (location v)
 
 fn onward v ""
-  effect v
+  v
 
 fn onward v path
   get v path
@@ -146,7 +150,8 @@ fn asked v method path lines body
   head = list/concat ["{method} {path} HTTP/1.1" "host: localhost"] lines
   all = list/concat head (with_cookies [sized] held)
   raw = "{text/join all "\r\n"}\r\n\r\n{body}"
-  web/ask v.routes raw v.db .> (r -> effect (answered v r))
+  r = web/ask v.routes raw v.db
+  answered v r
 
 fn crumb v
   (name -> "{name}={v.cookies[name]}")

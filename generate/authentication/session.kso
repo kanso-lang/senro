@@ -51,7 +51,7 @@ pub locked_minutes = 60
 # changes it, so a password reset signs out every session made before it.
 # The session names its account by id, which never changes, so a new
 # address leaves the sign-in standing (kanso#2523).
-pub signed_against = (db id -> user/find db id .> kept_of)
+pub signed_against = (db id -> kept_of (user/find db id))
 
 fn kept_of f:web/refused
   f
@@ -75,15 +75,17 @@ pub fn create req db
   return keyed req db f if web/value f "passkey_id" != ""
   email = text/lowercase (text/trim (web/value f "email"))
   password = web/value f "password"
-  user/find_by db "email" email
-    .> (u -> held u)
-    .> (a -> web/then a (h -> timed req db email h password))
+  u = user/find_by db "email" email
+  a = held u
+  web/then a (h -> timed req db email h password)
 
 fn timed req db email a password
-  time/now .> (t -> entered req db email a password t)
+  t = time/now ()
+  entered req db email a password t
 
 fn held none
-  passwords/stand_in .> (d -> effect (holder "" "" d "" "" "" true))
+  d = passwords/stand_in ()
+  holder "" "" d "" "" "" true
 
 fn held f:web/refused
   f
@@ -92,7 +94,7 @@ fn held u
   at = u.current_sign_in_at
   from = u.current_sign_in_ip
   ready = u.confirmed != ""
-  effect (holder "{u.id}" u.email u.digest u.locked at from ready)
+  holder "{u.id}" u.email u.digest u.locked at from ready
 
 # What a sign-in comes to is `accounts`' to decide: the password checked,
 # the lock kept, and a right password counted and stamped. A locked account
@@ -101,8 +103,8 @@ fn held u
 # password for an address not yet confirmed sends the confirmation again.
 fn entered req db email a password t
   model = user/user_model
-  accounts/attempt req db model a password locks_after locked_minutes t
-    .> (v -> answered req db email a v)
+  v = accounts/attempt req db model a password locks_after locked_minutes t
+  answered req db email a v
 
 fn answered _ _ _ _ f:web/refused
   f
@@ -112,9 +114,9 @@ fn answered req db email a v
   return unconfirmed req db email a if v.outcome == "inactive"
   return shut req email if v.outcome == "locked"
   return refused req email if v.stamp == ""
-  account_mailer/unlock req db a.id a.email v.stamp
-    .> (m -> mail/told_of "no unlock mail" m)
-    .> (_ -> refused req email)
+  m = account_mailer/unlock req db a.id a.email v.stamp
+  mail/told_of "no unlock mail" m
+  refused req email
 
 fn shut req email
   told = "This account is locked. Follow the link we mailed to unlock it."
@@ -123,7 +125,7 @@ fn shut req email
 fn unconfirmed req db email a
   first = "Confirm your address first. We have sent the link again."
   unconfirmed_job/mailed req db a.id a.email
-    .> (_ -> opened req email (put {} (field_of req) first) 403)
+  opened req email (put {} (field_of req) first) 403
 
 # Where a problem with a sign-in shows: under the password, or, on the
 # passkey form, under its button.
@@ -136,8 +138,8 @@ fn field_of req
 # the lock that wrong passwords run up; its account must still be
 # confirmed.
 fn keyed req db f
-  credential/find_by db "key_id" (web/value f "passkey_id")
-    .> (row -> stored req db f row)
+  row = credential/find_by db "key_id" (web/value f "passkey_id")
+  stored req db f row
 
 fn stored req _ _ none
   unknown = "That passkey is not one this app knows."
@@ -154,18 +156,18 @@ fn stored req db f row
   client = field_bytes f "passkey_client"
   data = field_bytes f "passkey_data"
   signature = field_bytes f "passkey_signature"
-  passkeys/expected_for req asked
-    .> (want -> effect (passkeys/asserted want key client data signature))
-    .> (n -> counted req db row n)
+  want = passkeys/expected_for req asked
+  n = passkeys/asserted want key client data signature
+  counted req db row n
 
 fn counted req _ _ r:passkeys/refusal
   told = { "passkey":"That passkey could not be used: {r.reason}." }
   opened req "" told 422
 
 fn counted req db row n
-  credential/update (models/as_app db) row.id { "counter":"{n}" }
-    .> (w -> web/then w (_ -> user/find db row.user_id))
-    .> (u -> keyed_in req db u)
+  w = credential/update (models/as_app db) row.id { "counter":"{n}" }
+  u = web/then w (_ -> user/find db row.user_id)
+  keyed_in req db u
 
 fn keyed_in req _ _:web/absent
   opened req "" { "passkey":"That passkey's account is gone." } 422
@@ -196,7 +198,7 @@ fn signed req a
   s = web/session req
   back = web/return_to req (routes/path_to "home/index")
   home = web/redirect back "Signed in."
-  effect (web/signed_in req home (delete s "return_to") a.id a.digest)
+  web/signed_in req home (delete s "return_to") a.id a.digest
 
 fn refused req email
   wrong = { "password":"That address and password do not match." }
@@ -210,7 +212,7 @@ pub fn over_limit req
 pub fn destroy req _
   s = web/signed_out (web/session req)
   r = web/redirect (routes/path_to "session/new") "Signed out."
-  effect (web/kept req r s)
+  web/kept req r s
 
 # The sign-in form shows the address as typed, the problem if any, and the
 # notice the request carries. Each showing makes a new challenge for a
@@ -219,7 +221,8 @@ pub fn destroy req _
 fn opened req email problems code
   asked_for = web/value (web/query req) "with" == "password"
   pw = asked_for or problems["password"] != none
-  passkeys/challenge .> (c -> effect (offered req email problems code c pw))
+  c = passkeys/challenge ()
+  offered req email problems code c pw
 
 fn offered req email problems code c pw
   notice = web/notice req

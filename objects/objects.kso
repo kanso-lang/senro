@@ -48,12 +48,14 @@ pub fn presigned s method key at expires
 
 # A URL for `key` that lets its holder read it for `seconds` from now.
 pub fn readable s key seconds
-  time/now .> (t -> effect (presigned s "GET" key (amz_date t) seconds))
+  t = time/now ()
+  presigned s "GET" key (amz_date t) seconds
 
 # `body` kept under `key`, with `headers` such as its content type, which the
 # store keeps and answers with. It answers `done`, or `unstored`.
 pub fn upload s key headers body
-  time/now .> (t -> uploaded s key headers body (amz_date t))
+  t = time/now ()
+  uploaded s key headers body (amz_date t)
 
 fn uploaded s key headers body at
   url = presigned s "PUT" key at 300
@@ -61,17 +63,19 @@ fn uploaded s key headers body at
   sized = list/concat headers ["content-length: {size_of body}"]
   lines = list/concat ["PUT {target} HTTP/1.1" "host: {s.host}"] sized
   head = "{text/join (list/concat lines ["connection: close"]) "\r\n"}\r\n\r\n"
-  dialed s .> (c -> sent c head body)
+  c = dialed s
+  sent c head body
 
 # A store the network keeps the app from has kept nothing.
 fn sent f:net/failure _ _
   unstored "{f}"
 
 fn sent c head body
-  net/write c head
-    .> (w -> then w (_ -> net/write c body))
-    .> (w -> then w (_ -> net/read c))
-    .> (raw -> net/close_conn c .> (_ -> answered raw))
+  w = net/write c head
+  w2 = then w (_ -> net/write c body)
+  raw = then w2 (_ -> net/read c)
+  net/close_conn c
+  answered raw
 
 fn then f:net/failure _
   f

@@ -23,7 +23,8 @@ type unconfirmed
 pub without_sign_in = ["edit" "update"]
 
 pub fn edit req db id
-  held req db id .> (u -> offered req id u)
+  u = held req db id
+  offered req id u
 
 fn offered _ _ none
   to_sign_in stale
@@ -32,14 +33,15 @@ fn offered _ _ f:web/refused
   f
 
 fn offered req id u
-  effect (shown req id u.email)
+  shown req id u.email
 
 stale = "That link has expired or was used. Sign in to have it sent again."
 
 # Confirming stamps the account with the moment, which also retires the
 # link: it was bound to the column being empty.
 pub fn update req db id
-  held req db id .> (u -> confirmed db u)
+  u = held req db id
+  confirmed db u
 
 fn confirmed _ none
   to_sign_in stale
@@ -49,9 +51,9 @@ fn confirmed _ f:web/refused
 
 fn confirmed db u
   return changed db u if u.changing
-  time/now
-    .> (t -> user/update (models/as_app db) u.id { "confirmed":"{t}" })
-    .> (w -> web/then w (_ -> to_sign_in confirmed_notice))
+  t = time/now ()
+  w = user/update (models/as_app db) u.id { "confirmed":"{t}" }
+  web/then w (_ -> to_sign_in confirmed_notice)
 
 confirmed_notice = "Your address is confirmed. Sign in with it."
 
@@ -59,12 +61,13 @@ confirmed_notice = "Your address is confirmed. Sign in with it."
 # since it was asked for. Sessions name the account by id, so every
 # sign-in stands (kanso#2523).
 fn changed db u
-  user/find_by db "email" u.email .> (other -> moved db u other)
+  other = user/find_by db "email" u.email
+  moved db u other
 
 fn moved db u none
   changes = { "email":u.email "unconfirmed_email":"" }
-  user/update (models/as_app db) u.id changes
-    .> (w -> web/then w (_ -> to_sign_in changed_notice))
+  w = user/update (models/as_app db) u.id changes
+  web/then w (_ -> to_sign_in changed_notice)
 
 fn moved _ _ f:web/refused
   f
@@ -81,7 +84,9 @@ changed_notice = "Your address is changed. Sign in with it from now on."
 fn held req db token
   id = id_text (tokens/id_of token)
   confirms = (u t -> checked req token id u t)
-  user/find db id .> (u -> time/now .> (t -> effect (confirms u t)))
+  u = user/find db id
+  t = time/now ()
+  confirms u t
 
 fn checked _ _ _ _:web/absent _
   none
@@ -109,4 +114,4 @@ fn shown req id email
 
 # Back to the sign-in page, carrying `notice`.
 fn to_sign_in notice
-  effect (web/redirect (routes/path_to "session/new") notice)
+  web/redirect (routes/path_to "session/new") notice

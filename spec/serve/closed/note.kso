@@ -1,4 +1,4 @@
 import "std/net/http"
 
 pub fn index _ _
-  effect (http/text_page "a note")
+  http/text_page "a note"

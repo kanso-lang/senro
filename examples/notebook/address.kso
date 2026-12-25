@@ -13,13 +13,15 @@ import "std/text"
 # names (kanso#2523).
 pub fn update req db
   email = text/lowercase (text/trim (web/value (web/input req) "email"))
-  user/find db (web/viewer req) .> (u -> asked req db u email)
+  u = user/find db (web/viewer req)
+  asked req db u email
 
 fn asked _ _ f:web/refused _
   f
 
 fn asked req db u email
-  user/find_by db "email" email .> (held -> checked req db u email held)
+  held = user/find_by db "email" email
+  checked req db u email held
 
 fn checked _ _ _ _ f:web/refused
   f
@@ -30,14 +32,14 @@ fn checked req db u email taken
     (models/rule "email" (email == u.email) "That is the address you have.")
     (models/rule "email" (taken != none) "That address has an account.")
   ]
-  return effect (back found["email"]) if models/problems? found
-  user/update (models/as_app db) "{u.id}" { "unconfirmed_email":email }
-    .> (w -> web/then w (_ -> reconfirming req db u email))
+  return back found["email"] if models/problems? found
+  w = user/update (models/as_app db) "{u.id}" { "unconfirmed_email":email }
+  web/then w (_ -> reconfirming req db u email)
 
 fn reconfirming req db u email
-  account_mailer/reconfirmation req db "{u.id}" email u.email
-    .> (m -> mail/told_of "no reconfirmation mail" m)
-    .> (_ -> effect (back (mailed_to email)))
+  m = account_mailer/reconfirmation req db "{u.id}" email u.email
+  mail/told_of "no reconfirmation mail" m
+  back (mailed_to email)
 
 fn back none
   back ""

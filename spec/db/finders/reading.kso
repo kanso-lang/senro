@@ -6,9 +6,8 @@ import "./post"
 import "std/list"
 
 pub fn post db id
-  models/found "" db post/post_model id
-    .> step/asked
-    .> (p -> said db (titled p))
+  p = step/asked (models/found "" db post/post_model id)
+  said db (titled p)
 
 fn titled _:web/absent
   "no post"
@@ -17,23 +16,23 @@ fn titled p
   "post: {p.title}"
 
 pub fn comments viewer db id
-  models/where viewer db comment/comment_model "post_id" id
-    .> step/asked
-    .> (cs -> said db "as [{viewer}]: {bodies cs}")
+  cs = step/asked (models/where viewer db comment/comment_model "post_id" id)
+  said db "as [{viewer}]: {bodies cs}"
 
 # The same read through the comment model's own finder, as an action makes
 # it: `comment/where db field value`.
 pub fn by_post db id
-  comment/where db "post_id" id
-    .> step/asked
-    .> (cs -> said db "{comment/noun}s on post {id}: {bodies cs}")
+  cs = step/asked (comment/where db "post_id" id)
+  said db "{comment/noun}s on post {id}: {bodies cs}"
 
 fn bodies cs
   list/to_list (list/map cs (c -> c.body))
 
 pub fn unread db
   field = "author_id"
-  models/where "" db comment/comment_model field 1 .> step/told .> (_ -> db)
+  step/told (models/where "" db comment/comment_model field 1)
+  db
 
 fn said db line
-  print line .> (_ -> effect db)
+  print line
+  db

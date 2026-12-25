@@ -7,12 +7,16 @@ import "std/text"
 # sessions from a pool hands the second request the session the first gave
 # back.
 pub fn index _ _
-  pid .> (first -> pid .> (second -> compared first second))
+  first = pid ()
+  second = pid ()
+  compared first second
 
 fn compared first second
-  effect (http/text_page "same session: {first == second}")
+  http/text_page "same session: {first == second}"
 
-pid = step/heard 24403 asking .> (raw -> effect (body raw))
+fn pid ()
+  raw = step/heard 24403 asking
+  body raw
 
 asking = "GET /pid HTTP/1.1\r\nhost: localhost\r\n\r\n"
 

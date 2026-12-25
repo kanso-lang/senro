@@ -17,10 +17,10 @@ fresh = """
   create table senro_rejoined_spec.heard (n int)
 """
 
-pg/connect "127.0.0.1" 54329 "postgres" "postgres" ""
-  .> step/sure
-  .> (db -> pg/run db fresh .> step/sure .> (_ -> pg/close db))
-  .> (_ -> steps/connect)
-  .> (w -> jobs/prepared w)
-  .> step/sure
-  .> (w -> steps/connect .> (db -> steps/worked w db performers))
+db = step/sure (pg/connect "127.0.0.1" 54329 "postgres" "postgres" "")
+step/sure (pg/run db fresh)
+pg/close db
+w = steps/connect ()
+w2 = step/sure (jobs/prepared w)
+db2 = steps/connect ()
+steps/worked w2 db2 performers

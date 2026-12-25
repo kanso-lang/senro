@@ -67,11 +67,11 @@ blank = "text not null default ''"
 # only the holder of the right one learns that it is locked.
 pub fn attempt req db model a password after minutes t
   right = passwords/matches? password a.digest
-  return effect (verdict (shut right) "") if locked? a.locked minutes t
+  return verdict (shut right) "" if locked? a.locked minutes t
   return missed_by db model a after t if not right
-  return effect (verdict "inactive" "") if not a.active
-  arrived req db model a.id a.was_at a.was_ip t
-    .> (r -> web/then r (_ -> verdict "signed" ""))
+  return verdict "inactive" "" if not a.active
+  r = arrived req db model a.id a.was_at a.was_ip t
+  web/then r (_ -> verdict "signed" "")
 
 fn shut true
   "locked"
@@ -82,19 +82,20 @@ fn shut false
 # A wrong password counts against the account, and the one that makes the
 # run `after` long locks it.
 fn missed_by db model a after t
-  return effect (verdict "wrong" "") if a.id == ""
-  missed db model a.id a.locked
-    .> (counted -> locking db model a.id counted after t)
+  return verdict "wrong" "" if a.id == ""
+  counted = missed db model a.id a.locked
+  locking db model a.id counted after t
 
 fn locking _ _ _ _:web/absent _ _
-  effect (verdict "wrong" "")
+  verdict "wrong" ""
 
 fn locking _ _ _ f:web/refused _ _
   f
 
 fn locking db model id counted after t
-  return effect (verdict "wrong" "") if counted.failures != after
-  locked_at db model id t .> (r -> web/then r (stamp -> verdict "wrong" stamp))
+  return verdict "wrong" "" if counted.failures != after
+  r = locked_at db model id t
+  web/then r (stamp -> verdict "wrong" stamp)
 
 # Whether an account locked at `stamp`, the moment in milliseconds as text
 # or "" for one that is open, is still locked at `t`, when a lock lasts
@@ -115,14 +116,14 @@ fn moment n
 # statement that answers, so of several wrong passwords at once exactly one
 # sees the run reach a given length.
 fn missed db model id locked
-  reopened db model id locked
-    .> (r -> web/then r (_ -> again_wrong db model id))
+  r = reopened db model id locked
+  web/then r (_ -> again_wrong db model id)
 
 fn again_wrong db model id
   models/increment (models/as_app db) model id "failures"
 
 fn reopened _ _ _ ""
-  effect ""
+  ""
 
 fn reopened db model id _
   open = { "failures":"0" "locked":"" }
@@ -132,8 +133,8 @@ fn reopened db model id _
 # under, which a link that unlocks it is bound to.
 fn locked_at db model id t
   stamp = "{t}"
-  models/update (models/as_app db) model id { "locked":stamp }
-    .> (r -> web/then r (_ -> stamp))
+  r = models/update (models/as_app db) model id { "locked":stamp }
+  web/then r (_ -> stamp)
 
 # A right password for the account `id`: its run of wrong ones ends, any
 # lock is lifted, and the sign-in is counted and stamped with the app's
@@ -148,8 +149,8 @@ fn arrived req db model id was_at was_ip t
     "last_sign_in_ip":was_ip
     "locked":""
   }
-  models/update (models/as_app db) model id changes
-    .> (r -> web/then r (_ -> tallied db model id))
+  r = models/update (models/as_app db) model id changes
+  web/then r (_ -> tallied db model id)
 
 fn tallied db model id
   models/increment (models/as_app db) model id "sign_in_count"

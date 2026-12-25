@@ -814,7 +814,8 @@ fn app? _
 # that id or the viewer may not see it, as Rails' `find` raises
 # RecordNotFound. An action hands the refusal on and the server answers 404.
 pub fn found viewer db model id
-  read model db id .> (row -> seen_one viewer model row)
+  row = read model db id
+  seen_one viewer model row
 
 fn seen_one _ _ w:web/refused
   w
@@ -834,8 +835,8 @@ pub fn where viewer db model field value
   return stray_column model field if not list/any? cols (c -> c == field)
   names = text/join cols ", "
   from = "from {table_of model["table"]} where {field} = $1 order by id"
-  pg/query db "select {names} {from}" ["{value}"]
-    .> (r -> rows_shown viewer model r)
+  r = pg/query db "select {names} {from}" ["{value}"]
+  rows_shown viewer model r
 
 # The records that the rows of `table` join to `value`, which the session's
 # viewer may see: `mine` is the column of `table` that names one of these
@@ -845,8 +846,8 @@ pub fn reached db model table mine other value
   names = text/join (column_list model["columns"]) ", "
   joined = "select {mine} from {table} where {other} = $1"
   from = "from {table_of model["table"]} where id in ({joined}) order by id"
-  pg/query db "select {names} {from}" ["{value}"]
-    .> (r -> rows_shown (pg/asker db) model r)
+  r = pg/query db "select {names} {from}" ["{value}"]
+  rows_shown (pg/asker db) model r
 
 # The same reads for an action, which holds the session senro handed it and
 # nothing else. The web layer has named whoever is signed in on that session
@@ -879,8 +880,8 @@ pub fn newest db model
 fn sorted db model order
   names = text/join (column_list model["columns"]) ", "
   from = "from {table_of model["table"]} order by {order}"
-  asked = pg/query db "select {names} {from}" []
-  asked .> (r -> rows_shown (pg/asker db) model r)
+  r = pg/query db "select {names} {from}" []
+  rows_shown (pg/asker db) model r
 
 # The records among what a query answered, or what kept it from answering.
 fn rows_shown _ _ f:pg/failure
@@ -900,7 +901,8 @@ fn stray_column model field
 pub fn paged db model number per
   names = text/join (column_list model["columns"]) ", "
   sql = "select {names} from {table_of model["table"]} order by id"
-  paged db sql [] number per .> (p -> effect (seen_page db model p))
+  p = paged db sql [] number per
+  seen_page db model p
 
 fn seen_page _ _ f:pg/failure
   f
@@ -915,8 +917,8 @@ pub fn paged db model field value number per
   return stray_column model field if not list/any? cols (c -> c == field)
   names = text/join cols ", "
   from = "from {table_of model["table"]} where {field} = $1 order by id"
-  paged db "select {names} {from}" ["{value}"] number per
-    .> (p -> effect (seen_page db model p))
+  p = paged db "select {names} {from}" ["{value}"] number per
+  seen_page db model p
 
 # The records whose `field` holds `value`, oldest first, as `where` reads
 # them for the session's viewer.
@@ -926,7 +928,7 @@ pub fn matching db model field value
 # The first record whose `field` holds `value` that the viewer may see, or
 # none: `accounts/find_by db "email" e`, as Rails' `find_by` answers nil.
 pub fn find_by db model field value
-  matching db model field value .> first_of
+  first_of (matching db model field value)
 
 fn first_of f:pg/failure
   f
@@ -944,11 +946,11 @@ pub fn count_of db model field value
   cols = column_list model["columns"]
   return stray_column model field if not list/any? cols (c -> c == field)
   viewer = pg/asker db
-  asked = where viewer db model field value
-  return asked .> sized if policed? model["visible"] viewer
+  asked = (() -> where viewer db model field value)
+  return sized (asked ()) if policed? model["visible"] viewer
   table = table_of model["table"]
   sql = "select count(*) as n from {table} where {field} = $1"
-  pg/query db sql ["{value}"] .> counted_out
+  counted_out (pg/query db sql ["{value}"])
 
 fn sized f:pg/failure
   f
@@ -985,7 +987,7 @@ pub fn counts_by db model field
   viewer = pg/asker db
   return seen_counts db model viewer field if policed? model["visible"] viewer
   grouping = "from {table} where {field} is not null group by {field}"
-  pg/query db "select {field} as key, count(*) as n {grouping}" [] .> by_key
+  by_key (pg/query db "select {field} as key, count(*) as n {grouping}" [])
 
 fn by_key f:pg/failure
   f
@@ -1000,7 +1002,8 @@ fn seen_counts db model viewer field
   names = text/join (column_list model["columns"]) ", "
   table = table_of model["table"]
   sql = "select {names} from {table} where {field} is not null"
-  pg/query db sql [] .> (r -> tallied_by field viewer model r)
+  r = pg/query db sql []
+  tallied_by field viewer model r
 
 fn tallied_by _ _ _ f:pg/failure
   f
@@ -1059,7 +1062,8 @@ pub fn increment db:pg/session model id field
 pub fn incremented viewer db model id field
   cols = column_list model["columns"]
   return stray_column model field if not list/any? cols (c -> c == field)
-  read model db id .> (row -> counted viewer db model field row)
+  row = read model db id
+  counted viewer db model field row
 
 fn counted _ _ _ _ w:web/refused
   w
@@ -1069,8 +1073,8 @@ fn counted viewer db model field row
   return web/denied if not allowed? model["update"] viewer was
   cols = column_list model["columns"]
   table = table_of model["table"]
-  pg/increment_by_id db table cols field "{id_of row}"
-    .> (r -> recounted model r)
+  r = pg/increment_by_id db table cols field "{id_of row}"
+  recounted model r
 
 fn recounted _ f:pg/failure
   f
@@ -1130,7 +1134,8 @@ pub fn paged db sql params number per
   n = length params
   limited = "{sql} limit ${n + 1} offset ${n + 2}"
   asked = list/concat params ["{per + 1}" "{(number - 1) * per}"]
-  pg/query db limited asked .> (r -> paged_out r number per)
+  r = pg/query db limited asked
+  paged_out r number per
 
 fn paged_out f:pg/failure _ _
   f
@@ -1207,7 +1212,8 @@ pub fn created viewer db model fields
   broken = checked_by model["problems"] was
   return web/unfit broken was if problems? broken
   cols = column_list model["columns"]
-  inserted db model cols given .> (r -> kept db model given was r)
+  r = inserted db model cols given
+  kept db model given was r
 
 fn inserted db model cols given
   table = table_of model["table"]
@@ -1219,7 +1225,8 @@ fn kept _ _ _ _ f:pg/failure
 
 fn kept db model given was r
   return stored model r.rows[1] if length r.rows > 0
-  taken db model given given "" .> (t -> refused_for t was)
+  t = taken db model given given ""
+  refused_for t was
 
 # The row that held the value may have gone by the time it is looked for, and
 # then no one field is to blame.
@@ -1250,8 +1257,8 @@ fn taken_among db table indexes row id seen
   last = "id::text <> ${length cols + 1}"
   matched = text/join (list/concat holes [last]) " and "
   sql = "select 1 from {table} where {matched} limit 1"
-  pg/query db sql (list/concat given [id])
-    .> (r -> taken_in db table others row id seen cols r)
+  r = pg/query db sql (list/concat given [id])
+  taken_in db table others row id seen cols r
 
 fn taken_in _ _ _ _ _ _ _ f:pg/failure
   f
@@ -1290,7 +1297,8 @@ pub fn updated _ _ _ none _
   web/absent
 
 pub fn updated viewer db model id changes
-  read model db id .> (row -> update_found viewer db model changes row)
+  row = read model db id
+  update_found viewer db model changes row
 
 fn update_found _ _ _ _ w:web/refused
   w
@@ -1306,8 +1314,8 @@ fn update_found viewer db model asked row
   return web/unfit broken changed if problems? broken
   cols = column_list model["columns"]
   sent = stamped cols changes
-  taken db model changes now "{id_of row}"
-    .> (t -> rewritten db model cols row sent changed t)
+  t = taken db model changes now "{id_of row}"
+  rewritten db model cols row sent changed t
 
 # A change that leaves a unique index's columns holding values another row
 # holds answers `invalid` without writing. The check is a read before the
@@ -1318,8 +1326,8 @@ fn rewritten _ _ _ _ _ _ f:pg/failure
 
 fn rewritten db model cols row sent changed t
   return web/unfit t changed if t != {}
-  pg/update_by_id db (table_of model["table"]) cols "{id_of row}" sent
-    .> (r -> rewrote model changed r)
+  r = pg/update_by_id db (table_of model["table"]) cols "{id_of row}" sent
+  rewrote model changed r
 
 fn rewrote _ _ f:pg/failure
   f
@@ -1350,7 +1358,8 @@ pub fn destroyed _ _ _ none
   web/absent
 
 pub fn destroyed viewer db model id
-  read model db id .> (row -> destroy_found viewer db model row)
+  row = read model db id
+  destroy_found viewer db model row
 
 fn destroy_found _ _ _ w:web/refused
   w
@@ -1359,7 +1368,8 @@ fn destroy_found viewer db model row
   was = row_read model["read"] row
   return web/denied if not allowed? model["destroy"] viewer was
   table = table_of model["table"]
-  pg/delete_by_id db table "{id_of row}" .> (r -> gone_as was r)
+  r = pg/delete_by_id db table "{id_of row}"
+  gone_as was r
 
 fn gone_as _ f:pg/failure
   f
@@ -1373,7 +1383,7 @@ fn gone_as was _
 fn read model db id
   return web/absent if not integer? id
   cols = column_list model["columns"]
-  pg/row_by_id db (table_of model["table"]) cols id .> row_in
+  row_in (pg/row_by_id db (table_of model["table"]) cols id)
 
 fn row_in f:pg/failure
   f
@@ -1484,7 +1494,7 @@ fn making table columns
 # edit matters to a database made afresh from the migrations, which would get
 # the new schema, so the comparison `app/run` makes next is what refuses to
 # serve when the edit changed one (#2509). The session comes back when every
-# migration has run, so `.>` carries it on.
+# migration has run, for the next step to use.
 #
 # Each change does nothing when its work is already done, so a database made
 # before migrations were recorded takes the whole list safely the first time.
@@ -1501,9 +1511,9 @@ fn paired pair
   migration (or_blank pair[1]) (or_blank pair[2])
 
 fn ran db app migrations
-  pg/run db ledger
-    .> (r -> then r (_ -> pg/query db history [app]))
-    .> (r -> pending db app migrations r)
+  r = pg/run db ledger
+  r2 = then r (_ -> pg/query db history [app])
+  pending db app migrations r2
 
 # The next statement of a run, or what kept the last one from being done.
 fn then f:pg/failure _
@@ -1534,8 +1544,8 @@ fn pending _ _ _ f:pg/failure
 fn pending db app migrations r
   before = recorded r.rows
   step = (m -> stepped db app m before[m.version])
-  each = (acc m -> acc .> (told -> then told (_ -> step m)))
-  list/fold migrations (effect db) each
+  each = (acc m -> then acc (_ -> step m))
+  list/fold migrations db each
 
 # A migration kept in a file of its own is recorded under its stamp, with
 # every statement its changes make, and runs in one transaction; a module
@@ -1561,16 +1571,17 @@ fn placed_at n c
   migration "{n}" (statement_of c)
 
 fn stepped db app m none
-  pg/run db "begin; {m.sql}"
-    .> (r -> then r (_ -> pg/query db record [app m.version m.sql]))
-    .> (r -> then r (_ -> pg/run db "commit"))
-    .> (r -> then r (_ -> db))
+  r = pg/run db "begin; {m.sql}"
+  r2 = then r (_ -> pg/query db record [app m.version m.sql])
+  r3 = then r2 (_ -> pg/run db "commit")
+  then r3 (_ -> db)
 
 fn stepped db app m was
   return db if was == m.sql
   changed = "{app}'s migration {m.version} has changed since it ran"
   told = "{changed}, and is not run again:\n  ran: {was}\n  now: {m.sql}"
-  io/write_err "senro: {told}\n" .> (_ -> db)
+  io/write_err "senro: {told}\n"
+  db
 
 record = """
   insert into senro_migrations (app, version, change)
@@ -1626,15 +1637,16 @@ fn to_string d:differs
 # and `int` and `varchar(80)` the way it read them when the real table was
 # made, and the catalog then compares the two column by column: names, types
 # and whether each takes a null. Defaults and constraints are not compared.
-# The session comes back when they agree, so `.>` carries it on to the server;
+# The session comes back when they agree, for the server to use;
 # a difference is a `differs` naming each one, and the app does not start.
 pub fn compared db schema
-  pg/run db (shadows schema)
-    .> (r -> then r (_ -> pg/run db differences))
-    .> (r -> then r (apart -> judged db schema apart))
+  r = pg/run db (shadows schema)
+  r2 = then r (_ -> pg/run db differences)
+  then r2 (apart -> judged db schema apart)
 
 fn judged db schema r
-  pg/run db (unshadowed schema) .> (u -> then u (_ -> verdict db r.rows))
+  u = pg/run db (unshadowed schema)
+  then u (_ -> verdict db r.rows)
 
 shadowed = "senro_expected_"
 

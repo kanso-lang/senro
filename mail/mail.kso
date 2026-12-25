@@ -42,7 +42,8 @@ fn to_string u:unsent
 # either way. An action asks this when its visitor is told the same thing
 # whether or not a letter went, as one that mails a reset link does.
 pub fn told_of what f:failure
-  io/write_err "{what}: {f}\n" .> (_ -> "")
+  io/write_err "{what}: {f}\n"
+  ""
 
 pub fn told_of _ _
   ""
@@ -53,7 +54,8 @@ pub fn told_of _ _
 # It is never read from a request's Host header, which whoever sends the
 # request chooses: a link built from it could carry a token to their site.
 pub fn url_for path
-  os/env "SENRO_URL" .> (u -> effect "{site_of u}{path}")
+  u = os/env "SENRO_URL"
+  "{site_of u}{path}"
 
 fn site_of none
   "http://127.0.0.1:3000"
@@ -66,8 +68,7 @@ fn site_of u
 pub fn composed from to subject body
   message from to subject body
 
-# A description that sends `m` the way `SENRO_MAIL` names, and answers the
-# text it sent:
+# Sends `m` the way `SENRO_MAIL` names, and answers the text it sent:
 #
 #   unset or ""                    written to standard error, for development
 #   dir:<path>                     written to a file of its own under <path>
@@ -81,8 +82,9 @@ pub fn composed from to subject body
 # a server that does not offer STARTTLS rather than send in the clear,
 # because a reset link read off the wire is a sign-in.
 pub fn delivered m
-  os/env "SENRO_MAIL"
-    .> (way -> drawn m .> (t -> then t (whole -> sent_through way whole m)))
+  way = os/env "SENRO_MAIL"
+  t = drawn m
+  then t (whole -> sent_through way whole m)
 
 # Queues `m` on the `mail` queue of the jobs table, so the request that asked
 # for it answers without waiting on the mail server, as Action Mailer's
@@ -91,15 +93,16 @@ pub fn delivered m
 # it is queued.
 pub fn delivered_later db m
   why = refusal m
-  return effect (unsent why) if why != ""
+  return unsent why if why != ""
   fields = { "body":m.body "from":m.from "subject":m.subject "to":m.to }
-  time/now .> (t -> jobs/later db "mail" "deliver" fields t)
+  t = time/now ()
+  jobs/later db "mail" "deliver" fields t
 
 # The mail queued on `db` and not yet sent, newest first. The worker sends
 # each one and deletes it, so inside a test's transaction these are what the
 # test's requests mailed.
 pub fn queued db
-  jobs/queued_on db "mail" .> letters_of
+  letters_of (jobs/queued_on db "mail")
 
 fn letters_of f:pg/failure
   f
@@ -114,7 +117,7 @@ fn letter_of f
 pub performers = { "deliver":deliver }
 
 fn deliver _ f
-  delivered (message_in f) .> sent_or_again
+  sent_or_again (delivered (message_in f))
 
 fn sent_or_again u:unsent
   jobs/try_again u.reason
@@ -128,11 +131,13 @@ fn message_in f
 
 fn drawn m
   why = refusal m
-  return effect (unsent why) if why != ""
-  time/now .> (t -> os/random_bytes 12 .> (b -> stamped m t b))
+  return unsent why if why != ""
+  t = time/now ()
+  b = os/random_bytes 12
+  stamped m t b
 
 fn stamped m t b
-  effect (text_at m t (web/hexed b))
+  text_at m t (web/hexed b)
 
 # The text of `m` as it goes on the wire, dated `t`, in milliseconds since
 # the epoch, with `id` before the `@` of its Message-ID. Lines end in CRLF.
@@ -260,7 +265,8 @@ pub fn sent_through none t m
   sent_through "" t m
 
 pub fn sent_through "" t _
-  io/write_err (text/replace t "\r\n" "\n") .> (_ -> effect t)
+  io/write_err (text/replace t "\r\n" "\n")
+  t
 
 pub fn sent_through way t m
   return filed (after way 5) t if text/starts_with? way "dir:"
@@ -269,10 +275,10 @@ pub fn sent_through way t m
 # One file to a message, numbered after those already there, so a spec or a
 # developer reads them in the order they were sent.
 fn filed dir t
-  os/make_dir dir
-    .> (w -> then w (_ -> os/list_dir dir))
-    .> (r -> then r (names -> numbered dir names t))
-    .> (w -> then w (_ -> t))
+  w = os/make_dir dir
+  r = then w (_ -> os/list_dir dir)
+  w2 = then r (names -> numbered dir names t)
+  then w2 (_ -> t)
 
 fn numbered dir names t
   os/write_file "{dir}/{length names + 1}.eml" t
@@ -320,13 +326,14 @@ fn default_port _
   587
 
 fn spoken_to none _ _
-  effect (unsent "SENRO_MAIL names no way to send mail; see mail/mail.kso")
+  unsent "SENRO_MAIL names no way to send mail; see mail/mail.kso"
 
 fn spoken_to (server _ _ _ _ none) _ _
-  effect (unsent "SENRO_MAIL names a port that is not a number")
+  unsent "SENRO_MAIL names a port that is not a number"
 
 fn spoken_to srv t m
-  dialed srv .> (c -> then c (open -> conversed open srv t m))
+  c = dialed srv
+  then c (open -> conversed open srv t m)
 
 fn dialed (server "smtps" _ _ host port)
   net/dial_tls host port
@@ -335,38 +342,41 @@ fn dialed (server _ _ _ host port)
   net/dial host port
 
 fn conversed c srv t m
-  heard c 220 "the greeting"
-    .> (r -> then r (_ -> greeted c srv m))
-    .> (tls -> then tls (to -> envelope to srv t m))
-    .> (answer -> hung_up c answer)
+  r = heard c 220 "the greeting"
+  tls = then r (_ -> greeted c srv m)
+  answer = then tls (to -> envelope to srv t m)
+  hung_up c answer
 
 # A conversation that went wrong leaves the connection open.
 fn hung_up c u:unsent
-  net/close_conn c .> (_ -> u)
+  net/close_conn c
+  u
 
 fn hung_up _ answer
   answer
 
 # The EHLO names the sender's domain, as a host that sends for one app does.
 fn greeted c srv m
-  said c "EHLO {domain_of m.from}" 250 "EHLO"
-    .> (r -> then r (offers -> secured c srv m offers))
+  r = said c "EHLO {domain_of m.from}" 250 "EHLO"
+  then r (offers -> secured c srv m offers)
 
 # Over `smtp://`, STARTTLS and a second EHLO before anything else is said.
 fn secured c srv m offers
-  return effect c if srv.scheme != "smtp"
+  return c if srv.scheme != "smtp"
   return cleartext c srv if not offered? offers "STARTTLS"
-  said c "STARTTLS" 220 "STARTTLS"
-    .> (r -> then r (_ -> net/secured c srv.host))
-    .> (tls -> then tls (to -> again to m))
+  r = said c "STARTTLS" 220 "STARTTLS"
+  tls = then r (_ -> net/secured c srv.host)
+  then tls (to -> again to m)
 
 fn again tls m
-  said tls "EHLO {domain_of m.from}" 250 "EHLO" .> (r -> then r (_ -> tls))
+  r = said tls "EHLO {domain_of m.from}" 250 "EHLO"
+  then r (_ -> tls)
 
 fn cleartext c srv
   plain = "smtp:// sends only through TLS"
   why = "the mail server at {srv.host} offers no STARTTLS, and {plain}"
-  said c "QUIT" 221 "QUIT" .> (r -> then r (_ -> unsent why))
+  r = said c "QUIT" 221 "QUIT"
+  then r (_ -> unsent why)
 
 fn offered? r word
   lines = text/split r "\r\n"
@@ -389,18 +399,18 @@ fn held s
 fn envelope c srv t m
   sender = "MAIL FROM:<{address_of m.from}>"
   recipient = "RCPT TO:<{address_of m.to}>"
-  signed_on c srv
-    .> (r -> then r (_ -> said c sender 250 "the sender"))
-    .> (r -> then r (_ -> said c recipient 250 "the recipient"))
-    .> (r -> then r (_ -> said c "DATA" 354 "DATA"))
-    .> (r -> then r (_ -> net/write c "{stuffed t}.\r\n"))
-    .> (r -> then r (_ -> heard c 250 "the message"))
-    .> (r -> then r (_ -> said c "QUIT" 221 "QUIT"))
-    .> (r -> then r (_ -> net/close_conn c))
-    .> (r -> then r (_ -> t))
+  r = signed_on c srv
+  r2 = then r (_ -> said c sender 250 "the sender")
+  r3 = then r2 (_ -> said c recipient 250 "the recipient")
+  r4 = then r3 (_ -> said c "DATA" 354 "DATA")
+  r5 = then r4 (_ -> net/write c "{stuffed t}.\r\n")
+  r6 = then r5 (_ -> heard c 250 "the message")
+  r7 = then r6 (_ -> said c "QUIT" 221 "QUIT")
+  r8 = then r7 (_ -> net/close_conn c)
+  then r8 (_ -> t)
 
 fn signed_on c srv
-  return effect "" if srv.user == ""
+  return "" if srv.user == ""
   nul = text/from_code 0
   plain = text/bytes "{nul}{srv.user}{nul}{srv.password}"
   said c "AUTH PLAIN {base64/encode plain}" 235 "the sign-in"
@@ -415,16 +425,19 @@ fn dotted l
   if (text/starts_with? l ".") ".{l}" l
 
 fn said c line code step
-  net/write c "{line}\r\n" .> (w -> then w (_ -> heard c code step))
+  w = net/write c "{line}\r\n"
+  then w (_ -> heard c code step)
 
 # A reply, read whole: its lines run until one whose fourth character is a
 # space, since RFC 5321 marks every line but the last with a hyphen there.
 fn heard c code step
-  reply c "" .> (r -> then r (whole -> answered whole code step))
+  r = reply c ""
+  then r (whole -> answered whole code step)
 
 fn reply c had
-  return effect had if whole? had
-  net/read c .> (more -> grown c had more)
+  return had if whole? had
+  more = net/read c
+  grown c had more
 
 fn grown _ _ ""
   unsent "the mail server closed the connection"

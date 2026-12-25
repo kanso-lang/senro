@@ -15,13 +15,14 @@ import "std/time"
 pub without_sign_in = ["edit" "update"]
 
 pub fn edit req db id
-  held req db id .> (good -> offered req id good)
+  good = held req db id
+  offered req id good
 
 fn offered req id true
-  effect (shown req id)
+  shown req id
 
 fn offered _ _ false
-  effect (web/redirect (routes/path_to "home/index") stale)
+  web/redirect (routes/path_to "home/index") stale
 
 fn offered _ _ f:web/refused
   f
@@ -31,15 +32,16 @@ stale = "That link has expired or was used."
 # Unlocking clears the lock and the count of wrong passwords, which also
 # retires the link: it was bound to the moment of the lock.
 pub fn update req db id
-  held req db id .> (good -> opened req db id good)
+  good = held req db id
+  opened req db id good
 
 fn opened _ _ _ false
-  effect (web/redirect (routes/path_to "home/index") stale)
+  web/redirect (routes/path_to "home/index") stale
 
 fn opened _ db token true
   id = id_text (tokens/id_of token)
-  account/update (models/as_app db) id { "failures":"0" "locked":"" }
-    .> (w -> web/then w (_ -> web/redirect home unlocked_notice))
+  w = account/update (models/as_app db) id { "failures":"0" "locked":"" }
+  web/then w (_ -> web/redirect home unlocked_notice)
 
 fn opened _ _ _ f:web/refused
   f
@@ -49,8 +51,9 @@ unlocked_notice = "Your account is unlocked. Sign in."
 # Whether `token` is good now for the account it names.
 fn held req db token
   id = id_text (tokens/id_of token)
-  account/find db id
-    .> (a -> time/now .> (t -> effect (standing req token a t)))
+  a = account/find db id
+  t = time/now ()
+  standing req token a t
 
 fn standing _ _ _:web/absent _
   false

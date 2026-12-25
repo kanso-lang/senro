@@ -1,4 +1,4 @@
 import "./views"
 
 pub fn index req _
-  effect (views/answer req 200 "About" views/about)
+  views/answer req 200 "About" views/about

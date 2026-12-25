@@ -8,12 +8,11 @@ import "std/text"
 # three are let in; the fourth, who never knocked before, is turned away by
 # the limit they share.
 pub fn index _ _
-  two = (a -> knocked "203.0.113.2" .> (b -> effect [a b]))
-  first = knocked "203.0.113.1" .> two
-  first .> (xs -> knocked "203.0.113.3" .> (c -> fourth (push xs c)))
-
-fn fourth xs
-  knocked "203.0.113.4" .> (d -> said (push xs d))
+  a = knocked "203.0.113.1"
+  b = knocked "203.0.113.2"
+  c = knocked "203.0.113.3"
+  d = knocked "203.0.113.4"
+  said [a b c d]
 
 fn knocked who
   claimed = "x-forwarded-for: 10.9.9.9, {who}"
@@ -22,7 +21,7 @@ fn knocked who
 
 fn said answers
   lines = text/join (list/to_list (list/map answers heard)) "\n"
-  effect (http/text_page lines)
+  http/text_page lines
 
 fn heard raw
   "{status raw}: {body raw}"

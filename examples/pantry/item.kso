@@ -19,7 +19,8 @@ pub fn destroy? _ _
 # The staples the shelf holds fewer of than `meals`, by name. The planner asks
 # for them as `item/short meals`, and this body runs only on the server.
 pub fn short _ db meals
-  where db "staple" true .> (items -> effect (under items meals))
+  items = where db "staple" true
+  under items meals
 
 fn under f:web/refused _
   f

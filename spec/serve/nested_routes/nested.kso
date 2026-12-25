@@ -17,12 +17,13 @@ pub fn index _ _
     "GET /posts/three/comments"
     "GET /posts/3/comments/4/edit"
   ]
-  list/fold asks (effect []) (acc a -> acc .> (got -> asked a got))
-    .> (answers -> effect (http/text_page (text/join answers "\n")))
+  answers = list/fold asks [] (acc a -> asked a acc)
+  http/text_page (text/join answers "\n")
 
 fn asked a got
   head = "{a} HTTP/1.1\r\nhost: localhost\r\ncontent-length: 0\r\n\r\n"
-  step/heard 24408 head .> (raw -> effect (push got "{a}: {heard raw}"))
+  raw = step/heard 24408 head
+  push got "{a}: {heard raw}"
 
 fn heard raw
   status = (text/split raw "\r\n")[1]

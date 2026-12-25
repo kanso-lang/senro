@@ -3,14 +3,13 @@ import "../../../pg"
 import "../../step"
 
 # A session in the spec's schema, as the worker opens each of its own.
-pub connect = pg/connect "127.0.0.1" 54329 "postgres" "postgres" ""
-  .> step/sure
-  .> placed
+pub fn connect ()
+  db = pg/connect "127.0.0.1" 54329 "postgres" "postgres" ""
+  placed (step/sure db)
 
 fn placed db
-  pg/run db "set search_path to senro_rejoined_spec"
-    .> step/sure
-    .> (_ -> effect db)
+  step/sure (pg/run db "set search_path to senro_rejoined_spec")
+  db
 
 ended = """
   select count(pg_terminate_backend(pid)) from pg_stat_activity
@@ -18,18 +17,21 @@ ended = """
 """
 
 fn queued w n
-  jobs/perform_later w "note" { "n":n } .> step/sure .> (_ -> effect w)
+  step/sure (jobs/perform_later w "note" { "n":n })
+  w
 
 fn turns _ db 0
-  effect db
+  db
 
 fn turns p db n
   q = jobs/default_queue
-  jobs/turned connect db q p .> (d -> turns p d (n - 1))
+  d = jobs/turned connect db q p
+  turns p d (n - 1)
 
 fn heard w n
   asked = "select count(*) as c from heard where n = $1::int"
-  pg/query w asked ["{n}"] .> step/sure .> (r -> said n "{counted r.rows}")
+  r = step/sure (pg/query w asked ["{n}"])
+  said n "{counted r.rows}"
 
 fn counted rows
   return "0" if length rows < 1
@@ -44,7 +46,10 @@ fn said n _
 # The steps, with `w` the spec's own session and `db` the worker's.
 pub fn worked w db p
   queued w "1"
-    .> (_ -> turns p db 1)
-    .> (d -> heard w 1 .> (_ -> step/ran w [ended]) .> (_ -> effect d))
-    .> (d -> queued w "2" .> (_ -> turns p d 2))
-    .> (_ -> heard w 2)
+  d = turns p db 1
+  heard w 1
+  step/ran w [ended]
+  d2 = d
+  queued w "2"
+  turns p d2 2
+  heard w 2

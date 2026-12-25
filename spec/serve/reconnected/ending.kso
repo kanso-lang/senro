@@ -5,13 +5,15 @@ import "std/net/http"
 # side, as a restart of Postgres would, the session lent to this request
 # among them. It asks over a connection of its own, which it closes after.
 pub fn index _ _
-  pg/connect "127.0.0.1" 54329 "postgres" "postgres" "" .> ending
+  ending (pg/connect "127.0.0.1" 54329 "postgres" "postgres" "")
 
 fn ending f:pg/failure
   f
 
 fn ending other
-  pg/query other ended [] .> (r -> pg/close other .> (_ -> closed r))
+  r = pg/query other ended []
+  pg/close other
+  closed r
 
 fn closed f:pg/failure
   f

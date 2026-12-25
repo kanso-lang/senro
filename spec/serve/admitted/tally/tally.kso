@@ -3,7 +3,7 @@
 # asks. `noted` also takes the event's value, which the page posts beside
 # the state.
 pub fn raised viewer _
-  effect "raised by {viewer}"
+  "raised by {viewer}"
 
 pub fn noted viewer value _
-  effect "{value}, noted by {viewer}"
+  "{value}, noted by {viewer}"

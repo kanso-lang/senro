@@ -63,7 +63,8 @@ pub fn expecting asked origin rp_id
 # name and not an address, so an app tried on its own machine is visited
 # at localhost.
 pub fn expected_for req asked
-  os/env "SENRO_URL" .> (u -> effect (at_origin (origin_of u req) asked))
+  u = os/env "SENRO_URL"
+  at_origin (origin_of u req) asked
 
 fn origin_of none req
   host = web/request_header req "host"
@@ -99,8 +100,9 @@ pub fn kept id x y counter
   credential id x y counter
 
 # Thirty-two random bytes, base64url, for one ceremony.
-pub challenge = os/random_bytes 32
-  .> (b -> effect (url_spelled (list/to_list b)))
+pub fn challenge ()
+  b = os/random_bytes 32
+  url_spelled (list/to_list b)
 
 # The credential a registration made, given the bytes the browser sent: the
 # client data JSON and the attestation object.

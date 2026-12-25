@@ -54,50 +54,60 @@ pub fn told _
 
 # The session `db` once `statements` have run on it, each of them surely.
 pub fn ran db statements
-  list/fold statements (sure db) (acc s -> acc .> (to -> run_on to s))
+  list/fold statements (sure db) (acc s -> run_on acc s)
 
 # The rows `statement` answers, printed; the session is handed on.
 pub fn rows db statement
-  pg/query db statement [] .> sure .> (r -> print r.rows) .> (_ -> db)
+  r = sure (pg/query db statement [])
+  print r.rows
+  db
 
 fn run_on db s
-  pg/run db s .> sure .> (_ -> db)
+  sure (pg/run db s)
+  db
 
 # What a server on `port` of this machine answers `request` with, on a
 # connection of its own.
 pub fn heard port request
-  net/dial "127.0.0.1" port .> sure .> (c -> answered c request)
+  c = sure (net/dial "127.0.0.1" port)
+  answered c request
 
 fn answered c request
-  net/write c request
-    .> sure
-    .> (_ -> net/read c)
-    .> sure
-    .> (raw -> net/close_conn c .> (_ -> raw))
+  sure (net/write c request)
+  raw = sure (net/read c)
+  net/close_conn c
+  raw
 
 # The whole answer to a request written in parts a moment apart, as a
 # browser sends a head and then its body, read as bytes until the server
 # closes the connection.
 pub fn heard_whole port parts
-  net/dial "127.0.0.1" port .> sure .> (c -> parted c parts)
+  c = sure (net/dial "127.0.0.1" port)
+  parted c parts
 
 fn parted c parts
-  list/fold parts (effect 0) (acc p -> acc .> (_ -> written c p))
-    .> (_ -> rest c)
+  list/each parts (p -> written c p)
+  rest c
 
 # What is left to read on `c`, as bytes, until the server closes it.
 pub fn rest c
   gathered c (bytes [])
 
 fn written c part
-  net/write c part .> sure .> (_ -> time/sleep 300)
+  sure (net/write c part)
+  time/sleep 300
 
 fn gathered c had
-  net/read_bytes c .> sure .> (more -> gathered_more c had more)
+  more = sure (net/read_bytes c)
+  gathered_more c had more
 
 fn gathered_more c had more
-  return net/close_conn c .> (_ -> had) if length more == 0
+  return ended c had if length more == 0
   gathered c (list/concat had more)
+
+fn ended c had
+  net/close_conn c
+  had
 
 # The bytes these codes are, for a spec that writes its codes out: each is
 # from 0 to 255, so there are always bytes.
@@ -111,4 +121,5 @@ fn present bs
   bs
 
 fn stopped why
-  io/write "stopped: {why}\n" .> (_ -> os/exit 1)
+  io/write "stopped: {why}\n"
+  os/exit 1

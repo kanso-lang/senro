@@ -44,14 +44,15 @@ test_signing_in = describe "signing in" [
 ]
 
 fn turned_back v
-  visit/get v "/" .> (v -> effect (expect (visit/location v) . to (equal door)))
+  v2 = visit/get v "/"
+  expect (visit/location v2) . to (equal door)
 
 # The sign-up form's hidden field, filled as a program fills every field:
 # no account is made, so nothing is mailed.
 fn trapped v
-  visit/post v "/registration" { "email":address "website":"spam.example" }
-    .> (v -> visit/mailed v)
-    .> (letters -> web/then letters unwritten)
+  v2 = visit/post v "/registration" { "email":address "website":"spam.example" }
+  letters = visit/mailed v2
+  web/then letters unwritten
 
 fn unwritten letters
   expect (length letters) . to (equal 0)
@@ -59,15 +60,16 @@ fn unwritten letters
 # An account nobody confirms is removed by the job its sign-up queued for a
 # day later, and the address can make an account again.
 fn lapsed v
-  signed_up v address
-    .> (m -> begun_again m.visit)
-    .> (status -> effect (expect status . to (equal 200)))
+  m = signed_up v address
+  status = begun_again m.visit
+  expect status . to (equal 200)
 
 # Its passkeys go with it: it held one, and the address is free again.
 fn lapsed_keyed v
-  signed_up v address
-    .> (m -> user/find_by m.visit.db "email" address .> (u -> keyed m.visit u))
-    .> (told -> effect (expect told . to (equal [1 200])))
+  m = signed_up v address
+  u = user/find_by m.visit.db "email" address
+  told = keyed m.visit u
+  expect told . to (equal [1 200])
 
 fn keyed _ none
   "no account holds the address"
@@ -77,42 +79,47 @@ fn keyed _ f:web/refused
 
 fn keyed v u
   key = { "counter":"0" "key_id":"k" "user_id":"{u.id}" "x":"x" "y":"y" }
-  credential/create (models/as_app v.db) key
-    .> (w -> web/then w (_ -> credential/count_of v.db "user_id" u.id))
-    .> (n -> begun_again v .> (status -> effect [n status]))
+  w = credential/create (models/as_app v.db) key
+  n = web/then w (_ -> credential/count_of v.db "user_id" u.id)
+  status = begun_again v
+  [n status]
 
 # What the address is answered when it makes an account a day later.
 fn begun_again v
-  day_out v .> (d -> web/then d registering)
+  d = day_out v
+  web/then d registering
 
 fn registering v
-  visit/post v "/registration" { "email":address } .> (v -> effect v.status)
+  v2 = visit/post v "/registration" { "email":address }
+  v2.status
 
 # A sign-in before the address is confirmed mails the link again, and the
 # job the sign-up queued leaves the account to the newer link's job, which
 # removes it.
 fn kept_longer v
-  signed_up v address
-    .> (m -> visit/post m.visit "/session" (account_of m))
-    .> (v -> split_ways v)
-    .> (s -> effect (expect s . to (equal ["kept" "gone"])))
+  m = signed_up v address
+  v2 = visit/post m.visit "/session" (account_of m)
+  s = split_ways v2
+  expect s . to (equal ["kept" "gone"])
 
 fn split_ways v
-  jobs/queued_on v.db jobs/default_queue
-    .> (q -> web/then q (queued -> split_run v queued))
+  q = jobs/queued_on v.db jobs/default_queue
+  web/then q (queued -> split_run v queued)
 
 # `jobs/queued_on` lists the newest first.
 fn split_run v queued
   early = list/to_list (list/drop queued 1)
-  ran v early
-    .> (d -> web/then d held)
-    .> (early_on -> last_run v queued .> (late -> effect [early_on late]))
+  d = ran v early
+  early_on = web/then d held
+  late = last_run v queued
+  [early_on late]
 
 fn last_run v queued
-  ran v [queued[1]] .> (d -> web/then d held)
+  d = ran v [queued[1]]
+  web/then d held
 
 fn held v
-  user/find_by v.db "email" address .> standing
+  standing (user/find_by v.db "email" address)
 
 fn standing none
   "gone"
@@ -125,50 +132,53 @@ fn standing _
 
 # A confirmed account outlasts that job: its address is still held.
 fn kept v
-  begun_again v .> (status -> effect (expect status . to (equal 422)))
+  status = begun_again v
+  expect status . to (equal 422)
 
 # The jobs the visit queued, each run as the worker runs it once its day is
 # out.
 fn day_out v
-  jobs/queued_on v.db jobs/default_queue
-    .> (q -> web/then q (queued -> ran v queued))
+  q = jobs/queued_on v.db jobs/default_queue
+  web/then q (queued -> ran v queued)
 
 fn ran v queued
-  return effect v if length queued == 0
+  return v if length queued == 0
   rest = list/to_list (list/drop queued 1)
-  unconfirmed_job/perform v.db queued[1] .> (w -> web/then w (_ -> ran v rest))
+  w = unconfirmed_job/perform v.db queued[1]
+  web/then w (_ -> ran v rest)
 
 fn held_back v
-  signed_up v address
-    .> (m -> visit/post m.visit "/session" (account_of m))
-    .> (v -> effect (expect v.status . to (equal 403)))
+  m = signed_up v address
+  v2 = visit/post m.visit "/session" (account_of m)
+  expect v2.status . to (equal 403)
 
 fn joined v
-  signed_up v address .> signed_in
+  signed_in (signed_up v address)
 
 # The page that makes the account shows its password in a form, and the
 # password is the account's once the form is sent (senro#180).
 fn signed_up v email
-  unsaved v email .> (m -> saved m)
+  m = unsaved v email
+  saved m
 
 fn unsaved v email
-  visit/post v "/registration" { "email":email }
-    .> (v -> effect (newcomer v email (shown_password v.body)))
+  v2 = visit/post v "/registration" { "email":email }
+  newcomer v2 email (shown_password v2.body)
 
 fn saved m
-  visit/patch m.visit "/registration" (account_of m)
-    .> (v -> effect (newcomer v m.email m.password))
+  v = visit/patch m.visit "/registration" (account_of m)
+  newcomer v m.email m.password
 
 # A password shown and never saved is not the account's.
 fn unkept v
-  unsaved v address
-    .> (m -> signed_in m)
-    .> (v -> effect (expect v.status . to (equal 422)))
+  m = unsaved v address
+  v2 = signed_in m
+  expect v2.status . to (equal 422)
 
 fn signed_in m
-  visit/mailed m.visit
-    .> (letters -> confirmed m.visit (list/find letters (l -> l.to == m.email)))
-    .> (v -> visit/post v "/session" (account_of m))
+  letters = visit/mailed m.visit
+  v = confirmed m.visit (list/find letters (l -> l.to == m.email))
+  visit/post v "/session" (account_of m)
 
 fn account_of m
   { "email":m.email "password":m.password }
@@ -188,36 +198,39 @@ fn blank s
 # to the same path without `/edit`. An account that was mailed no link stays
 # unconfirmed, and the sign-in after this is refused.
 fn confirmed v none
-  effect v
+  v
 
 fn confirmed v letter
   visit/patch v (text/replace (visit/link_in letter) "/edit" "") {}
 
 fn opened v
-  visit/get v "/" .> (v -> effect (expect v.status . to (equal 200)))
+  v2 = visit/get v "/"
+  expect v2.status . to (equal 200)
 
 fn over v
-  visit/remove v "/session"
-    .> (v -> visit/get v "/")
-    .> (v -> effect (expect (visit/location v) . to (equal door)))
+  v2 = visit/remove v "/session"
+  v3 = visit/get v2 "/"
+  expect (visit/location v3) . to (equal door)
 
 # A second account, made, confirmed and signed in, then signed out and in
 # again with the password its page showed.
 fn returned v
-  visit/remove v "/session"
-    .> (v -> signed_up v other)
-    .> (m -> signed_in m .> (v -> out_and_in v m))
-    .> (v -> visit/get v "/")
-    .> (v -> effect (expect v.status . to (equal 200)))
+  v2 = visit/remove v "/session"
+  m = signed_up v2 other
+  v3 = signed_in m
+  v4 = out_and_in v3 m
+  v5 = visit/get v4 "/"
+  expect v5.status . to (equal 200)
 
 fn out_and_in v m
   again = { "email":m.email "password":m.password }
-  visit/remove v "/session" .> (v -> visit/post v "/session" again)
+  v2 = visit/remove v "/session"
+  visit/post v2 "/session" again
 
 fn refused v
-  visit/remove v "/session"
-    .> (v -> visit/post v "/session" mistaken)
-    .> (v -> effect (expect v.status . to (equal 422)))
+  v2 = visit/remove v "/session"
+  v3 = visit/post v2 "/session" mistaken
+  expect v3.status . to (equal 422)
 
 address = "ada@example.test"
 

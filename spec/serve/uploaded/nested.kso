@@ -9,11 +9,12 @@ import "std/text"
 # each file was stored under, and each key is asked for at /senro/blobs. The
 # song is asked for again in spans, as a player seeking in it asks.
 pub fn index _ _
-  sent head body
-    .> (r -> stored (lines_of r))
-    .> (seen -> refused seen)
-    .> (seen -> continued .> (line -> effect (push seen line)))
-    .> (seen -> effect (http/text_page (text/join seen "\n")))
+  r = sent head body
+  seen = stored (lines_of r)
+  seen2 = refused seen
+  line = continued ()
+  seen3 = push seen2 line
+  http/text_page (text/join seen3 "\n")
 
 boundary = "----senro0123456789"
 
@@ -88,10 +89,13 @@ fn stored said
   notes = nth said 3
   tune = nth said 4
   keyed = "keys are 32 hex digits: {hex32? photo and hex32? notes}"
-  asked_for photo
-    .> (a -> asked_for notes .> (b -> effect (both "title: {title}" keyed a b)))
-    .> (seen -> asked_for tune .> (c -> effect (sung seen c)))
-    .> (seen -> spans tune .> (told -> effect (joined seen told)))
+  a = asked_for photo
+  b = asked_for notes
+  seen = both "title: {title}" keyed a b
+  c = asked_for tune
+  seen2 = sung seen c
+  told = spans tune
+  joined seen2 told
 
 fn sung seen c
   push seen (shown "song" c song)
@@ -102,11 +106,12 @@ fn sung seen c
 asks = ["bytes=0-3" "bytes=8-" "bytes=-2" "bytes=12-" "bytes=0-1,4-5"]
 
 fn spans key
-  each = (acc a -> acc .> (got -> span_for key a got))
-  list/fold asks (effect []) each
+  each = (acc a -> span_for key a acc)
+  list/fold asks [] each
 
 fn span_for key a got
-  spanned_for key a .> (r -> effect (push got r))
+  r = spanned_for key a
+  push got r
 
 fn spanned_for key a
   lines = [
@@ -116,8 +121,8 @@ fn spanned_for key a
     ""
     ""
   ]
-  sent (text/join lines "\r\n") (step/bytes [])
-    .> (raw -> effect (told_span a raw))
+  raw = sent (text/join lines "\r\n") (step/bytes [])
+  told_span a raw
 
 fn ranged? line
   text/starts_with? line "content-range"
@@ -179,10 +184,12 @@ shown_heads = [
 # key that is not one is not looked for.
 fn refused seen
   big = text/join big_lines "\r\n"
-  sent big (step/bytes [])
-    .> (r -> status r)
-    .> (s -> asked_for "../../main.kso" .> (r -> effect [s (status r)]))
-    .> (more -> asked_for "0123" .> (r -> effect (added seen more r)))
+  r = sent big (step/bytes [])
+  s = status r
+  r2 = asked_for "../../main.kso"
+  more = [s (status r2)]
+  r3 = asked_for "0123"
+  added seen more r3
 
 fn added seen more r
   list/to_list (list/concat seen (push more (status r)))
@@ -201,18 +208,19 @@ fn status raw
 
 # A client that asks to continue hears so before it sends its body, and then
 # the answer to the whole request.
-continued = net/dial "127.0.0.1" 24410 .> step/sure .> (c -> waited c)
+fn continued ()
+  waited (step/sure (net/dial "127.0.0.1" 24410))
 
 fn waited c
-  net/write c (text/join asking_lines "\r\n")
-    .> step/sure
-    .> (_ -> net/read c)
-    .> step/sure
-    .> (first -> net/write c body .> step/sure .> (_ -> effect first))
-    .> (first -> step/rest c .> (r -> told_both first r))
+  step/sure (net/write c (text/join asking_lines "\r\n"))
+  first = step/sure (net/read c)
+  step/sure (net/write c body)
+  first2 = first
+  r = step/rest c
+  told_both first2 r
 
 fn told_both first r
-  effect (both_told first r)
+  both_told first r
 
 asking_lines = [
   "POST /photo HTTP/1.1"

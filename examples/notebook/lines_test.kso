@@ -17,44 +17,44 @@ test_lines = describe "lines" [
 ]
 
 fn listed v
-  lines_path v
-    .> (at -> visit/get v at)
-    .> (v -> effect (expect v.status . to (equal 200)))
+  at = lines_path v
+  page = visit/get v at
+  expect page.status . to (equal 200)
 
 fn offered v
-  lines_path v
-    .> (at -> visit/get v "{at}/new")
-    .> (v -> effect (expect v.status . to (equal 200)))
+  at = lines_path v
+  page = visit/get v "{at}/new"
+  expect page.status . to (equal 200)
 
 fn made v
-  lines_path v
-    .> (at -> visit/post v at given/line)
-    .> (v -> visit/followed v)
-    .> (v -> effect (expect v.body . to (contain "milk")))
+  at = lines_path v
+  sent = visit/post v at given/line
+  page = visit/followed sent
+  expect page.body . to (contain "milk")
 
 fn changed v
-  lines_path v
-    .> (at -> visit/post v at given/line)
-    .> (v -> visit/patch v (visit/location v) edited)
-    .> (v -> visit/followed v)
-    .> (v -> effect (expect v.body . to (contain "bread")))
+  at = lines_path v
+  sent = visit/post v at given/line
+  patched = visit/patch sent (visit/location sent) edited
+  page = visit/followed patched
+  expect page.body . to (contain "bread")
 
 fn removed v
-  lines_path v
-    .> (at -> visit/post v at given/line)
-    .> (v -> gone v (visit/location v))
+  at = lines_path v
+  sent = visit/post v at given/line
+  gone sent (visit/location sent)
 
 fn gone v at
-  visit/remove v at
-    .> (v -> visit/get v at)
-    .> (v -> effect (expect v.status . to (equal 404)))
+  left = visit/remove v at
+  page = visit/get left at
+  expect page.status . to (equal 404)
 
 # A page for an example's lines to sit under, and the path to them. One that
 # could not be made leaves no path to them.
 fn lines_path v
-  note/create v.db given/note
-    .> (n -> page_in v n)
-    .> (n -> effect (lines_of n))
+  made_note = note/create v.db given/note
+  made_page = page_in v made_note
+  lines_of made_page
 
 fn page_in _ f:web/refused
   f

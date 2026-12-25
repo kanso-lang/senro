@@ -30,11 +30,12 @@ asks = [
 ]
 
 pub fn index _ _
-  list/fold asks (effect []) (acc a -> acc .> (got -> more got a))
-    .> (got -> effect (http/text_page (text/join got " ")))
+  got = list/fold asks [] (acc a -> more acc a)
+  http/text_page (text/join got " ")
 
 fn more got a
-  asked a .> (raw -> effect (push got (status raw)))
+  raw = asked a
+  push got (status raw)
 
 fn asked a
   parts = text/split a "|"

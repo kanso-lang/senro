@@ -9,11 +9,12 @@ import "std/text"
 # content type.
 pub fn index _ _
   asks = ["opened" "scripted" "fetched"]
-  list/fold asks (effect []) (acc a -> acc .> (got -> told got a))
-    .> (got -> effect (http/text_page (text/join got "\n")))
+  got = list/fold asks [] (acc a -> told acc a)
+  http/text_page (text/join got "\n")
 
 fn told got how
-  asked how .> (raw -> effect (push got "{how}: {summary raw}"))
+  raw = asked how
+  push got "{how}: {summary raw}"
 
 fn asked how
   step/heard 24434 (request how)

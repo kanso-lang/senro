@@ -9,4 +9,4 @@ derive routes/rest
 
 # A server answers its pages inside the app's layout, and this app has
 # none, so `answer` is refused.
-web/serve 3000 routes (effect none)
+web/serve 3000 routes none

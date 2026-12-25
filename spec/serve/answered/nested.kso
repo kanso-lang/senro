@@ -10,11 +10,12 @@ import "std/text"
 paths = ["/words" "/refused" "/gone" "/plain"]
 
 pub fn index _ _
-  list/fold paths (effect []) (acc p -> acc .> (got -> more got p))
-    .> (got -> effect (http/text_page (text/join got "; ")))
+  got = list/fold paths [] (acc p -> more acc p)
+  http/text_page (text/join got "; ")
 
 fn more got path
-  asked path .> (raw -> effect (push got "{path}: {status raw}"))
+  raw = asked path
+  push got "{path}: {status raw}"
 
 fn asked path
   step/heard 24418 "GET {path} HTTP/1.1\r\nhost: localhost\r\n\r\n"
