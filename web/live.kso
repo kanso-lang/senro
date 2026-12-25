@@ -129,22 +129,23 @@ fn heard_through f:pg/failure _
   relay_lost f
 
 fn heard_through db pages
-  pg/run db "listen senro"
-    .> (r -> relayed r db pages)
+  pg/listen db "senro"
+    .> (l -> relayed l pages)
     .> relay_lost
     .> (_ -> pg/close db)
 
-fn relayed f:pg/failure _ _
+fn relayed f:pg/failure _
   f
 
-fn relayed _ db pages
-  pg/notified db .> (p -> relayed_on p db pages)
+fn relayed l pages
+  pg/notified l .> (n -> relayed_on n pages)
 
-fn relayed_on f:pg/failure _ _
+fn relayed_on f:pg/failure _
   f
 
-fn relayed_on p db pages
-  announced pages "data: changed {p}\n\n" .> (_ -> relayed true db pages)
+fn relayed_on n pages
+  announced pages "data: changed {n.payload}\n\n"
+    .> (_ -> relayed n.listener pages)
 
 fn relay_lost f
   io/write_err "senro: the live listener stopped: {f}\n"

@@ -1,0 +1,31 @@
+pg/result ["id" "name"] [{ "id":1 "name":"ana" } { "id":2 "name":"bo" }] "SELECT 2"
+107 cuts, 0 heard differently
+pg/result ["id" "name"] [{ "id":1 "name":"ana" } { "id":2 "name":"bo" }] "SELECT 2"
+canceling statement due to statement timeout
+134 cuts, 0 heard differently
+the database session is no use: the server closed the connection
+["items" "lists" "people"]
+81 cuts, 0 heard differently
+["items" "lists" "people"]
+== a server that trusts the connection
+...4....user.ana.database.app.client_encoding.UTF8..
+signed in
+== a server that asks for the password
+...4....user.ana.database.app.client_encoding.UTF8..
+p...6SCRAM-SHA-256.... n,,n=,r=fyko+d2lbbFgONRv9qkxdawL
+p...fc=biws,r=fyko+d2lbbFgONRv9qkxdawL3rfcNHYJY1ZVvWVs7j,p=IOC3VpB08Mjg/71styZ1ZJh93+Pb6taFeCideTOjfpY=
+signed in
+== a server that does not know the password
+...4....user.ana.database.app.client_encoding.UTF8..
+p...6SCRAM-SHA-256.... n,,n=,r=fyko+d2lbbFgONRv9qkxdawL
+p...fc=biws,r=fyko+d2lbbFgONRv9qkxdawL3rfcNHYJY1ZVvWVs7j,p=IOC3VpB08Mjg/71styZ1ZJh93+Pb6taFeCideTOjfpY=
+the database session is no use: the server's proof does not match; this is not the server you think
+== a server that will not have it
+...4....user.ana.database.app.client_encoding.UTF8..
+no such password
+== a server that asks for MD5
+...4....user.ana.database.app.client_encoding.UTF8..
+the database session is no use: the server asks for password method 5; this client speaks SCRAM
+== a server that hangs up
+...4....user.ana.database.app.client_encoding.UTF8..
+the database session is no use: the server closed the connection

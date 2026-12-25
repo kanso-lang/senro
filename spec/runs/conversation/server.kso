@@ -1,0 +1,61 @@
+import "std/list"
+import "std/text"
+
+# What a Postgres server says, spelled out by hand from the protocol's message
+# formats. A part is a list of byte values or a string, which ends in a zero.
+pub fn said messages
+  packed (text/to_bytes (joined messages))
+
+# The type byte, the length, which counts itself, and the body.
+pub fn message kind parts
+  body = joined parts
+  joined [(codes kind) (four (length body + 4)) body]
+
+pub fn four n
+  [0 0 (n / 256 % 256) (n % 256)]
+
+# A string with no zero behind it.
+pub fn codes s
+  list/to_list (text/bytes s)
+
+pub ready = message "Z" [(codes "I")]
+
+pub fn refused code why
+  message "E" [(codes "C") code (codes "M") why [0]]
+
+pub fn ended tag
+  message "C" [tag]
+
+pub fn notification payload
+  message "A" [(four 7) "senro" payload]
+
+# Two columns: `id`, an int4, and `name`, which is text.
+pub columns = message "T" [[0 2] (column "id" 23) (column "name" 25)]
+
+fn column name oid
+  joined [name (four 0) [0 0] (four oid) [0 0] (four 0) [0 0]]
+
+pub fn row id name
+  message "D" [[0 2] (cell id) (cell name)]
+
+fn cell s
+  joined [(four (length (codes s))) (codes s)]
+
+# An authentication message: which one it is, and the parts that follow.
+pub fn asks n rest
+  message "R" [(four n) (joined rest)]
+
+fn joined parts
+  list/fold parts [] (acc p -> list/to_list (list/concat acc (spelled p)))
+
+fn spelled s:string
+  push (codes s) 0
+
+fn spelled xs
+  xs
+
+fn packed none
+  text/bytes "a part that is no list of bytes"
+
+fn packed bs
+  bs

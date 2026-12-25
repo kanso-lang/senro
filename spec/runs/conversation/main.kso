@@ -1,0 +1,31 @@
+import "./heard"
+import "./replies"
+import "./signing"
+
+# The conversation with Postgres, with no Postgres and no network (senro#210):
+# a scripted server's bytes go in, and what they come to is printed.
+answer = heard/answer
+
+told = heard/told
+
+print (answer [replies/two_rows])
+  .> (_ -> print (heard/cut_anywhere replies/two_rows answer))
+  .> (_ -> print (heard/byte_by_byte replies/two_rows answer))
+  .> (_ -> print (answer [replies/failed_midway]))
+  .> (_ -> print (heard/cut_anywhere replies/failed_midway answer))
+  .> (_ -> print (answer [replies/nothing]))
+  .> (_ -> print (told [replies/three_changes]))
+  .> (_ -> print (heard/cut_anywhere replies/three_changes told))
+  .> (_ -> print (heard/byte_by_byte replies/three_changes told))
+  .> (_ -> print "== a server that trusts the connection")
+  .> (_ -> signing/signed_in [replies/trusted])
+  .> (_ -> print "== a server that asks for the password")
+  .> (_ -> signing/signed_in signing/proving)
+  .> (_ -> print "== a server that does not know the password")
+  .> (_ -> signing/signed_in signing/pretending)
+  .> (_ -> print "== a server that will not have it")
+  .> (_ -> signing/signed_in [replies/refused])
+  .> (_ -> print "== a server that asks for MD5")
+  .> (_ -> signing/signed_in [replies/wants_md5])
+  .> (_ -> print "== a server that hangs up")
+  .> (_ -> signing/signed_in [replies/nothing])

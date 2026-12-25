@@ -1,0 +1,42 @@
+import "./server"
+
+# Replies to statements, whole and broken.
+ana = server/row "1" "ana"
+
+bo = server/row "2" "bo"
+
+pub two_rows = server/said [
+  server/columns
+  ana
+  bo
+  (server/ended "SELECT 2")
+  server/ready
+]
+
+# Postgres can fail after it has sent some of the rows.
+pub failed_midway = server/said [
+  server/columns
+  ana
+  (server/refused "57014" "canceling statement due to statement timeout")
+  server/ready
+]
+
+# A session that listens is told of three changes: one before Postgres has
+# said it is ready, and two behind that.
+pub three_changes = server/said [
+  (server/ended "LISTEN")
+  (server/notification "items")
+  server/ready
+  (server/notification "lists")
+  (server/notification "people")
+]
+
+pub refused = server/said [(server/refused "28P01" "no such password")]
+
+pub trusted = server/said [(server/asks 0 []) server/ready]
+
+# Method 5 is MD5, which this client does not speak.
+pub wants_md5 = server/said [(server/asks 5 [[1 2 3 4]])]
+
+# What a read gives when the server has closed the connection.
+pub nothing = server/said []
