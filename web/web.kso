@@ -3,6 +3,7 @@ import "../objects"
 import "../pg"
 import "../wire"
 import "std/base64"
+import "std/fiber"
 import "std/io"
 import "std/json"
 import "std/list"
@@ -237,11 +238,15 @@ fn forked l c s
 # does with a connection it opened to have one ready, is closed without a
 # word. Any other failure that ends a request early is written to standard
 # error, since nothing else will say it happened.
+#
+# A crash in the work one connection asked for ends that work, and the server
+# goes on with the rest. An action that crashes is answered with a 500
+# (`answered_by`); this is for what happens around one.
 fn answered c s
-  gathered c (text/bytes "") -1
-    .> (raw -> taken_up c s raw)
-    .> cut_short
-    .> (_ -> net/close_conn c)
+  fiber/contain (_ -> heard_out c s) .> cut_short .> (_ -> net/close_conn c)
+
+fn heard_out c s
+  gathered c (text/bytes "") -1 .> (raw -> taken_up c s raw)
 
 fn taken_up _ _ f:net/failure
   f
@@ -255,6 +260,9 @@ fn cut_short f:net/failure
 
 fn cut_short f:pg/failure
   io/write_err "senro: a request lost its session: {f}\n"
+
+fn cut_short f:fiber/crashed
+  io/write_err "senro: a request crashed: {f}\n"
 
 fn cut_short _
   none
@@ -641,7 +649,7 @@ fn lending s work
   pool/take s.dbs .> (db -> lent_out s db work)
 
 fn lent_out s db work
-  work db .> (r -> returned s db (troubled? r) .> (_ -> r))
+  fiber/contain (_ -> work db) .> (r -> returned s db (troubled? r) .> (_ -> r))
 
 fn troubled? r:http/response
   r.status >= 500
@@ -650,6 +658,9 @@ fn troubled? _:net/failure
   true
 
 fn troubled? _:pg/failure
+  true
+
+fn troubled? _:fiber/crashed
   true
 
 fn troubled? _
@@ -696,7 +707,7 @@ fn calm? _
   true
 
 fn judged s db answer respond r
-  return given s db (respond db (effect r)) if calm? r
+  return given s db (_ -> respond db (effect r)) if calm? r
   connected? db .> (up -> recovered s db answer respond r up)
 
 fn connected? db
@@ -710,7 +721,7 @@ fn up? _
 
 # The session still answers, so the trouble was the request's own.
 fn recovered s db _ respond r true
-  given s db (respond db (effect r))
+  given s db (_ -> respond db (effect r))
 
 fn recovered s db answer respond r false
   reopened s db .> (fresh -> anew s db fresh answer respond r)
@@ -721,14 +732,15 @@ fn reopened s db
 # No new connection could be made: the first answer goes out, and the old
 # session goes back for the next request to try again, as `replaced` does.
 fn anew s db _:pg/failure _ respond r
-  given s db (respond db (effect r))
+  given s db (_ -> respond db (effect r))
 
 fn anew s _ fresh answer respond _
   lent_out s fresh (d -> respond d (answer d))
 
-# The session goes back to the pool whether the answer went out or not.
-fn given s db replying
-  replying .> (r -> pool/give s.dbs db .> (_ -> r))
+# The session goes back to the pool whether the answer went out, failed on
+# the way or crashed.
+fn given s db reply
+  fiber/contain reply .> (r -> pool/give s.dbs db .> (_ -> r))
 
 # An answer as it leaves the server: without a session it would only set
 # again, with a shown notice forgotten, and with its cookies marked for
@@ -953,7 +965,7 @@ fn page none _ r
   effect r
 
 fn page row req r
-  row["action"] req .> (drawn -> paged_or r drawn)
+  fiber/contain (_ -> row["action"] req) .> (drawn -> paged_or r drawn)
 
 # An error page that could not be drawn, as when its layout is broken, leaves
 # the server's plain answer standing.
@@ -970,9 +982,10 @@ fn told_broken f
 # the action and answered here: 404 for a row that is not there, 403 for a
 # policy's no, 422 for a write that breaks a rule, and for what could not be
 # done, a 500 with the reason on standard error. Anything else that is no
-# response is the app's mistake, and is reported the same way.
+# response is the app's mistake, and is reported the same way. So is a crash,
+# which ends the action and leaves the server running.
 fn answered_by action req db
-  routed action req db .> answer_of
+  fiber/contain (_ -> routed action req db) .> answer_of
 
 fn answer_of r:http/response
   effect r
@@ -994,6 +1007,9 @@ fn answer_of f:os/failure
   reported "{f}"
 
 fn answer_of f:pg/failure
+  reported "{f}"
+
+fn answer_of f:fiber/crashed
   reported "{f}"
 
 fn answer_of r

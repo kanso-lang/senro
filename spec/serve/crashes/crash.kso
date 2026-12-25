@@ -1,0 +1,5 @@
+import "std/bits"
+
+# An action that crashes: a number has no two hundredth bit to shift into.
+pub fn index req _
+  effect "{bits/shl 1 (200 + length req.path)}"

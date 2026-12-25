@@ -1,6 +1,7 @@
 import "../objects"
 import "../pg"
 import "std/derive"
+import "std/fiber"
 import "std/io"
 import "std/json"
 import "std/list"
@@ -36,8 +37,9 @@ type undone net/failure objects/unstored os/failure pg/failure unfinished
 # out. A performer that answers what Postgres, the network, a file or the
 # object store could not do, or `jobs/try_again why`, has its job tried again
 # later, attempts^4 + 2 seconds after, as Rails' `polynomially_longer` waits.
-# After five attempts the job stays in the table with the reason, for someone
-# to read. Any other answer says the job is done, and its row is deleted.
+# So is one that crashed. After five attempts the job stays in the table with
+# the reason, for someone to read. Any other answer says the job is done, and
+# its row is deleted.
 #
 # `prepared` makes the table jobs live in when it is missing.
 pub fn prepared db
@@ -225,13 +227,16 @@ fn run_by db none j t
   failed db j t "no performer is named {j.name}"
 
 fn run_by db perform j t
-  perform db j.args .> (answer -> settled db j t answer)
+  fiber/contain (_ -> perform db j.args) .> (answer -> settled db j t answer)
 
 fn settled db j t u:unfinished
   failed db j t u.reason
 
 fn settled db j t u:undone
   failed db j t "{u}"
+
+fn settled db j t c:fiber/crashed
+  failed db j t "{c}"
 
 fn settled db j _ _
   pg/query db finished [j.id] .> (r -> after r "ran {j.name}")

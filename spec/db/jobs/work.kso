@@ -1,4 +1,5 @@
 import "../../../jobs"
+import "std/bits"
 import "std/list"
 
 # The moment the spec starts from, and the moments it works the queue at:
@@ -14,8 +15,9 @@ apart = [1000000 1000000 10000000 10000000 100000000 100000000]
 pub times = list/concat soon (list/to_list (list/map apart (d -> t + d)))
 
 # What each job named on the default queue does: `greet` prints, and
-# `broken` fails every time.
-pub performers = { "broken":broken "greet":greeted }
+# `broken` fails every time, and `crash` shifts a number by more places than
+# it has.
+pub performers = { "broken":broken "crash":crashed "greet":greeted }
 
 fn greeted _ args
   print "hello, {args["name"]}"
@@ -23,13 +25,16 @@ fn greeted _ args
 fn broken _ _
   jobs/try_again "it broke"
 
+fn crashed _ args
+  print "{bits/shl 1 (200 + length args)}"
+
 # Works the default queue once at each time in `times`, printing what each
 # step did.
 pub fn stepped db moments
-  list/fold moments (effect db) (acc at -> acc .> (_ -> step db at))
+  list/fold moments (effect db) (acc at -> acc .> (_ -> step db "default" at))
 
-fn step db at
-  jobs/worked db "default" performers at
+pub fn step db queue at
+  jobs/worked db queue performers at
     .> (said -> print "at {at - t}: {told said}")
     .> (_ -> db)
 

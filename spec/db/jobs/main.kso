@@ -3,12 +3,14 @@ import "../../../pg"
 import "../../step"
 import "./work"
 
-# Four jobs on the default queue and one on another, worked at times the
-# spec chooses. The first runs, the one that breaks is tried again after
-# attempts^4 + 2 seconds, the one with no performer fails the same way, the
-# one queued for later waits for its time, and the other queue's is never
-# taken. The two that keep failing are tried until their attempts run out.
-# What is left in the table is printed at the end.
+# Four jobs on the default queue and one on each of two others, worked at
+# times the spec chooses. The first runs, the one that breaks is tried again
+# after attempts^4 + 2 seconds, the one with no performer fails the same way,
+# the one queued for later waits for its time, and the mail queue's is never
+# taken. The two that keep failing are tried until their attempts run out. A
+# job that crashes, on a queue of its own, is kept with what the crash said,
+# and the session goes on working. What is left in the table is printed at the
+# end.
 fresh = """
   drop schema if exists senro_jobs_spec cascade;
   create schema senro_jobs_spec;
@@ -34,5 +36,8 @@ pg/connect "127.0.0.1" 54329 "postgres" "postgres" ""
   .> step/sure
   .> (db -> jobs/later db "mail" "greet" { "name":"Cy" } work/t)
   .> step/sure
+  .> (db -> jobs/later db "crashing" "crash" {} work/t)
+  .> step/sure
   .> (db -> work/stepped db work/times)
+  .> (db -> work/step db "crashing" work/t)
   .> (db -> step/rows db left)

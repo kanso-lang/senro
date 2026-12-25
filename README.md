@@ -870,7 +870,10 @@ handed the event's `detail` as text (kata/README.md, Components).
   `web/denied` goes out as a 403, `web/absent` as a 404 and `web/invalid` as
   a 422 with its problems. A failure of the database, the file system or the
   object store goes out as a 500, with its reason on standard error, and the
-  server keeps serving. An action that answers something other than a
+  server keeps serving. So does a crash, such as a number shifted by more places
+  than it has: the action's work ends there, the reason and the line it
+  happened on go to standard error, and every other request carries on
+  (`spec/serve/crashes`). An action that answers something other than a
   response, such as a page's text on its own, is a 500 too. A connection
   is closed once its request is answered, and also when its client hangs
   up first or never sends one, so a client that leaves costs the server
@@ -1031,9 +1034,9 @@ handed the event's `detail` as text (kata/README.md, Components).
   name to a function of the session and the arguments. A worker claims a job
   with `for update skip locked`, so two workers never take the same one, and
   holds it for five minutes, after which a worker that died leaves it to
-  another. A job that succeeds is deleted. One that hands on a failure, or
-  answers `jobs/try_again why` with a reason of its own, waits attempts^4 +
-  2 seconds and runs again, and after five attempts it stays in the table
+  another. A job that succeeds is deleted. One that hands on a failure,
+  crashes, or answers `jobs/try_again why` with a reason of its own, waits
+  attempts^4 + 2 seconds and runs again, and after five attempts it stays in the table
   with the reason. `jobs/worked` takes one step of that loop at a moment the
   caller names, which is how `spec/db/jobs` runs it. `jobs/beside connect
   queue performers served` runs a worker in a fiber beside `served`, such as
