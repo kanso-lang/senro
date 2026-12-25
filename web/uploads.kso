@@ -358,7 +358,6 @@ fn written_in store key p filename
   heads = blob_headers (text_or_blank_of p.kind) filename
   objects/upload store key heads p.content .> (w -> then w (_ -> key))
 
-# The next step of keeping a file, or what kept the last from being done.
 # Where files are kept: the directory SENRO_STORAGE names, or storage/
 # beside the app. `s3://<bucket>` names a bucket in an S3-compatible store
 # such as Cloudflare R2: SENRO_S3_ENDPOINT says where to ask it,
