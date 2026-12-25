@@ -1,0 +1,4 @@
+error[derive]: `taggings` holds no key to `posts`
+  --> ./post.kso:3:22
+   3 | pub associations = [(models/through "taggings")]
+                            ^

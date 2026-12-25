@@ -1,0 +1,9 @@
+import "../../../models"
+import "./migrations"
+import "./post"
+import "./user"
+
+derive models/tables
+
+# A tagging's `post_id` has no foreign key, so it joins no posts.
+print "unreached"

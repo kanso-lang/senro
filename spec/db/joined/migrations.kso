@@ -1,0 +1,35 @@
+import "../../../models"
+
+pub all = [users posts tags taggings follows owned tagged tagging followers]
+
+users = models/create_table "users" [name]
+
+posts = models/create_table "posts" [title owner_ref]
+
+tags = models/create_table "tags" [name]
+
+taggings = models/create_table "taggings" [post_id tag_id]
+
+follows = models/create_table "follows" [follower_id followed_id]
+
+owned = models/add_foreign_key "posts" "owner_ref" "users"
+
+tagged = models/add_foreign_key "taggings" "post_id" "posts"
+
+tagging = models/add_foreign_key "taggings" "tag_id" "tags"
+
+followers = models/add_foreign_key "follows" "follower_id" "users"
+
+name = models/column "name" "text not null"
+
+title = models/column "title" "text not null"
+
+owner_ref = models/column "owner_ref" "integer not null"
+
+post_id = models/column "post_id" "integer not null"
+
+tag_id = models/column "tag_id" "integer not null"
+
+follower_id = models/column "follower_id" "integer not null"
+
+followed_id = models/column "followed_id" "integer not null"

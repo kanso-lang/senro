@@ -1,0 +1,3 @@
+# The `posts` table's model.
+pub fn titled p
+  p.title

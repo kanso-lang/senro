@@ -1,0 +1,44 @@
+import "../../../models"
+import "../../../pg"
+import "../../step"
+import "./follow"
+import "./migrations"
+import "./post"
+import "./reading"
+import "./tag"
+import "./user"
+
+derive models/tables
+
+# What a foreign key cannot say, each model's `associations` does: a post's
+# owner is in a column named `owner_ref`, a follow's `followed_id` has no key
+# in the database, and tags and follows reach across a table that joins them.
+fresh = """
+  drop schema if exists senro_spec cascade;
+  create schema senro_spec;
+  set search_path to senro_spec
+"""
+
+seeded = """
+  insert into users (name) values ('ada'), ('bo'), ('cy');
+  insert into posts (title, owner_ref) values ('first', 1), ('hidden', 1),
+    ('third', 2);
+  insert into tags (name) values ('tea'), ('snow');
+  insert into taggings (post_id, tag_id) values (1, 2), (1, 1), (1, 2),
+    (2, 1), (3, 1);
+  insert into follows (follower_id, followed_id) values (1, 2), (1, 3),
+    (2, 3)
+"""
+
+made = models/made schema
+
+pg/connect "127.0.0.1" 54329 "postgres" "postgres" ""
+  .> (db -> step/ran db [fresh made])
+  .> (db -> step/ran db [seeded])
+  .> (db -> reading/posts_owned db 1)
+  .> (db -> reading/owner_of db 3)
+  .> (db -> reading/tags_of db 1)
+  .> (db -> reading/posts_tagged db 1)
+  .> (db -> reading/followed_by db 1)
+  .> (db -> reading/followers_of db 3)
+  .> (db -> reading/followed_in db 1)

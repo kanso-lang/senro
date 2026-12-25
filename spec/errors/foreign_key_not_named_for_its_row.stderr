@@ -1,0 +1,4 @@
+error[derive]: `owner_ref` is not named `<name>_id`: name it with `(models/legacy_foreign_key "name" "owner_ref" "users")` in the `associations` of `post`
+  --> ./migrations.kso:9:4
+   9 |   (models/add_foreign_key "posts" "owner_ref" "users")
+          ^

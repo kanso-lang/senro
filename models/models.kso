@@ -199,9 +199,9 @@ pub fn tables p
   uniq = uniques_of p p.files["schema.sql"]
   each_read = (acc m -> list/concat acc (readers m schema uniq))
   given = list/fold p.modules [] each_read
-  fks = keys_of p p.files["schema.sql"]
-  each = (acc m -> list/concat acc (linked m schema fks uniq))
-  joined = list/fold p.modules [] each
+  related = relations_of p schema
+  linking = linked p schema related.relations uniq
+  joined = list/concat linking (list/concat related.written related.refused)
   declared = list/concat [(derive/declare "schema" "schema" schema)] kinds
   steps = list/fold p.modules [] (acc m -> list/concat acc (ordered m))
   twice = list/fold p.modules [] (acc m -> list/concat acc (doubled m))
@@ -714,65 +714,10 @@ fn indexed seen line
   table = unquoted (between line " ON " " USING")
   listed seen table (between line " (" ")")
 
-# Each foreign key reads both ways, as Rails' `has_many` and `belongs_to`
-# do, and each reader is named for the key's column, its stem being the
-# column without `_id`. The child's module gets `of_<stem>`, the rows of its
-# table that hold a given parent, which the viewer may see: `pages/of_note db
-# note`, or `posts/of_owner db user` for `posts.owner_id`. When the column
-# has a unique index a parent holds at most one, as Rails' `has_one`, and
-# the reader answers that row or none. The parent's module gets the row a
-# given child holds: `of_<child>` when the stem is the parent's own name, as
-# `notes/of_page db page`, and `<stem>_of_<child>` when it is not, as
-# `users/owner_of_post db post`, so two keys to one parent read apart. Each
-# reader lives in the module whose rows it answers and reads the other
-# record's field by name, so neither module imports the other, and an app
-# may import either into the other without a cycle. A module that declares a
-# function of the same name keeps its own, and so does one that declares
-# the name its parameter takes.
-fn linked m schema fks uniq
-  each = records_of m schema
-  list/fold each [] (acc r -> list/concat acc (associated m r fks uniq))
-
-fn associated m r fks uniq
-  return [] if not list/any? r.fields (f -> f == "id")
-  table = names/plural r.name
-  owned = list/select fks (k -> k.table == table)
-  owners = list/select fks (k -> k.parent == table)
-  only = (k -> list/any? (present uniq[k.table]) (cs -> cs == [k.column]))
-  rows = list/fold owned [] (acc k -> list/concat acc (rows_of m r k (only k)))
-  list/fold owners rows (acc k -> list/concat acc (owner_of m r k))
-
-fn rows_of m r k one?
-  given = stem k.column
-  name = "of_{given}"
-  return [] if given == "" or declares? m name or named? m given
-  reads = if one? "  models/find_by" "  models/matching"
-  args = ["db" "{r.name}_model" "\"{k.column}\"" "{given}.id"]
-  [(derive/define m.name (association name given (wrapped reads args)))]
-
-fn owner_of m r k
-  given = singular k.table
-  own = stem k.column == r.name
-  name = if own "of_{given}" "{stem k.column}_of_{given}"
-  return [] if given == "" or declares? m name or named? m given
-  args = ["db" "{r.name}_model" "{given}.{k.column}"]
-  call = wrapped "  models/find" args
-  [(derive/define m.name (association name given call))]
-
-# A key column's name without its `_id`: `owner_id` reads as `owner`.
-fn stem col
-  return col if not text/ends_with? col "_id"
-  plain (text/slice col 1 (length col - 3))
-
 # Whether the module declares a function or a record of this name, which
 # a parameter of that name could not shadow.
 fn named? m name
   declares? m name or list/any? m.records (r -> r.name == name)
-
-# `../models` is this module, written from here, as a definition's imports
-# are; kanso rewrites it from the module the reader joins.
-fn association name given call
-  "import \"../models\"\n\npub fn {name} db {given}\n{call}\n"
 
 # A call as the formatter writes it: on one line when it fits in 80 columns,
 # and one argument to a line, two spaces in, when it does not. `head` holds
@@ -891,6 +836,17 @@ pub fn where viewer db model field value
   from = "from {table_of model["table"]} where {field} = $1 order by id"
   pg/query db "select {names} {from}" ["{value}"]
     .> (r -> rows_shown viewer model r)
+
+# The records that the rows of `table` join to `value`, which the session's
+# viewer may see: `mine` is the column of `table` that names one of these
+# records and `other` the column that holds `value`. A record joined twice is
+# listed once.
+pub fn reached db model table mine other value
+  names = text/join (column_list model["columns"]) ", "
+  joined = "select {mine} from {table} where {other} = $1"
+  from = "from {table_of model["table"]} where id in ({joined}) order by id"
+  pg/query db "select {names} {from}" ["{value}"]
+    .> (r -> rows_shown (pg/asker db) model r)
 
 # The same reads for an action, which holds the session senro handed it and
 # nothing else. The web layer has named whoever is signed in on that session

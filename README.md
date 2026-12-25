@@ -773,7 +773,35 @@ handed the event's `detail` as text (kata/README.md, Components).
   other. A module that declares a function of the same name keeps its own,
   as does one that declares a pub function or record named as the parameter
   (`note`, `page`). A schema read from `schema.sql` takes its keys from the
-  dump's `FOREIGN KEY ... REFERENCES` constraints. `models/paged db sql params number
+  dump's `FOREIGN KEY ... REFERENCES` constraints.
+
+  So a relationship's name comes from its column and its model from the
+  migration, and nothing repeats either. What a key cannot say goes in a
+  model module's `associations`, a list of calls:
+
+  ```
+  # post.kso
+  pub associations = [
+    (models/legacy_foreign_key "owner" "owner_ref" "users")
+    (models/through "taggings")
+  ]
+  ```
+
+  `models/through "taggings"` reaches across a table that joins two others.
+  `taggings` holds a `post_id` and a `tag_id`, so `post/of_tag db tag`
+  answers the posts of a tag that the viewer may see, each once, and the same
+  line in `tag.kso` gives `tag/of_post db post`. The joining table needs no
+  model.
+
+  `models/legacy_foreign_key name column parent` is for a database senro did
+  not design. It names the row a column holds when the column is not called
+  `<name>_id`, or when the database has no foreign key for it, and gives the
+  same readers: `post/of_owner db user` and `user/owner_of_post db post`. A
+  foreign key on a column that is not `<name>_id` is refused without one
+  (`spec/errors/foreign_key_not_named_for_its_row`), and so is a declaration
+  the convention makes unnecessary.
+
+  `models/paged db sql params number
   per` reads one page of a query, as Pagy does: its rows, its number, and
   whether another follows, which it learns by asking for one row more than
   the page shows. `models/page_number` reads the page a query string names,

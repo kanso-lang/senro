@@ -1,0 +1,9 @@
+import "../../../models"
+import "./migrations"
+import "./post"
+import "./user"
+
+derive models/tables
+
+# The convention already reads `author_id`.
+print "unreached"

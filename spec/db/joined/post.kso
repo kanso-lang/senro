@@ -1,0 +1,13 @@
+import "../../../models"
+
+# The column that holds a post's owner is `owner_ref`, which senro would not
+# choose, so the module says what it is. `post/of_owner` and
+# `user/owner_of_post` come of it.
+pub associations = [
+  (models/legacy_foreign_key "owner" "owner_ref" "users")
+  (models/through "taggings")
+]
+
+# A post whose title says so shows to nobody, so a tag's posts leave it out.
+pub fn visible? _ p
+  p.title != "hidden"

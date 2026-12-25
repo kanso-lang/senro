@@ -1,0 +1,22 @@
+import "../../../models"
+
+pub all = [
+  (models/create_table "users" [name])
+  (models/create_table "posts" [title owner_ref author_id])
+  (models/create_table "tags" [name])
+  (models/create_table "taggings" [post_id tag_id])
+  (models/add_foreign_key "posts" "author_id" "users")
+  (models/add_foreign_key "taggings" "tag_id" "tags")
+]
+
+name = models/column "name" "text not null"
+
+title = models/column "title" "text not null"
+
+owner_ref = models/column "owner_ref" "integer not null"
+
+author_id = models/column "author_id" "integer not null"
+
+post_id = models/column "post_id" "integer not null"
+
+tag_id = models/column "tag_id" "integer not null"

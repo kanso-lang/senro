@@ -1,0 +1,5 @@
+import "../../../models"
+
+# `follows` joins users to users. `user/of_follower db u` answers the users
+# `u` follows, and `user/of_followed db u` the ones who follow `u`.
+pub associations = [(models/through "follows")]

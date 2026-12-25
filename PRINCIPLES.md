@@ -67,6 +67,16 @@ wrong. The name says what it is: a compatibility measure. Each alias answers
 with a permanent redirect to its route, so every resource keeps one URL, and
 an alias pointing at no route is refused like any other mistake.
 
+## A relationship is named by its key
+
+A foreign key says everything a relationship needs (kanso#2497). The column
+names it and the migration says whose row it holds, so `posts.owner_id`
+pointing at `users` is an owner who is a user, and both directions are
+readers the app calls without declaring them. A column that breaks the
+convention is allowed for a database senro did not design, and only through
+`models/legacy_foreign_key`. As with `legacy_route_aliases`, the name says
+what it is for, so nobody reaches for it in a new table.
+
 ## The schema comes from the migrations
 
 There is no schema file (kanso#2186). A kanso migration is a value built from
