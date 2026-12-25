@@ -1,0 +1,9 @@
+import "../../../models"
+import "./migrations"
+import "./post"
+import "./user"
+
+derive models/tables
+
+# The posts table has no `writer_ref`.
+print "unreached"

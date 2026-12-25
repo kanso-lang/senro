@@ -1,0 +1,7 @@
+1 owns ["first"]
+post 3 is bo's
+post 1 is tagged ["tea" "snow"]
+tag 1 is on ["first" "third"]
+1 follows ["bo" "cy"]
+["ada" "bo"] follow 3
+follow 1 is of bo

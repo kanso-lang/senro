@@ -1,0 +1,9 @@
+import "../../../models"
+import "./migrations"
+import "./post"
+import "./user"
+
+derive models/tables
+
+# An association that is not written as a call.
+print "unreached"

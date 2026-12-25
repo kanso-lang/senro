@@ -1,0 +1,64 @@
+import "../../step"
+import "./follow"
+import "./post"
+import "./tag"
+import "./user"
+import "std/list"
+
+pub fn posts_owned db id
+  user/find db id
+    .> step/sure
+    .> (u -> post/of_owner db u)
+    .> step/sure
+    .> (ps -> said db "{id} owns {titles ps}")
+
+pub fn owner_of db id
+  post/find db id
+    .> step/sure
+    .> (p -> user/owner_of_post db p)
+    .> step/sure
+    .> (u -> said db "post {id} is {u.name}'s")
+
+pub fn tags_of db id
+  post/find db id
+    .> step/sure
+    .> (p -> tag/of_post db p)
+    .> step/sure
+    .> (ts -> said db "post {id} is tagged {names ts}")
+
+pub fn posts_tagged db id
+  tag/find db id
+    .> step/sure
+    .> (t -> post/of_tag db t)
+    .> step/sure
+    .> (ps -> said db "tag {id} is on {titles ps}")
+
+pub fn followed_by db id
+  user/find db id
+    .> step/sure
+    .> (u -> user/of_follower db u)
+    .> step/sure
+    .> (us -> said db "{id} follows {names us}")
+
+pub fn followers_of db id
+  user/find db id
+    .> step/sure
+    .> (u -> user/of_followed db u)
+    .> step/sure
+    .> (us -> said db "{names us} follow {id}")
+
+pub fn followed_in db id
+  follow/find db id
+    .> step/sure
+    .> (f -> user/followed_of_follow db f)
+    .> step/sure
+    .> (u -> said db "follow {id} is of {u.name}")
+
+fn titles ps
+  list/to_list (list/map ps (p -> p.title))
+
+fn names rows
+  list/to_list (list/map rows (r -> r.name))
+
+fn said db line
+  print line .> (_ -> effect db)

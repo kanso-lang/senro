@@ -1,0 +1,4 @@
+error[derive]: `author_id` already says `author`, so it needs no `legacy_foreign_key`
+  --> ./post.kso:3:22
+   3 | pub associations = [(models/legacy_foreign_key "author" "author_id" "users")]
+                            ^

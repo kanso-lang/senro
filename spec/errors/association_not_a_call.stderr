@@ -1,0 +1,4 @@
+error[derive]: write each association as a call: `(models/through "taggings")`
+  --> ./post.kso:1:5
+   1 | pub associations = ["taggings"]
+           ^

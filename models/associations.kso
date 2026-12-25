@@ -1,0 +1,269 @@
+import "../names"
+import "std/derive"
+import "std/list"
+import "std/text"
+
+# A key as its readers know it: the name of the row its column holds, the
+# table and column that hold it, and the table whose row it is.
+type relation
+  name
+  table
+  column
+  parent
+
+# One entry of a model module's `associations`, as `legacy_foreign_key` or
+# `through` makes it.
+type association_entry
+  words
+
+# The relations found so far, the readers written through a join table, and
+# the refusals.
+type relating
+  relations
+  written
+  refused
+
+# A module that holds one model, beside that model's record.
+type holder
+  home
+  record
+
+# A model's `associations` say what its keys cannot. The column names the row
+# it holds and the migration names the table, so `posts.owner_id` reads as an
+# `owner` that is a `user` with nothing declared. `associations` is a list of
+# calls, each read where it is written.
+#
+# `(models/legacy_foreign_key "owner" "owner_ref" "users")` in `post.kso`
+# says `owner_ref` holds a row of `users` called `owner`, for a column that
+# is not named `<name>_id` or that has no foreign key in the database. It
+# writes the readers `owner_id` would have: `post/of_owner db user` and
+# `user/owner_of_post db post`. A new table has no use for it, which is why
+# its name says legacy (kanso#2497).
+pub fn legacy_foreign_key name col parent
+  association_entry [name col parent]
+
+# `(models/through "taggings")` in `tag.kso` says the rows of `taggings` join
+# tags to what its other keys hold. With a `post_id` there, `tag/of_post db
+# post` lists the tags of a post that the viewer may see, each once, as
+# Rails' `has_many :through` does.
+pub fn through table
+  association_entry [table]
+
+# Each foreign key reads both ways, as Rails' `has_many` and `belongs_to`
+# do, and each reader is named for the key's column, its stem being the
+# column without `_id`. The child's module gets `of_<stem>`, the rows of its
+# table that hold a given parent, which the viewer may see: `pages/of_note db
+# note`, or `posts/of_owner db user` for `posts.owner_id`. When the column
+# has a unique index a parent holds at most one, as Rails' `has_one`, and
+# the reader answers that row or none. The parent's module gets the row a
+# given child holds: `of_<child>` when the stem is the parent's own name, as
+# `notes/of_page db page`, and `<stem>_of_<child>` when it is not, as
+# `users/owner_of_post db post`, so two keys to one parent read apart. Each
+# reader lives in the module whose rows it answers and reads the other
+# record's field by name, so neither module imports the other, and an app
+# may import either into the other without a cycle. A module that declares a
+# function of the same name keeps its own, and so does one that declares
+# the name its parameter takes. A table no module keeps a model of, as one
+# that only joins two others, has no record to read a parent from.
+fn linked p schema keyed uniq
+  each = (acc m -> list/concat acc (records_of m schema))
+  shapes = list/fold p.modules [] each
+  tables_read = list/to_list (list/map shapes (r -> names/plural r.name))
+  known = (k -> list/any? tables_read (t -> t == k.table))
+  readable = list/to_list (list/select keyed known)
+  in_module = (acc m -> list/concat acc (linked_in m schema readable uniq))
+  list/fold p.modules [] in_module
+
+fn linked_in m schema keyed uniq
+  each = records_of m schema
+  list/fold each [] (acc r -> list/concat acc (associated m r keyed uniq))
+
+fn associated m r keyed uniq
+  return [] if not list/any? r.fields (f -> f == "id")
+  table = names/plural r.name
+  owned = list/select keyed (k -> k.table == table)
+  owners = list/select keyed (k -> k.parent == table)
+  only = (k -> list/any? (present uniq[k.table]) (cs -> cs == [k.column]))
+  rows = list/fold owned [] (acc k -> list/concat acc (rows_of m r k (only k)))
+  list/fold owners rows (acc k -> list/concat acc (owner_of m r k))
+
+fn rows_of m r k one?
+  given = k.name
+  name = "of_{given}"
+  return [] if given == "" or declares? m name or named? m given
+  reads = if one? "  models/find_by" "  models/matching"
+  args = ["db" "{r.name}_model" "\"{k.column}\"" "{given}.id"]
+  [(derive/define m.name (association name given (wrapped reads args)))]
+
+fn owner_of m r k
+  given = singular k.table
+  own = k.name == r.name
+  name = if own "of_{given}" "{k.name}_of_{given}"
+  return [] if given == "" or declares? m name or named? m given
+  args = ["db" "{r.name}_model" "{given}.{k.column}"]
+  call = wrapped "  models/find" args
+  [(derive/define m.name (association name given call))]
+
+# `../models` is this module, written from here, as a definition's imports
+# are; kanso rewrites it from the module the reader joins.
+fn association name given call
+  "import \"../models\"\n\npub fn {name} db {given}\n{call}\n"
+
+# The keys the app's tables hold, each with the name its readers take: the
+# column without its `_id`, or the name a `legacy_foreign_key` gives it. With
+# them come the readers `through` writes, and what was refused.
+fn relations_of p schema
+  fks = keys_of p p.files["schema.sql"]
+  kept = list/fold p.modules [] (acc m -> list/concat acc (homes m schema))
+  conventional = list/select fks (k -> keyed_by_name? k.column)
+  by_name = (k -> relation (stem k.column) k.table k.column k.parent)
+  start = relating (list/to_list (list/map conventional by_name)) [] []
+  told = list/fold p.modules start (acc m -> associated_in acc m kept)
+  named = list/fold kept told (acc h -> legacies acc h schema fks)
+  odd = list/select fks (k -> not keyed_by_name? k.column)
+  sure = list/fold odd named (acc k -> unspoken acc k p kept)
+  list/fold kept sure (acc h -> joins acc h schema)
+
+fn homes m schema
+  keyed = held_models m schema
+  return [] if length keyed != 1
+  [(holder m keyed[1])]
+
+fn keyed_by_name? col
+  text/ends_with? col "_id" and length col > 3
+
+# A key column's name without its `_id`.
+fn stem col
+  plain (text/slice col 1 (length col - 3))
+
+# Every entry of an `associations` is one of the two calls, written out in
+# the module of the one model it speaks for.
+fn associated_in acc m kept
+  given = m.constants["associations"]
+  return acc if given == none
+  origin = "{m.name}/associations"
+  keyed = list/any? kept (h -> h.home.name == m.name)
+  return refusing acc (derive/refuse origin homeless) if not keyed
+  calls = list/concat (calls_of m legacy_call) (calls_of m through_call)
+  return acc if length given == length calls
+  refusing acc (derive/refuse origin uncalled)
+
+fn calls_of m callee
+  writing = (c -> c.caller == "associations" and c.callee == callee)
+  list/to_list (list/select m.calls writing)
+
+legacy_call = "models/legacy_foreign_key"
+
+through_call = "models/through"
+
+homeless = "`associations` belong in the module of the one model they are for"
+
+uncalled = "write each association as a call: `(models/through \"taggings\")`"
+
+fn refusing acc refusal
+  relating acc.relations acc.written (push acc.refused refusal)
+
+fn legacies acc h schema fks
+  given_calls = calls_of h.home legacy_call
+  list/fold given_calls acc (a c -> legacy a h c schema fks)
+
+fn legacy acc h c schema fks
+  name = blank_if_none c.strings[1]
+  col = blank_if_none c.strings[2]
+  parent = blank_if_none c.strings[3]
+  whole = "write the name, the column and the table it points at as strings"
+  unread = name == "" or col == "" or parent == ""
+  return refusing acc (derive/refuse_call c whole) if unread
+  known = relation name (names/plural h.record.name) col parent
+  why = legacy_fault known schema fks
+  return refusing acc (derive/refuse_call c why) if why != ""
+  relating (push acc.relations known) acc.written acc.refused
+
+# What is wrong with a `legacy_foreign_key`, or "".
+fn legacy_fault k schema fks
+  columns = column_names schema[k.table]
+  has = "it has {text/join columns ", "}"
+  stray_key = "`{k.column}` is not a column of `{k.table}`: {has}"
+  return stray_key if not list/any? columns (n -> n == k.column)
+  return "no table `{k.parent}` in the schema" if schema[k.parent] == none
+  same = (f -> f.table == k.table and f.column == k.column)
+  key_fault k (list/to_list (list/select fks same))[1]
+
+fn key_fault _ none
+  ""
+
+fn key_fault k other
+  called = "`{k.column}` already says `{stem k.column}`"
+  plain_said = "{called}, so it needs no `legacy_foreign_key`"
+  return plain_said if keyed_by_name? k.column
+  return "" if other.parent == k.parent
+  "`{k.column}` holds a row of `{other.parent}`, not of `{k.parent}`"
+
+# A key whose column is not named `<name>_id`, and that no
+# `legacy_foreign_key` names, is refused where the migration adds it, or at
+# its model when a `schema.sql` declares it. A key whose table has no model
+# gets no readers, since no module could name it.
+fn unspoken acc k p kept
+  told = (r -> r.table == k.table and r.column == k.column)
+  return acc if list/any? acc.relations told
+  mine = (h -> names/plural h.record.name == k.table)
+  unspoken_at acc k p (list/to_list (list/select kept mine))[1]
+
+fn unspoken_at acc _ _ none
+  acc
+
+fn unspoken_at acc k p h
+  example = "legacy_foreign_key \"name\" \"{k.column}\" \"{k.parent}\""
+  at = "in the `associations` of `{h.home.name}`"
+  odd = "`{k.column}` is not named `<name>_id`"
+  said = "{odd}: name it with `(models/{example})` {at}"
+  adding = (c -> c.callee == key_call and c.strings[2] == k.column)
+  in_module = (acc_calls m -> list/concat acc_calls m.calls)
+  calls = list/fold p.modules [] in_module
+  added = (list/to_list (list/select calls adding))[1]
+  return refusing acc (derive/refuse h.home.name said) if added == none
+  refusing acc (derive/refuse_call added said)
+
+key_call = "models/add_foreign_key"
+
+fn joins acc h schema
+  given_calls = calls_of h.home through_call
+  list/fold given_calls acc (a c -> joined_by a h c schema)
+
+fn joined_by acc h c schema
+  table = blank_if_none c.strings[1]
+  mine = names/plural h.record.name
+  keyed = list/to_list (list/select acc.relations (k -> k.table == table))
+  ours = list/to_list (list/select keyed (k -> k.parent == mine))
+  why = through_fault table mine schema (length ours) (length keyed)
+  return refusing acc (derive/refuse_call c why) if why != ""
+  list/fold ours acc (x a -> across x h c a keyed)
+
+# A joining table's key to this model, read with each of its other keys.
+fn across acc h c a keyed
+  others = list/select keyed (k -> k.column != a.column)
+  list/fold others acc (x b -> reader_through x h c a b)
+
+# What is wrong with a `through`, or "".
+fn through_fault "" _ _ _ _
+  "write the joining table as a string"
+
+fn through_fault table mine schema ours keyed
+  return "no table `{table}` in the schema" if schema[table] == none
+  return "`{table}` holds no key to `{mine}`" if ours == 0
+  return "`{table}` holds no key but the one to `{mine}`" if keyed == 1
+  ""
+
+fn reader_through acc h c a b
+  name = "of_{b.name}"
+  table = names/plural h.record.name
+  own = list/any? acc.relations (k -> k.table == table and k.name == b.name)
+  direct = "`{h.home.name}/{name}` already reads `{table}` by a key of its own"
+  return refusing acc (derive/refuse_call c direct) if own
+  return acc if declares? h.home name or named? h.home b.name
+  model = "{h.record.name}_model"
+  quoted = ["\"{a.table}\"" "\"{a.column}\"" "\"{b.column}\""]
+  args = list/concat ["db" model] (list/concat quoted ["{b.name}.id"])
+  source = association name b.name (wrapped "  models/reached" args)
+  known = derive/define h.home.name source
+  relating acc.relations (push acc.written known) acc.refused

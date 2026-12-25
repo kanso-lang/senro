@@ -1,0 +1,4 @@
+error[derive]: `writer_ref` is not a column of `posts`: it has id, title, owner_ref, author_id, created_at, updated_at
+  --> ./post.kso:3:22
+   3 | pub associations = [(models/legacy_foreign_key "writer" "writer_ref" "users")]
+                            ^

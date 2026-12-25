@@ -1,0 +1,6 @@
+import "../../../models"
+
+# `followed_id` has no foreign key in the database, so its key is declared.
+pub associations = [
+  (models/legacy_foreign_key "followed" "followed_id" "users")
+]

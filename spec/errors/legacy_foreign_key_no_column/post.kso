@@ -1,0 +1,3 @@
+import "../../../models"
+
+pub associations = [(models/legacy_foreign_key "writer" "writer_ref" "users")]
