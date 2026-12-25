@@ -1,0 +1,75 @@
+import "../../../pg"
+import "./server"
+import "std/list"
+
+asked = pg/to_ask "select id, name from people" []
+
+joined_in = pg/to_listen "senro"
+
+# What the reply to a statement comes to, when its bytes arrive in the pieces
+# given.
+pub fn answer pieces
+  shown (list/fold pieces asked.next heard)
+
+# The payloads a listener has heard, when what follows its `listen` arrives in
+# the pieces given.
+pub fn told pieces
+  "{payloads (list/fold pieces joined_in.next overheard)}"
+
+fn heard t:pg/talk piece
+  pg/hear t piece
+
+fn heard r _
+  r
+
+fn shown r:pg/reply
+  "{pg/answered r}"
+
+fn shown _:pg/talk
+  "waiting for more"
+
+fn shown f
+  "{f}"
+
+fn overheard t:pg/talk piece
+  joined (pg/hear t piece)
+
+fn overheard e:pg/ear piece
+  pg/overhear e piece
+
+fn overheard f _
+  f
+
+fn joined r:pg/reply
+  pg/listening r
+
+fn joined t
+  t
+
+fn payloads e:pg/ear
+  e.payloads
+
+fn payloads other
+  "{other}"
+
+# `whole` cut in two at each byte but the first and heard as two reads, and
+# how many of those `hearing` makes something else of.
+pub fn cut_anywhere whole hearing
+  want = hearing [whole]
+  cuts = up_to (length whole) 2 []
+  odd = list/reject cuts (at -> hearing (halves whole at) == want)
+  "{length cuts} cuts, {length (list/to_list odd)} heard differently"
+
+fn up_to last at acc
+  return acc if at > last
+  up_to last (at + 1) (push acc at)
+
+pub fn byte_by_byte whole hearing
+  hearing (list/to_list (list/map whole (b -> server/said [[b]])))
+
+fn halves whole at
+  [(part whole 1 at) (part whole at (length whole + 1))]
+
+fn part whole from to
+  few = list/take (list/drop whole (from - 1)) (to - from)
+  server/said [(list/to_list few)]

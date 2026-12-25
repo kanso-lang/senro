@@ -1,0 +1,73 @@
+import "../../../pg"
+import "./server"
+import "std/list"
+import "std/text"
+
+# A sign-in against a server that asks for the password "pencil", with every
+# random part fixed. The proof and the signature it should end in are worked
+# out with Python's hmac, by RFC 5802.
+nonce = "fyko+d2lbbFgONRv9qkxdawL"
+
+both = "{nonce}3rfcNHYJY1ZVvWVs7j"
+
+challenge = "r={both},s=QSXCR+Q6sek8bf92,i=2"
+
+signature = "v=D4YUzpsZR6ELvWPMeCRG3jSgRkAXwvme6sRP8PbaKng="
+
+first = pg/to_sign_in "ana" "app" "pencil" "" nonce
+
+asked_for = server/said [(server/asks 10 ["SCRAM-SHA-256" [0]])]
+
+challenged = server/said [(server/asks 11 [(server/codes challenge)])]
+
+fn proved v
+  signed = server/asks 12 [(server/codes v)]
+  server/said [signed (server/asks 0 []) server/ready]
+
+pub proving = [asked_for challenged (proved signature)]
+
+pub pretending = [asked_for challenged (proved "v=bm90IGl0")]
+
+# Each thing the client says and what the sign-in comes to, when the server
+# answers with these, one for each thing said.
+pub fn signed_in replies
+  print (seen first.bytes) .> (_ -> after first replies 1)
+
+fn after s:pg/say replies at
+  reply_to s replies at replies[at]
+
+fn after _:pg/signed_in _ _
+  print "signed in"
+
+fn after f _ _
+  print "{f}"
+
+fn reply_to _ _ _ none
+  print "nothing more from the server"
+
+fn reply_to s replies at bs
+  heard (pg/hear s.next bs) replies at
+
+fn heard r:pg/reply replies at
+  next = pg/admitted r
+  spoken next .> (_ -> after next replies (at + 1))
+
+fn heard _:pg/talk _ _
+  print "waiting for more"
+
+fn heard f _ _
+  print "{f}"
+
+fn spoken s:pg/say
+  print (seen s.bytes)
+
+fn spoken _
+  effect 0
+
+# The bytes as text, with a dot for each that is no letter, digit or sign.
+fn seen bs
+  text/join (list/to_list (list/map bs (b -> letter b))) ""
+
+fn letter b
+  return "." if b < 32 or b > 126
+  text/from_code b

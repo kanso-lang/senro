@@ -1,0 +1,22 @@
+import "../../../pg"
+import "../../step"
+
+pub connected = pg/connect "127.0.0.1" 54329 "postgres" "postgres" ""
+  .> step/sure
+
+twice = """
+  begin;
+  notify senro_noticed_spec, 'items';
+  notify senro_noticed_spec, 'lists';
+  commit
+"""
+
+pub fn both l
+  connected
+    .> (other -> pg/run other twice .> step/sure .> (_ -> pg/close other))
+    .> (_ -> told_one l)
+    .> (n -> told_one n.listener)
+    .> (n -> pg/close n.listener)
+
+fn told_one l
+  pg/notified l .> step/sure .> (n -> print n.payload .> (_ -> n))

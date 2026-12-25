@@ -1,0 +1,10 @@
+import "../../../pg"
+import "../../step"
+import "./hearing"
+
+# Two notifications sent by one transaction reach the listener in one read.
+# The second is held until it is asked for (senro#212).
+hearing/connected
+  .> (db -> pg/listen db "senro_noticed_spec")
+  .> step/sure
+  .> hearing/both
