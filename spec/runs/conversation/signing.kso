@@ -36,7 +36,7 @@ pub fn signed_in replies
 fn after s:pg/say replies at
   reply_to s replies at replies[at]
 
-fn after _:pg/signed_in _ _
+fn after _:pg/session_open _ _
   print "signed in"
 
 fn after f _ _

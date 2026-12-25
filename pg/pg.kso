@@ -312,7 +312,7 @@ fn began c user database password options
 fn stepped c s:say
   exchanged c s .> (r -> stepped_on c r)
 
-fn stepped c _:signed_in
+fn stepped c _:session_open
   effect (session c "")
 
 fn stepped _ f

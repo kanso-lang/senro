@@ -37,7 +37,7 @@ pub type reply
   unread
 
 # What a sign-in comes to when Postgres let the user in.
-pub type signed_in
+pub type session_open
 
 # What a session that listens has heard and not yet told, and the bytes after
 # it.
@@ -220,7 +220,7 @@ pub fn admitted r:reply
 
 fn next_step s:opening ms
   request = list/find ms asks_password?
-  return signed_in if request == none
+  return session_open if request == none
   authenticated s (be32_at request.body 1)
 
 fn next_step s:proposed ms
@@ -230,7 +230,7 @@ fn next_step s:proving ms
   final = list/find ms (m -> m.kind == 82 and be32_at m.body 1 == 12)
   return lost "the server never proved it knew the password" if final == none
   verdict = utf8_of (slice final.body 5 (length final.body - 4))
-  return signed_in if verdict == "v={s.server}"
+  return session_open if verdict == "v={s.server}"
   lost "the server's proof does not match; this is not the server you think"
 
 fn next_step _ _
