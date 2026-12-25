@@ -117,18 +117,19 @@ pub fn api senro singular fields
 fn whole senro s about its examples maps grand
   imports = [
     "import \"{senro}/visit\""
+    (if (s.parent == none) "" "import \"{senro}/web\"")
     "import \"./given\""
     "import \"std/expect\""
     "import \"std/spec\""
-    ""
   ]
   head = [
+    ""
     (scaffold/comment (text/join about " "))
     "test_{s.plural} = describe \"{s.plural}\" ["
     "  around (visit/within routes connected)"
   ]
   described = list/concat (list/concat head its) ["]"]
-  parts = list/concat (list/concat imports described) (kept examples)
+  parts = list/concat (list/concat (kept imports) described) (kept examples)
   after = list/concat (below s s.parent grand) maps
   "{text/join (list/concat parts after) "\n"}\n"
 
@@ -246,18 +247,26 @@ fn below _ none _
 
 fn below s parent grand
   name = scaffold/parent_name parent
-  parents = names/plural name
   about = [
     "A {name} for an example's {s.plural} to sit under, and the path to"
-    "them."
+    "them. One that could not be made leaves no path to them."
   ]
-  path = "(n -> effect \"/{parents}/\{n.id}/{s.plural}\")"
-  [
+  path = "(n -> effect ({s.plural}_of n))"
+  made = [
     ""
     (scaffold/comment (text/join about " "))
     "fn {s.plural}_path v"
     (chain (parent_made name grand) [path])
   ]
+  told = [
+    ""
+    "fn {s.plural}_of _:web/refused"
+    "  \"/no-{name}\""
+    ""
+    "fn {s.plural}_of n"
+    "  \"/{names/plural name}/\{n.id}/{s.plural}\""
+  ]
+  list/concat (list/concat made (between name grand)) told
 
 # A parent made through its model, after its own parent when it is nested
 # too, whose id it takes.
@@ -265,9 +274,25 @@ fn parent_made name ""
   ["{name}/create v.db given/{name}"]
 
 fn parent_made name grand
-  first = worded (list/first (text/split grand "_id"))
-  under = "put given/{name} \"{grand}\" \"\{g.id}\""
-  ["{first}/create v.db given/{first}" "(g -> {name}/create v.db ({under}))"]
+  first = grandparent grand
+  ["{first}/create v.db given/{first}" "(n -> {name}_in v n)"]
+
+# The step between a parent and its own.
+fn between _ ""
+  []
+
+fn between name grand
+  [
+    ""
+    "fn {name}_in _ f:web/refused"
+    "  f"
+    ""
+    "fn {name}_in v n"
+    "  {name}/create v.db (put given/{name} \"{grand}\" \"\{n.id}\")"
+  ]
+
+fn grandparent grand
+  worded (list/first (text/split grand "_id"))
 
 # The maps an example sends in place of the model's: one with a text
 # changed, for a spec that changes a row, and one whose number is no number.

@@ -1,4 +1,4 @@
-import "std/net"
+import "../../step"
 import "std/net/http"
 import "std/text"
 
@@ -12,15 +12,9 @@ pub fn index _ _
 fn compared first second
   effect (http/text_page "same session: {first == second}")
 
-pid = net/dial "127.0.0.1" 24403 .> asked
-
-fn asked c
-  net/write c asking .> (_ -> net/read c) .> (raw -> told c raw)
+pid = step/heard 24403 asking .> (raw -> effect (body raw))
 
 asking = "GET /pid HTTP/1.1\r\nhost: localhost\r\n\r\n"
-
-fn told c raw
-  net/close_conn c .> (_ -> effect (body raw))
 
 fn body raw
   parts = text/split raw "\r\n\r\n"

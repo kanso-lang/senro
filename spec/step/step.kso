@@ -1,0 +1,114 @@
+import "../../mail"
+import "../../models"
+import "../../pg"
+import "../../web"
+import "std/io"
+import "std/list"
+import "std/net"
+import "std/os"
+import "std/text"
+import "std/time"
+
+# What the last step of a spec answered. A step that could not be done has
+# nothing to show, so its reason is printed, where the golden differs, and
+# the spec stops.
+pub fn sure none
+  none
+
+pub fn sure f:net/failure
+  stopped "{f}"
+
+pub fn sure f:mail/unsent
+  stopped "{f}"
+
+pub fn sure f:models/differs
+  stopped "{f}"
+
+pub fn sure f:web/refused
+  stopped "{f}"
+
+pub fn sure answer
+  answer
+
+# What a model answered, for a spec that prints a refusal as it prints a row:
+# only a database that could not be asked stops it.
+pub fn asked none
+  none
+
+pub fn asked f:pg/failure
+  stopped "{f}"
+
+pub fn asked answer
+  answer
+
+# What a step that ought to be refused answered: the reason alone, or
+# that it was let through.
+pub fn told f:models/differs
+  print "{f}"
+
+pub fn told f:pg/failure
+  print f.reason
+
+pub fn told _
+  print "it was let through"
+
+# The session `db` once `statements` have run on it, each of them surely.
+pub fn ran db statements
+  list/fold statements (sure db) (acc s -> acc .> (to -> run_on to s))
+
+# The rows `statement` answers, printed; the session is handed on.
+pub fn rows db statement
+  pg/query db statement [] .> sure .> (r -> print r.rows) .> (_ -> db)
+
+fn run_on db s
+  pg/run db s .> sure .> (_ -> db)
+
+# What a server on `port` of this machine answers `request` with, on a
+# connection of its own.
+pub fn heard port request
+  net/dial "127.0.0.1" port .> sure .> (c -> answered c request)
+
+fn answered c request
+  net/write c request
+    .> sure
+    .> (_ -> net/read c)
+    .> sure
+    .> (raw -> net/close_conn c .> (_ -> raw))
+
+# The whole answer to a request written in parts a moment apart, as a
+# browser sends a head and then its body, read as bytes until the server
+# closes the connection.
+pub fn heard_whole port parts
+  net/dial "127.0.0.1" port .> sure .> (c -> parted c parts)
+
+fn parted c parts
+  list/fold parts (effect 0) (acc p -> acc .> (_ -> written c p))
+    .> (_ -> rest c)
+
+# What is left to read on `c`, as bytes, until the server closes it.
+pub fn rest c
+  gathered c (bytes [])
+
+fn written c part
+  net/write c part .> sure .> (_ -> time/sleep 300)
+
+fn gathered c had
+  net/read_bytes c .> sure .> (more -> gathered_more c had more)
+
+fn gathered_more c had more
+  return net/close_conn c .> (_ -> had) if length more == 0
+  gathered c (list/concat had more)
+
+# The bytes these codes are, for a spec that writes its codes out: each is
+# from 0 to 255, so there are always bytes.
+pub fn bytes codes
+  present (text/to_bytes codes)
+
+fn present none
+  text/bytes ""
+
+fn present bs
+  bs
+
+fn stopped why
+  io/write "stopped: {why}\n" .> (_ -> os/exit 1)

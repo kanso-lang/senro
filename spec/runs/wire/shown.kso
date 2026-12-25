@@ -1,4 +1,5 @@
 import "../../../wire"
+import "../../step"
 import "std/base64"
 import "std/list"
 import "std/text"
@@ -30,7 +31,7 @@ fn same? v back
   v == back
 
 pub fn read codes
-  wire/unpacked (text/to_bytes codes)
+  wire/unpacked (step/bytes codes)
 
 # A pair as its two values in order, and a list of pairs as a count and the
 # pairs.
@@ -50,7 +51,7 @@ fn pair_at bs p
 # Bytes as the text a page holds them in: the text, whether std/base64
 # spells them the same way, and whether the text reads back as the bytes.
 pub fn lettered codes
-  bytes = text/to_bytes codes
+  bytes = step/bytes codes
   spelt = wire/as_text bytes
   back = codes_of (wire/from_text spelt)
   "{spelt} {spelt == base64/encode bytes} {back == codes}"

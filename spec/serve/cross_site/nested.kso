@@ -1,5 +1,5 @@
+import "../../step"
 import "std/list"
-import "std/net"
 import "std/net/http"
 import "std/text"
 
@@ -27,17 +27,12 @@ fn more got k
   knocked k .> (raw -> effect (push got "{shown k}: {heard raw}"))
 
 fn knocked k
-  net/dial "127.0.0.1" 24406 .> (c -> knocking c k)
-
-fn knocking c k
   parts = text/split k "|"
   first = list/first parts
   extra = text/join (list/to_list (list/drop parts 1)) ""
   more_head = if (extra == "") "" "{extra}\r\n"
   head = "{first} HTTP/1.1\r\nhost: localhost:24406\r\n{more_head}"
-  net/write c "{head}content-length: 0\r\n\r\n"
-    .> (_ -> net/read c)
-    .> (raw -> net/close_conn c .> (_ -> effect raw))
+  step/heard 24406 "{head}content-length: 0\r\n\r\n"
 
 # A knock as the golden shows it: the request line, and its headers after a
 # "with", one after another.

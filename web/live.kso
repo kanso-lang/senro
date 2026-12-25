@@ -57,14 +57,17 @@ fn live c pages
   seated pages .> (s -> streamed c pages s)
 
 fn streamed c pages s
-  sent_all = net/write c stream_head .> (_ -> passed c s)
-  sent_all .? (_ -> effect 0) .> (_ -> vacated pages s)
+  net/write c stream_head .> (w -> passed w c s) .> (_ -> vacated pages s)
 
-fn passed c s
+# `w` is what the last write to the page answered.
+fn passed _:net/failure _ _
+  none
+
+fn passed _ c s
   pool/take s.bell
     .> (_ -> pool/take s.mail)
     .> (held -> pool/give s.mail [] .> (_ -> net/write c (text/join held "")))
-    .> (_ -> passed c s)
+    .> (w -> passed w c s)
 
 # A seat that was sat in before may hold a line or two its last page never
 # read. The page that takes it is told of a change that came before it, and
@@ -119,21 +122,32 @@ fn rung _ _
 fn relaying connect pages
   connect
     .> (db -> heard_through db pages)
-    .? relay_lost
     .> (_ -> time/sleep 1000)
     .> (_ -> relaying connect pages)
 
+fn heard_through f:pg/failure _
+  relay_lost f
+
 fn heard_through db pages
-  heard_all = pg/run db "listen senro" .> (_ -> relayed db pages)
-  heard_all .? relay_lost .> (_ -> pg/close db)
+  pg/run db "listen senro"
+    .> (r -> relayed r db pages)
+    .> relay_lost
+    .> (_ -> pg/close db)
 
-fn relayed db pages
-  pg/notified db
-    .> (p -> announced pages "data: changed {p}\n\n")
-    .> (_ -> relayed db pages)
+fn relayed f:pg/failure _ _
+  f
 
-fn relay_lost u
-  io/write_err "senro: the live listener stopped: {u.reason}\n"
+fn relayed _ db pages
+  pg/notified db .> (p -> relayed_on p db pages)
+
+fn relayed_on f:pg/failure _ _
+  f
+
+fn relayed_on p db pages
+  announced pages "data: changed {p}\n\n" .> (_ -> relayed true db pages)
+
+fn relay_lost f
+  io/write_err "senro: the live listener stopped: {f}\n"
 
 # A comment line to every page, each `beat`.
 fn beating pages

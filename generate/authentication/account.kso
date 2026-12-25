@@ -6,7 +6,6 @@ import "./credential"
 import "./user"
 import "./views"
 import "std/list"
-import "std/net/http"
 
 # The signed-in visitor's own account, as Devise's registrations#edit is:
 # the address it signs in with and its passkeys, with a passkey added from
@@ -26,8 +25,8 @@ pub fn show req db
 pub fn update req db
   user/find db (web/viewer req) .> (u -> renewing req db u)
 
-fn renewing _ _ none
-  effect http/not_found
+fn renewing _ _ f:web/refused
+  f
 
 fn renewing req db u
   given = web/value (web/input req) "password"
@@ -52,7 +51,7 @@ fn saving req db u given
   pending = blank_if_none (web/session req)["pending"]
   return effect (unsaved req) if not passwords/matches? given pending
   user/update (models/as_app db) "{u.id}" { "digest":pending }
-    .> (_ -> effect (saved req u pending))
+    .> (w -> web/then w (_ -> saved req u pending))
 
 fn saved req u digest
   back = web/redirect "/account" "Your new password is saved."
@@ -70,12 +69,17 @@ fn blank_if_none v
 
 # The account's page, with a new challenge for adding a passkey, kept in the
 # session for the authenticator's answer to match.
-fn opened _ _ none _
-  effect http/not_found
+fn opened _ _ f:web/refused _
+  f
 
 fn opened req db u told
-  credential/paged db "user_id" u.id 1 key_most
-    .> (p -> passkeys/challenge .> (c -> effect (page req u p.rows c told)))
+  credential/paged db "user_id" u.id 1 key_most .> (p -> with_keys req u p told)
+
+fn with_keys _ _ f:web/refused _
+  f
+
+fn with_keys req u p told
+  passkeys/challenge .> (c -> effect (page req u p.rows c told))
 
 # More passkeys than anyone holds, so one page reads them all.
 key_most = 100

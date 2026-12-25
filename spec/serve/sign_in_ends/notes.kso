@@ -1,7 +1,7 @@
 import "../../../web"
 import "std/net/http"
 
-pub without_sign_in = ["index"]
+pub without_sign_in = ["create" "index"]
 
 # An open page, which says who it reads as signed in.
 pub fn index req _
@@ -13,6 +13,10 @@ fn named ""
 
 fn named who
   who
+
+# Open to anyone who asks, and refused by its model whoever asks.
+pub fn create _ _
+  effect web/denied
 
 # Writing a note needs a visitor who has signed in.
 pub fn new _ _

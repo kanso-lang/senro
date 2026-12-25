@@ -1,5 +1,6 @@
 import "../../../models"
 import "../../../pg"
+import "../../step"
 import "./comment"
 import "./migrations"
 import "./post"
@@ -29,8 +30,8 @@ seeded = """
 made = models/made schema
 
 pg/connect "127.0.0.1" 54329 "postgres" "postgres" ""
-  .> (db -> pg/run db fresh .> (_ -> pg/run db made) .> (_ -> db))
-  .> (db -> pg/run db seeded .> (_ -> db))
+  .> (db -> step/ran db [fresh made])
+  .> (db -> step/ran db [seeded])
   .> (db -> reading/post db 1)
   .> (db -> reading/post db 9)
   .> (db -> reading/post db "ada@example.test")

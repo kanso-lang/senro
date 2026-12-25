@@ -1,5 +1,6 @@
 import "../../../models"
 import "../../../pg"
+import "../../step"
 
 derive models/tables
 
@@ -18,6 +19,7 @@ live = """
 """
 
 pg/connect "127.0.0.1" 54329 "postgres" "postgres" ""
-  .> (db -> pg/run db live .> (_ -> db))
+  .> (db -> step/ran db [live])
   .> (db -> models/compared db schema)
+  .> step/sure
   .> (_ -> print "the database agrees with schema.sql")

@@ -1,4 +1,5 @@
+import "../../step"
 import "./judged"
 import "std/os"
 
-os/read_file "cases.txt" .> (t -> print (judged/all t))
+os/read_file "cases.txt" .> step/sure .> (t -> print (judged/all t))

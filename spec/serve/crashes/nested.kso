@@ -1,0 +1,22 @@
+import "../../step"
+import "std/list"
+import "std/net/http"
+import "std/text"
+
+# Asks the same server six times for a page whose action crashes, and then for
+# a plain one. The first crash used to end the server. The server lends each
+# request one of four sessions, so a crash that kept its session would leave
+# the fifth request waiting for good.
+pub fn index _ _
+  asks = ["/crash" "/crash" "/crash" "/crash" "/crash" "/crash" "/plain"]
+  list/fold asks (effect []) (acc p -> acc .> (got -> more got p))
+    .> (got -> effect (http/text_page (text/join got "; ")))
+
+fn more got path
+  asked path .> (raw -> effect (push got "{path}: {status raw}"))
+
+fn asked path
+  step/heard 24461 "GET {path} HTTP/1.1\r\nhost: localhost\r\n\r\n"
+
+fn status raw
+  list/first (text/split raw "\r\n")

@@ -14,4 +14,7 @@ at 10000000: failed missing on attempt 4: no performer is named missing
 at 10000000: failed broken on attempt 5: it broke
 at 100000000: failed missing on attempt 5: no performer is named missing
 at 100000000: nothing due
-[{ "attempts":"5" "failure":"it broke" "name":"broken" "queue":"default" } { "attempts":"5" "failure":"no performer is named missing" "name":"missing" "queue":"default" } { "attempts":"0" "failure":"" "name":"greet" "queue":"mail" }]
+at 0: failed crash on attempt 1: shl shifts by 0 to 63 places, got 200
+  failed in work/crashed at ./work.kso:29
+[{ "attempts":"5" "failure":"it broke" "name":"broken" "queue":"default" } { "attempts":"5" "failure":"no performer is named missing" "name":"missing" "queue":"default" } { "attempts":"0" "failure":"" "name":"greet" "queue":"mail" } { "attempts":"1" "failure":"shl shifts by 0 to 63 places, got 200
+  failed in work/crashed at ./work.kso:29" "name":"crash" "queue":"crashing" }]

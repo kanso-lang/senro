@@ -1,3 +1,4 @@
+import "../../web"
 import "std/list"
 
 # A thing on the shelf. The module is named for the record, so the models
@@ -19,6 +20,9 @@ pub fn destroy? _ _
 # for them as `item/short meals`, and this body runs only on the server.
 pub fn short _ db meals
   where db "staple" true .> (items -> effect (under items meals))
+
+fn under f:web/refused _
+  f
 
 fn under items meals
   low = list/select items (i -> i.quantity < meals)

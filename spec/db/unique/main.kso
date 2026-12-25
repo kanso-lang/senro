@@ -1,5 +1,6 @@
 import "../../../models"
 import "../../../pg"
+import "../../step"
 import "./account"
 import "./like"
 import "./migrations"
@@ -26,8 +27,9 @@ counted = """
 """
 
 pg/connect "127.0.0.1" 54329 "postgres" "postgres" ""
-  .> (db -> pg/run db fresh .> (_ -> db))
+  .> (db -> step/ran db [fresh])
   .> (db -> models/migrated db "unique" migrations/all)
+  .> step/sure
   .> (db -> signing/made db "ada" "ada")
   .> (db -> signing/made db "a second ada" "ada")
   .> (db -> signing/made db "bob" "bob")
@@ -40,4 +42,4 @@ pg/connect "127.0.0.1" 54329 "postgres" "postgres" ""
   .> (db -> signing/passed db "bob's rain to ada" "bob" "rain" "ada")
   .> (db -> signing/liked db "bob likes hail" "bob" "hail")
   .> (db -> signing/passed db "bob's hail to ada" "bob" "hail" "ada")
-  .> (db -> pg/query db counted [] .> (r -> print r.rows))
+  .> (db -> step/rows db counted)

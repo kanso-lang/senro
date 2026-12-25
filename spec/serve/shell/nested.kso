@@ -1,5 +1,5 @@
+import "../../step"
 import "std/list"
-import "std/net"
 import "std/net/http"
 import "std/text"
 
@@ -16,12 +16,7 @@ fn told got how
   asked how .> (raw -> effect (push got "{how}: {summary raw}"))
 
 fn asked how
-  net/dial "127.0.0.1" 24434 .> (c -> sent c how)
-
-fn sent c how
-  net/write c (request how)
-    .> (_ -> net/read c)
-    .> (raw -> net/close_conn c .> (_ -> effect raw))
+  step/heard 24434 (request how)
 
 fn request "opened"
   wanted = "accept: text/html\r\nsec-fetch-dest: document\r\n"

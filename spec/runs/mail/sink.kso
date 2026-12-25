@@ -1,4 +1,5 @@
 import "../../../mail"
+import "../../step"
 import "std/list"
 import "std/net"
 import "std/os"
@@ -30,6 +31,7 @@ pub fn filed m
   t = mail/text_at m at "spec"
   dir = "outbox.spec"
   mail/sent_through "dir:{dir}" t m
+    .> step/sure
     .> (_ -> os/list_dir dir)
     .> (names -> read_back dir "{list/first names}" t)
     .> (_ -> os/run "rm" ["-r" dir])
@@ -49,7 +51,7 @@ pub fn shown t
 
 # A sink on a port of its own, a delivery to it, and what the sink heard.
 pub fn conversed way
-  net/listen 0 .> (l -> net/port l .> (p -> paired l "{way}:{p}"))
+  net/listen 0 .> step/sure .> (l -> net/port l .> (p -> paired l "{way}:{p}"))
 
 fn paired l way
   pool/make 1 .> (heard -> both l way heard)
@@ -60,18 +62,26 @@ fn both l way heard
 
 fn delivered way heard
   mail/sent_through way (mail/text_at plain at "spec") plain
-    .> (_ -> effect "sent")
-    .? (u -> effect "not sent: {u}")
-    .> (said -> pool/take heard .> (log -> print "{log}{said}"))
+    .> (r -> pool/take heard .> (log -> print "{log}{outcome r}"))
+
+fn outcome u:mail/unsent
+  "not sent: {u.reason}"
+
+fn outcome _
+  "sent"
 
 fn sunk l heard
   net/accept l
-    .> (c -> net/write c "220 sink.test\r\n" .> (_ -> listened c ""))
+    .> step/sure
+    .> (c -> greeted c .> (_ -> listened c ""))
     .> (log -> pool/give heard log)
     .> (_ -> net/close_listener l)
 
+fn greeted c
+  net/write c "220 sink.test\r\n" .> step/sure
+
 fn listened c log
-  net/read c .> (got -> answered c log got)
+  net/read c .> step/sure .> (got -> answered c log got)
 
 fn answered _ log ""
   effect log
@@ -80,7 +90,7 @@ fn answered c log got
   heard = "{log}C: {text/replace got "\r\n" ""}\n"
   return data c heard if got == "DATA\r\n"
   return closed c heard if got == "QUIT\r\n"
-  net/write c (reply got) .> (_ -> listened c heard)
+  net/write c (reply got) .> step/sure .> (_ -> listened c heard)
 
 fn reply got
   return "250-sink.test\r\n250 AUTH PLAIN\r\n" if text/starts_with? got "EHLO"
@@ -88,11 +98,14 @@ fn reply got
   "250 ok\r\n"
 
 fn closed c log
-  net/write c "221 bye\r\n" .> (_ -> net/close_conn c) .> (_ -> effect log)
+  net/write c "221 bye\r\n"
+    .> step/sure
+    .> (_ -> net/close_conn c)
+    .> (_ -> effect log)
 
 # The message, read until the line holding a dot alone.
 fn data c log
-  net/write c "354 go on\r\n" .> (_ -> more c log "")
+  net/write c "354 go on\r\n" .> step/sure .> (_ -> more c log "")
 
 fn more c log had
   net/read c .> (got -> gathered c log "{had}{got}")
@@ -101,4 +114,6 @@ fn gathered c log had
   return more c log had if not text/ends_with? had "\r\n.\r\n"
   lines = text/split had "\r\n"
   sent = text/join lines "\n D: "
-  net/write c "250 queued\r\n" .> (_ -> listened c "{log} D: {sent}\n")
+  net/write c "250 queued\r\n"
+    .> step/sure
+    .> (_ -> listened c "{log} D: {sent}\n")

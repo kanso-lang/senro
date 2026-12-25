@@ -1,5 +1,5 @@
+import "../../step"
 import "std/list"
-import "std/net"
 import "std/net/http"
 import "std/text"
 
@@ -12,15 +12,11 @@ pub fn index _ _
     .> (xs -> sent "" .> (c -> said (push xs c)))
 
 fn sent body
-  net/dial "127.0.0.1" 24426 .> (c -> sending c body)
-
-fn sending c body
   kind = "content-type: application/x-www-form-urlencoded"
   head = "POST /door HTTP/1.1\r\nhost: localhost\r\n{kind}"
   size = "content-length: {length (text/bytes body)}"
-  net/write c "{head}\r\n{size}\r\n\r\n{body}"
-    .> (_ -> net/read c)
-    .> (raw -> net/close_conn c .> (_ -> effect (heard raw)))
+  step/heard 24426 "{head}\r\n{size}\r\n\r\n{body}"
+    .> (raw -> effect (heard raw))
 
 fn said answers
   effect (http/text_page (text/join (list/to_list answers) "\n"))

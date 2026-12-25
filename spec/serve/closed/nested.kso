@@ -1,5 +1,5 @@
+import "../../step"
 import "std/list"
-import "std/net"
 import "std/net/http"
 import "std/text"
 
@@ -7,12 +7,8 @@ import "std/text"
 # answer says so, or a browser keeps the connection to send another request
 # down it. This asks for a page and shows the answer's `connection` header.
 pub fn index _ _
-  net/dial "127.0.0.1" 24412 .> (c -> asked c)
-
-fn asked c
-  net/write c "GET /note HTTP/1.1\r\nhost: localhost\r\n\r\n"
-    .> (_ -> net/read c)
-    .> (raw -> net/close_conn c .> (_ -> effect (told raw)))
+  step/heard 24412 "GET /note HTTP/1.1\r\nhost: localhost\r\n\r\n"
+    .> (raw -> effect (told raw))
 
 fn told raw
   head = text/split (said (text/split raw "\r\n\r\n")[1]) "\r\n"

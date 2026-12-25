@@ -1,5 +1,6 @@
 import "../../../models"
 import "../../../pg"
+import "../../step"
 import "./account"
 import "./counting"
 import "./migrations"
@@ -19,8 +20,9 @@ fresh = """
 """
 
 pg/connect "127.0.0.1" 54329 "postgres" "postgres" ""
-  .> (db -> pg/run db fresh .> (_ -> db))
+  .> (db -> step/ran db [fresh])
   .> (db -> models/migrated db "counted" migrations/all)
+  .> step/sure
   .> (db -> counting/tried db "a visitor makes eve" .> (_ -> db))
   .> (db -> counting/opened db .> (_ -> db))
   .> (db -> counting/missed db "a visitor counts" .> (_ -> db))
@@ -32,4 +34,4 @@ pg/connect "127.0.0.1" 54329 "postgres" "postgres" ""
   .> (db -> counting/untouched (models/as_app db) "no change" .> (_ -> db))
   .> (db -> counting/raced db 8 .> (_ -> db))
   .> (db -> counting/missed_in db "name; drop table accounts")
-  .? (u -> print u.reason)
+  .> step/told

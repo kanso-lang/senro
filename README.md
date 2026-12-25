@@ -139,8 +139,7 @@ A path no route matches, and an action that answers `http/not_found`, get
 `not_found_page`, and an action that fails gets `failed_page`, with the reason
 on standard error. Only those plain answers are replaced: an action that
 draws its own 404 page, or answers JSON, is left alone, and so is a request
-that asked for something other than a page. Not finding a record stays a
-value an action returns; nothing is raised. If drawing an error page fails,
+that asked for something other than a page. If an error page cannot be drawn,
 the plain answer goes out (`spec/serve/error_page_fails`).
 
 `job` writes `tidy_job.kso` and adds its import to the entry. A module named
@@ -514,7 +513,7 @@ handed the event's `detail` as text (kata/README.md, Components).
   no server, keeps its cookies between requests, and holds the last answer's
   status, headers and body. `visit/within` is the `around` hook that wraps an
   example in a transaction and rolls it back; `visit/to` is the same for one
-  function. Steps that end in a failure are rolled back too.
+  function.
 - `names`: how senro names an app's parts, kept apart from the server so a
   program that only draws pages can read it. `names/plural` makes a model's
   table, `names/action_path` the path an action answers, and
@@ -528,19 +527,18 @@ handed the event's `detail` as text (kata/README.md, Components).
   `routes/path_to "posts/index"` and `routes/path_to "posts/show" 3` name a
   route by its action, with the ids its path takes. A name that is no route,
   the wrong number of ids, or a name not written out as a string is refused
-  at the call. A template names its links the same way. A module whose name ends in
-  `_mailer` makes the app's mail, as a Rails mailer does: its pub functions
-  are called by actions in other modules, and none of them is a route. Nor
-  is the `perform` of a module whose name ends in `_job`, which a worker
-  calls (see `jobs` below). Business logic the actions share goes in `lib/`,
-  as a Rails app keeps its own: a module there is imported by the modules
-  that use it and not by the entry, so no convention describes it and none
-  of its functions is a route (`spec/runs/lib`). A
-  module whose member actions (`show`, `edit`, `update`, `destroy`) take no
-  `id` is a singular resource:
-  `profile/show` answers GET /profile, and the module has no `index`. A
-  module whose actions each take a parent's id first is nested under the
-  parent: `comments/index req db post_id` answers GET
+  at the call. A template names its links the same way. A module whose name
+  ends in `_mailer` makes the app's mail, as a Rails mailer does: its pub
+  functions are called by actions in other modules, and none of them is a
+  route. Nor is the `perform` of a module whose name ends in `_job`, which a
+  worker calls (see `jobs` below). Business logic the actions share goes in
+  `lib/`, as a Rails app keeps its own: a module there is imported by the
+  modules that use it and not by the entry, so no convention describes it
+  and none of its functions is a route (`spec/runs/lib`). A module whose
+  member actions (`show`, `edit`, `update`, `destroy`) take no `id` is a
+  singular resource: `profile/show` answers GET /profile, and the module has
+  no `index`. A module whose actions each take a parent's id first is nested
+  under the parent: `comments/index req db post_id` answers GET
   /posts/:post_id/comments and `comments/show req db post_id id` GET
   /posts/:post_id/comments/:id. Nesting goes one level deep, and an action
   of a nested module that takes no `post_id`, or takes it after `id`, is
@@ -548,63 +546,62 @@ handed the event's `detail` as text (kata/README.md, Components).
   the parent's id first. A member action that takes its own `id` and no
   `post_id` is shallow, as Rails' `shallow: true` makes it: `comments/show
   req db id` answers GET /comments/:id, while the list and the form stay
-  under the post (`spec/runs/shallow_routes`). An app
-  that must keep old URLs declares `pub legacy_route_aliases` in one of its
-  modules, a list of calls naming each old path and the action now answering
-  it, as in `[(routes/moved "/signbook" entries/index)]`. A route that has
-  gone shallow keeps its nested address with an alias from it, as
-  `(routes/moved "/posts/:post_id/comments/:id" comments/show)`. The action is code,
-  so the compiler checks its name, and its route gives the alias its method.
-  Each alias answers with a 308 redirect to its action's route, and an alias
-  that names no action, disagrees with it about `:id`, or overlaps another
-  route is refused at the call. `web/moved_to`
-  answers where a request `web/matched` found is redirected. A module that
-  lets one client call an action only so often declares `pub rate_limits`,
-  as in `{ "create":"10 per 3 minutes" }`, and one that caps every client
-  together declares `pub everyone_limits` the same way, as in
-  `{ "create":"100 per day" }` (`spec/serve/everyone_limited`). The server
-  counts each client's calls by its address, in memory, and answers a call
-  past the limit with
-  429 Too Many Requests before it reaches the action, or with what the
-  module's `over_limit req` answers when it writes one. Once it holds more
-  than `web/sweep_past` clients it forgets those whose calls have all aged
-  out, and `web/remembered` says how many it holds. A limit on no action
-  of its module, or one that does not read as a count per a window, is
-  refused at the declaration. `web/peer req` answers the client's address.
-  A request from this machine came through the proxy in front of the app,
-  as one does behind Caddy, so its client is the last address in
-  `x-forwarded-for`; otherwise every visitor would be 127.0.0.1 and share
-  one limit (`spec/serve/proxied`). A request from elsewhere is its
-  connection's address, whatever it claims.
-  The request an action is handed carries the app's secret, `session/secret`
-  or `SENRO_SECRET` when the environment sets it, and every session function
-  reads it there: `web/session req`, `web/viewer req`, `web/kept req r held`.
-  An app that calls one with no `secret` in `session.kso` is refused at the
-  call. An app that wraps its table in `web/requiring_sign_in routes
-  bound_of` asks every action for a visitor who has signed in, except those
-  its module lists in `pub without_sign_in`, as Rails 8's generated
-  authentication does. A visitor who has not is sent to `/session/new`, the
-  path a GET asked for is kept in the session, and `web/return_to req
-  fallback` answers it once the visitor has signed in. A sign-in
-  rests on something the account holds, which `web/signed_in` is given and
-  keeps an HMAC of in the session; the guestbook's is the password's
-  digest. `bound_of db id` reads it at every action, open or not, and a
-  sign-in that rested on something else is over, so a new password ends
-  every older sign-in, as Devise's does. An action that asks for a sign-in
-  sends that visitor to sign in again; an open one runs as if nobody had
-  signed in, and its answer tells the browser to forget the sign-in.
-  A component's action is answered as the page it was posted from, so the
-  table goes through `web/components` first and then through
-  `web/requiring_sign_in`, which applies that page's wall and its
-  `admits` to the action. An app whose sign-ins rest on nothing passes
-  `web/unbound` and "".
-  A module says who may reach its pages with `pub fn admits action viewer
-  db`, which answers an effect of true or false, as a Rails controller's
-  `before_action` authorizes its actions. It is asked once a request is
-  past the sign-in, with the action's name, the viewer's id and the session
-  asking as that viewer, and an action it refuses is answered 403 without
-  running. It may read the database to decide, which is why it answers an
-  effect. A module that defines none admits whoever the sign-in does.
+  under the post (`spec/runs/shallow_routes`). An app that must keep old
+  URLs declares `pub legacy_route_aliases` in one of its modules, a list of
+  calls naming each old path and the action now answering it, as in
+  `[(routes/moved "/signbook" entries/index)]`. A route that has gone
+  shallow keeps its nested address with an alias from it, as `(routes/moved
+  "/posts/:post_id/comments/:id" comments/show)`. The action is code, so the
+  compiler checks its name, and its route gives the alias its method. Each
+  alias answers with a 308 redirect to its action's route, and an alias that
+  names no action, disagrees with it about `:id`, or overlaps another route
+  is refused at the call. `web/moved_to` answers where a request
+  `web/matched` found is redirected. A module that lets one client call an
+  action only so often declares `pub rate_limits`, as in `{ "create":"10 per
+  3 minutes" }`, and one that caps every client together declares `pub
+  everyone_limits` the same way, as in `{ "create":"100 per day" }`
+  (`spec/serve/everyone_limited`). The server counts each client's calls by
+  its address, in memory, and answers a call past the limit with 429 Too
+  Many Requests before it reaches the action, or with what the module's
+  `over_limit req` answers when it writes one. Once it holds more than
+  `web/sweep_past` clients it forgets those whose calls have all aged out,
+  and `web/remembered` says how many it holds. A limit on no action of its
+  module, or one that does not read as a count per a window, is refused at
+  the declaration. `web/peer req` answers the client's address. A request
+  from this machine came through the proxy in front of the app, as one does
+  behind Caddy, so its client is the last address in `x-forwarded-for`;
+  otherwise every visitor would be 127.0.0.1 and share one limit
+  (`spec/serve/proxied`). A request from elsewhere is its connection's
+  address, whatever it claims. The request an action is handed carries the
+  app's secret, `session/secret` or `SENRO_SECRET` when the environment sets
+  it, and every session function reads it there: `web/session req`,
+  `web/viewer req`, `web/kept req r held`. An app that calls one with no
+  `secret` in `session.kso` is refused at the call. An app that wraps its
+  table in `web/requiring_sign_in routes bound_of` asks every action for a
+  visitor who has signed in, except those its module lists in `pub
+  without_sign_in`, as Rails 8's generated authentication does. A visitor
+  who has not is sent to `/session/new`, the path a GET asked for is kept in
+  the session, and `web/return_to req fallback` answers it once the visitor
+  has signed in. A sign-in rests on something the account holds, which
+  `web/signed_in` is given and keeps an HMAC of in the session; the
+  guestbook's is the password's digest. `bound_of db id` reads it at every
+  action, open or not, and a sign-in that rested on something else is over,
+  so a new password ends every older sign-in, as Devise's does. A `bound_of`
+  that answers `web/absent`, for an account that has been removed, ends it
+  too. An action that asks for a sign-in sends that visitor to sign in
+  again; an open one runs as if nobody had signed in, and its answer tells
+  the browser to forget the sign-in. A component's action is answered as the
+  page it was posted from, so the table goes through `web/components` first
+  and then through `web/requiring_sign_in`, which applies that page's wall
+  and its `admits` to the action. An app whose sign-ins rest on nothing
+  passes `web/unbound` and "". A module says who may reach its pages with
+  `pub fn admits action viewer db`, which answers an effect of true or
+  false, as a Rails controller's `before_action` authorizes its actions. It
+  is asked once a request is past the sign-in, with the action's name, the
+  viewer's id and the session asking as that viewer, and an action it
+  refuses is answered 403 without running. It may read the database to
+  decide, which is why it answers an effect. A module that defines none
+  admits whoever the sign-in does.
 
   ```
   pub fn admits "destroy" viewer _
@@ -648,8 +645,8 @@ handed the event's `detail` as text (kata/README.md, Components).
   serve. A new change is a new migration. Each change does nothing when its work is
   already done, so a database made before migrations were recorded takes the
   list safely the first time. Then `models/compared db schema` reads the live
-  tables and answers the session when they agree with the schema, or an err
-  naming every column whose name, type or nullness differs and every table that
+  tables and answers the session when they agree with the schema, or a
+  `models/differs` naming every column whose name, type or nullness differs and every table that
   is missing. Defaults and constraints are not compared, so a key added with
   `models/add_foreign_key table column parent` leaves the schema as it was; it
   makes the column hold a row of `parent` and removes the row with its parent,
@@ -703,7 +700,7 @@ handed the event's `detail` as text (kata/README.md, Components).
 
   | call | answers |
   |---|---|
-  | `note/find db id` | the record, or none |
+  | `note/find db id` | the record, or `web/absent` |
   | `note/find_by db "title" t` | the first record whose field holds the value, or none |
   | `note/all db` | every record, oldest first |
   | `note/newest db` | every record, the one made last first |
@@ -711,8 +708,8 @@ handed the event's `detail` as text (kata/README.md, Components).
   | `note/where db "title" t` | the records whose field holds the value |
   | `note/paged db number per` | one page of the records, oldest first |
   | `note/paged db "author" a number per` | one page of the records whose field holds the value |
-  | `note/create db fields` | the record as stored, or `models/invalid` |
-  | `note/update db id changes` | the record as changed, or `models/invalid` |
+  | `note/create db fields` | the record as stored, or `web/invalid` |
+  | `note/update db id changes` | the record as changed, or `web/invalid` |
   | `note/destroy db id` | the record as it was |
   | `note/increment db id "views"` | the record after one is added to the column |
   | `like/count_of db "track_id" id` | how many records hold the value in the field |
@@ -732,7 +729,12 @@ handed the event's `detail` as text (kata/README.md, Components).
   A read shows only what the viewer's read policy allows. A write asks the
   model's `create?`, `update?` or `destroy?` about the same viewer and
   answers `web/denied` on a no, and `update` and `destroy` answer
-  `web/absent` for an id no row has. A field or an order written out in
+  `web/absent` for an id no row has. Any of these calls may answer a
+  `pg/failure`, when the database could not be asked or would not do it. The
+  typeset `web/refused` covers all of them, so one arm for `f:web/refused`
+  that answers `f` hands on whatever went wrong. `web/then w next` does the
+  same without a function of its own: it answers `w` when `w` is refused, and
+  `next w` when it is not. A field or an order written out in
   the call is checked against the table's columns when the app is checked
   (`spec/errors/order_not_a_column`), and one that arrives in a variable
   is checked before any SQL is sent (`spec/db/asked`,
@@ -751,7 +753,7 @@ handed the event's `detail` as text (kata/README.md, Components).
   which.
 
   Underneath, `models/found viewer db model id`
-  reads a record by its id, or answers none when there is no such row or
+  reads a record by its id, or answers `web/absent` when there is no such row or
   the viewer may not see it, and `models/where viewer db model field value`
   answers the records whose field holds the value, oldest first, that the
   viewer may see: a post's comments are `models/where viewer db
@@ -803,7 +805,7 @@ handed the event's `detail` as text (kata/README.md, Components).
   `models/email_address field value` is the rule that a value is shaped like
   an email address: one @, something on each side of it, and no spaces.
   A record that breaks a rule comes back as
-  `models/invalid`, holding each broken field's message and the record as
+  `web/invalid`, holding each broken field's message and the record as
   given, so the action can show the form again with both.
 - `pg`: a Postgres client written in kanso, speaking the wire protocol over a
   socket, with SCRAM-SHA-256 login and parameterized queries.
@@ -864,12 +866,15 @@ handed the event's `detail` as text (kata/README.md, Components).
   reboot starts both or an upgrade restarts Postgres, waits for it: `app/run`
   tries the first connection again once a second while it is refused, for a
   minute, and says so once (`spec/started_early`).
-  An action
-  that fails is answered with a 500, its reason goes to standard error, and the
-  server keeps serving. An action that answers something other than a
-  response, such as a page's text on its own, is answered the same way. A
-  model's refusal is the exception: an action may hand it on as it got it,
-  and it goes out as the 403 or 404 `web/refusal` makes of it. A connection
+  An action may hand on what a model or a library refused, as it got it.
+  `web/denied` goes out as a 403, `web/absent` as a 404 and `web/invalid` as
+  a 422 with its problems. A failure of the database, the file system or the
+  object store goes out as a 500, with its reason on standard error, and the
+  server keeps serving. So does a crash, such as a number shifted by more places
+  than it has: the action's work ends there, the reason and the line it
+  happened on go to standard error, and every other request carries on
+  (`spec/serve/crashes`). An action that answers something other than a
+  response, such as a page's text on its own, is a 500 too. A connection
   is closed once its request is answered, and also when its client hangs
   up first or never sends one, so a client that leaves costs the server
   nothing it keeps. The server
@@ -890,8 +895,7 @@ handed the event's `detail` as text (kata/README.md, Components).
   `referrer-policy: strict-origin-when-cross-origin`;
   `x-permitted-cross-domain-policies: none`; and `x-xss-protection: 0`. An
   answer that sets one of them itself keeps its own (`spec/serve/guarded`).
-  A failure the app expects
-  should be a value its action answers. It serves files under the app's
+  It serves files under the app's
   `public/`, answers `web/redirect`, and answers `web/json status value`,
   as Rails' `render json:` does, for a request that asks for JSON
   (`web/wants_json? req`): one whose path ends `.json`, matched as the path
@@ -944,8 +948,6 @@ handed the event's `detail` as text (kata/README.md, Components).
   each page is sent a comment line, and a page it cannot be written to is let
   go; that takes two such lines, so a closed tab is forgotten within half a
   minute whether or not anyone is writing.
-  `web/refusal` answers a `web/denied` with 403 Forbidden and a `web/absent`
-  with 404 Not Found.
 - `passwords`: passwords kept as PBKDF2-SHA-256 digests under a salt from
   the operating system's secure source (`os/random_bytes`).
   `passwords/digested password` describes the stored text, which names its
@@ -1032,8 +1034,9 @@ handed the event's `detail` as text (kata/README.md, Components).
   name to a function of the session and the arguments. A worker claims a job
   with `for update skip locked`, so two workers never take the same one, and
   holds it for five minutes, after which a worker that died leaves it to
-  another. A job that succeeds is deleted. One that fails waits attempts^4 +
-  2 seconds and runs again, and after five attempts it stays in the table
+  another. A job that succeeds is deleted. One that hands on a failure,
+  crashes, or answers `jobs/try_again why` with a reason of its own, waits
+  attempts^4 + 2 seconds and runs again, and after five attempts it stays in the table
   with the reason. `jobs/worked` takes one step of that loop at a moment the
   caller names, which is how `spec/db/jobs` runs it. `jobs/beside connect
   queue performers served` runs a worker in a fiber beside `served`, such as

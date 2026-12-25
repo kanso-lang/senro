@@ -1,4 +1,5 @@
 import "../../../pg"
+import "../../step"
 
 # Postgres serves TLS with spec/tls's certificate for localhost, and spec.sh
 # trusts the authority that signed it. The server says whether this session
@@ -7,4 +8,5 @@ asked = "select ssl from pg_stat_ssl where pid = pg_backend_pid()"
 said = (r -> print "the session is encrypted: {r.rows}")
 
 pg/connect_tls "localhost" 54329 "postgres" "postgres" ""
+  .> step/sure
   .> (db -> pg/run db asked .> said .> (_ -> pg/close db))

@@ -1,8 +1,8 @@
+import "../../step"
 import "std/list"
 import "std/net"
 import "std/net/http"
 import "std/text"
-import "std/time"
 
 # A form with a title and three files is sent the way a browser sends it, the
 # head first and the multipart body a moment later. The answer names the key
@@ -30,14 +30,14 @@ head_lines = [
 
 # The PNG signature, a NUL, a 255, and the boundary's own dashes, so the
 # file holds a line break and bytes that are not text.
-png = text/to_bytes [137 80 78 71 13 10 26 10 0 255 45 45]
+png = step/bytes [137 80 78 71 13 10 26 10 0 255 45 45]
 
 script_page = text/bytes "<script>alert(1)</script>"
 
 # Twelve bytes that open as an MP3 does, with an ID3 tag.
-song = text/to_bytes [73 68 51 3 0 0 0 0 0 10 255 251]
+song = step/bytes [73 68 51 3 0 0 0 0 0 10 255 251]
 
-body = text/to_bytes (list/to_list (list/fold pieces [] joined))
+body = step/bytes (list/to_list (list/fold pieces [] joined))
 
 fn joined a p
   list/concat a p
@@ -67,20 +67,7 @@ fn file_head name filename kind
 
 # One request, its head and its body written apart, and the whole answer.
 fn sent h b
-  net/dial "127.0.0.1" 24410 .> (c -> wrote c h b)
-
-fn wrote c h b
-  net/write c h
-    .> (_ -> time/sleep 300)
-    .> (_ -> net/write c b)
-    .> (_ -> heard c (text/to_bytes []))
-
-fn heard c had
-  net/read_bytes c .> (more -> heard_more c had more)
-
-fn heard_more c had more
-  return net/close_conn c .> (_ -> effect had) if length more == 0
-  heard c (list/concat had more)
+  step/heard_whole 24410 [h b]
 
 # The answer's body, as lines.
 fn lines_of raw
@@ -129,7 +116,7 @@ fn spanned_for key a
     ""
     ""
   ]
-  sent (text/join lines "\r\n") (text/to_bytes [])
+  sent (text/join lines "\r\n") (step/bytes [])
     .> (raw -> effect (told_span a raw))
 
 fn ranged? line
@@ -154,7 +141,7 @@ fn decoded none
   ""
 
 fn decoded bs
-  text/utf8 bs
+  blank (text/utf8 bs)
 
 fn both told keyed a b
   [told keyed (shown "photo" a png) (shown "notes" b script_page)]
@@ -168,7 +155,7 @@ fn one_of? digits c
 
 fn asked_for key
   asking = "GET /senro/blobs/{key} HTTP/1.1\r\nhost: localhost\r\n\r\n"
-  sent asking (text/to_bytes [])
+  sent asking (step/bytes [])
 
 fn shown name raw want
   heads = decoded (text/slice raw 1 (gap raw 1 - 1))
@@ -192,7 +179,7 @@ shown_heads = [
 # key that is not one is not looked for.
 fn refused seen
   big = text/join big_lines "\r\n"
-  sent big (text/to_bytes [])
+  sent big (step/bytes [])
     .> (r -> status r)
     .> (s -> asked_for "../../main.kso" .> (r -> effect [s (status r)]))
     .> (more -> asked_for "0123" .> (r -> effect (added seen more r)))
@@ -214,13 +201,15 @@ fn status raw
 
 # A client that asks to continue hears so before it sends its body, and then
 # the answer to the whole request.
-continued = net/dial "127.0.0.1" 24410 .> (c -> waited c)
+continued = net/dial "127.0.0.1" 24410 .> step/sure .> (c -> waited c)
 
 fn waited c
   net/write c (text/join asking_lines "\r\n")
+    .> step/sure
     .> (_ -> net/read c)
-    .> (first -> net/write c body .> (_ -> effect first))
-    .> (first -> heard c (text/to_bytes []) .> (r -> told_both first r))
+    .> step/sure
+    .> (first -> net/write c body .> step/sure .> (_ -> effect first))
+    .> (first -> step/rest c .> (r -> told_both first r))
 
 fn told_both first r
   effect (both_told first r)

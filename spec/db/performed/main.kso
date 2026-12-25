@@ -1,5 +1,6 @@
 import "../../../jobs"
 import "../../../pg"
+import "../../step"
 import "./greet_job"
 import "./steps"
 import "./tidy_job"
@@ -20,10 +21,13 @@ fresh = """
 """
 
 pg/connect "127.0.0.1" 54329 "postgres" "postgres" ""
-  .> (db -> pg/run db fresh .> (_ -> db))
+  .> (db -> step/ran db [fresh])
   .> (db -> jobs/prepared db)
+  .> step/sure
   .> (db -> jobs/perform_at db "greet" { "name":"Ada" } steps/t)
+  .> step/sure
   .> (db -> jobs/perform_later db "tidy" { "older_than":"30" })
+  .> step/sure
   .> (db -> steps/worked db performers)
   .> (db -> pg/close db)
   .> (_ -> jobs/beside steps/unreachable jobs/default_queue {} steps/served)

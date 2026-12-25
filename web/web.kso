@@ -1,7 +1,9 @@
 import "../data"
+import "../objects"
 import "../pg"
 import "../wire"
 import "std/base64"
+import "std/fiber"
 import "std/io"
 import "std/json"
 import "std/list"
@@ -15,10 +17,6 @@ import "std/text"
 import "std/time"
 
 # What a GET's first answer was, and whether it can go out as it is.
-type tried_as
-  r
-  fine
-
 type hit
   action
   kind
@@ -49,12 +47,29 @@ type component
   view
   pages
 
-# What a model's checked write answers when its policy says no, and when the
-# row it was asked for is not there. The server answers a server action that
-# answers one of them as a 403 or a 404.
+# What a model answers in place of the record it was asked for: `absent` when
+# no such row is there, `denied` when its policy says no, `invalid` when a
+# write breaks the model's rules, and what Postgres, a store of files or the
+# system could not do. An action takes all of them with one arm and hands
+# them on,
+#
+#   fn shown _ w:web/refused
+#     w
+#
+# and the server answers a 404, a 403, a 422 that says each problem, or a 500
+# whose reason goes to standard error. A form is drawn again with its
+# problems by an arm for `invalid` above that one.
+pub type refused absent denied invalid objects/unstored os/failure pg/failure
+
 pub type denied
 
 pub type absent
+
+# The problems, a map from each field that breaks a rule to its message, and
+# the record as it was given, to fill the form in again.
+pub type invalid
+  problems
+  record
 
 # What the server hands a server component's action besides its state.
 type handed
@@ -84,6 +99,20 @@ type request
   headers
   secret
 
+pub fn unfit problems record
+  invalid problems record
+
+# The next step of an action, handed what the last one answered, or what was
+# refused, handed on. It reads as each step of a chain does:
+#
+#   user/find db id
+#     .> (u -> web/then u (row -> account_mailer/reset req db row))
+pub fn then f:refused _
+  f
+
+pub fn then answer next
+  next answer
+
 # A server for an app's route table. Each connection is answered in a fiber
 # of its own beside the one that accepts the next, so a slow request holds up
 # nobody else. A request is looked up by its method and path and handed to
@@ -109,7 +138,8 @@ pub fn serve at routes connect
   os/env "SENRO_SECRET" .> (s -> serving at (secreted routes s) connect)
 
 fn serving _ none _
-  err "the server was handed no route table"
+  io/write_err "senro: the server was handed no route table\n"
+    .> (_ -> os/exit 1)
 
 fn serving at routes connect
   os/env "SENRO_ONLY" .> (only -> served (said only) at routes connect)
@@ -141,6 +171,12 @@ fn served _ at routes connect
     .> (dbs -> filled dbs connect sessions)
     .> (dbs -> counting .> (calls -> watched at routes dbs connect calls))
 
+fn stopped f
+  io/write_err "senro: {f}\n" .> (_ -> os/exit 1)
+
+fn watched _ _ f:pg/failure _ _
+  stopped f
+
 fn watched at routes dbs connect calls
   secret = secret_in routes
   of_pages = (pages d -> site routes dbs connect calls pages secret d)
@@ -171,16 +207,24 @@ fn filled dbs _ 0
   effect dbs
 
 fn filled dbs connect n
-  connect .> (db -> pool/give dbs db) .> (_ -> filled dbs connect (n - 1))
+  connect .> (db -> filled_with db dbs connect n)
+
+fn filled_with f:pg/failure _ _ _
+  f
+
+fn filled_with db dbs connect n
+  pool/give dbs db .> (_ -> filled dbs connect (n - 1))
 
 fn listened at s
-  net/listen at .> (l -> net/port l .> (p -> opened l p s))
+  net/listen at
+    .> net/or_exit
+    .> (l -> net/port l .> net/or_exit .> (p -> opened l p s))
 
 fn opened l p s
   print "senro on port {p}" .> (_ -> served l s)
 
 fn served l s
-  net/accept l .> (c -> forked l c s)
+  net/accept l .> net/or_exit .> (c -> forked l c s)
 
 fn forked l c s
   answered c s
@@ -194,16 +238,34 @@ fn forked l c s
 # does with a connection it opened to have one ready, is closed without a
 # word. Any other failure that ends a request early is written to standard
 # error, since nothing else will say it happened.
+#
+# A crash in the work one connection asked for ends that work, and the server
+# goes on with the rest. An action that crashes is answered with a 500
+# (`answered_by`); this is for what happens around one.
 fn answered c s
-  heard_out = gathered c (text/to_bytes []) -1 .> (raw -> taken_up c s raw)
-  heard_out .? cut_short .> (_ -> net/close_conn c)
+  fiber/contain (_ -> heard_out c s) .> cut_short .> (_ -> net/close_conn c)
+
+fn heard_out c s
+  gathered c (text/bytes "") -1 .> (raw -> taken_up c s raw)
+
+fn taken_up _ _ f:net/failure
+  f
 
 fn taken_up c s raw
   return effect 0 if length raw == 0
   request_text raw .> (got -> handed_on c s got)
 
-fn cut_short u
-  io/write_err "senro: a connection ended early: {u.reason}\n"
+fn cut_short f:net/failure
+  io/write_err "senro: a connection ended early: {f}\n"
+
+fn cut_short f:pg/failure
+  io/write_err "senro: a request lost its session: {f}\n"
+
+fn cut_short f:fiber/crashed
+  io/write_err "senro: a request crashed: {f}\n"
+
+fn cut_short _
+  none
 
 # A refusal is written as it stands: std/net/http has no reason phrase for
 # every status the server refuses with.
@@ -217,8 +279,13 @@ fn handed_on c s raw
     .> (t -> net/peer c .> (from -> heard_from raw t from s))
     .> (req -> heard c s req)
 
+# A client that has already gone has no address to say, and what is written
+# to it says so.
+fn heard_from _ _ f:net/failure _
+  f
+
 fn heard_from raw t from s
-  effect (carried (arrived raw t from s.drawn) s.secret)
+  carried (arrived raw t from s.drawn) s.secret
 
 # The request as the server heard it, with the time it arrived, in
 # milliseconds since the epoch, under `senro-at`, the address of the client
@@ -318,6 +385,9 @@ pub fn peer req
 fn heard c _ _:http/bad_request
   sent c bad_request
 
+fn heard _ _ f:net/failure
+  f
+
 fn heard c s req
   return live c s.pages if req.path == "/senro/live"
   method = method_of req
@@ -363,7 +433,7 @@ fn foreign? origin host
   length parts != 2 or list/last parts != host
 
 fn crossed c req method
-  logged_as req method cross_site .> (_ -> sent c cross_site)
+  logged_as req method cross_site .> (r -> sent c r)
 
 cross_site = http/respond 403 [] "Forbidden: a request from another site\n"
 
@@ -535,25 +605,36 @@ fn responded c db req method by answer
 fn answering c req method by r lost
   versioned by r
     .> (v -> logged_as req method v)
-    .> (v -> sent c (finished req v) .> (_ -> delivered v lost))
+    .> (v -> sent c (finished req v) .> (w -> delivered w (reached v lost)))
 
 # The change a request made is announced before its answer goes, as `told`
 # announces it. An announcement that fails, because the session's connection
 # has gone, still lets the answer go: the action ran and its answer is
-# owed. The failure is raised after it, so the session is checked and
+# owed. The failure is handed on after it, so the session is checked and
 # replaced (`lending`, `spec/serve/reconnected`).
 fn announced _ "GET" _
   effect none
 
 fn announced db _ by
-  asking = pg/query db "select pg_notify('senro', $1)" [by]
-  asking .> (_ -> effect none) .? (u -> effect u.reason)
+  pg/query db "select pg_notify('senro', $1)" [by] .> lost_by
 
-fn delivered r none
-  effect r
+fn lost_by f:pg/failure
+  f
 
-fn delivered _ why
-  err why
+fn lost_by _
+  none
+
+fn delivered w:net/failure _
+  w
+
+fn delivered _ r
+  r
+
+fn reached r none
+  r
+
+fn reached _ lost
+  lost
 
 # A session is lent to one request and given back after it. A request that
 # failed, or answered 500, may have found the session's connection gone,
@@ -568,12 +649,19 @@ fn lending s work
   pool/take s.dbs .> (db -> lent_out s db work)
 
 fn lent_out s db work
-  work db
-    .? (u -> returned s db true .> (_ -> effect u))
-    .> (r -> returned s db (troubled? r) .> (_ -> effect r))
+  fiber/contain (_ -> work db) .> (r -> returned s db (troubled? r) .> (_ -> r))
 
 fn troubled? r:http/response
   r.status >= 500
+
+fn troubled? _:net/failure
+  true
+
+fn troubled? _:pg/failure
+  true
+
+fn troubled? _:fiber/crashed
+  true
 
 fn troubled? _
   false
@@ -582,15 +670,19 @@ fn returned s db false
   pool/give s.dbs db
 
 fn returned s db true
-  alive = pg/query db "select 1" [] .> (_ -> pool/give s.dbs db)
-  alive .? (_ -> renewed s db)
+  pg/query db "select 1" [] .> (r -> kept_or_renewed s db r)
 
-fn renewed s db
-  pg/close db
-    .? (_ -> effect 0)
-    .> (_ -> s.connect)
-    .> (fresh -> pool/give s.dbs fresh)
-    .? (_ -> pool/give s.dbs db)
+fn kept_or_renewed s db _:pg/failure
+  pg/close db .> (_ -> s.connect) .> (fresh -> replaced s db fresh)
+
+fn kept_or_renewed s db _
+  pool/give s.dbs db
+
+fn replaced s db _:pg/failure
+  pool/give s.dbs db
+
+fn replaced s _ fresh
+  pool/give s.dbs fresh
 
 # A GET changes nothing, so one that failed or answered 500 on a session
 # whose connection has gone is answered again on a new connection before
@@ -606,10 +698,7 @@ fn lent s _ answer respond
   lending s (db -> respond db (answer db))
 
 fn tried s db answer respond
-  answer db
-    .> (r -> effect (tried_as r (calm? r)))
-    .? (u -> effect (tried_as u false))
-    .> (o -> judged s db answer respond o)
+  answer db .> (r -> judged s db answer respond r)
 
 fn calm? r:http/response
   r.status < 500
@@ -617,36 +706,41 @@ fn calm? r:http/response
 fn calm? _
   true
 
-fn judged s db answer respond o
-  return given s db (respond db (effect o.r)) if o.fine
-  connected? db .> (up -> recovered s db answer respond o.r up)
+fn judged s db answer respond r
+  return given s db (_ -> respond db (effect r)) if calm? r
+  connected? db .> (up -> recovered s db answer respond r up)
 
 fn connected? db
-  pg/query db "select 1" [] .> (_ -> effect true) .? (_ -> effect false)
+  pg/query db "select 1" [] .> up?
+
+fn up? _:pg/failure
+  false
+
+fn up? _
+  true
 
 # The session still answers, so the trouble was the request's own.
 fn recovered s db _ respond r true
-  given s db (respond db (effect r))
+  given s db (_ -> respond db (effect r))
 
 fn recovered s db answer respond r false
   reopened s db .> (fresh -> anew s db fresh answer respond r)
 
 fn reopened s db
-  pg/close db .? (_ -> effect 0) .> (_ -> s.connect) .? (_ -> effect none)
+  pg/close db .> (_ -> s.connect)
 
 # No new connection could be made: the first answer goes out, and the old
-# session goes back for the next request to try again, as `renewed` does.
-fn anew s db none _ respond r
-  given s db (respond db (effect r))
+# session goes back for the next request to try again, as `replaced` does.
+fn anew s db _:pg/failure _ respond r
+  given s db (_ -> respond db (effect r))
 
 fn anew s _ fresh answer respond _
   lent_out s fresh (d -> respond d (answer d))
 
-# The session goes back to the pool whether the answer went out or failed.
-fn given s db replying
-  replying
-    .? (u -> pool/give s.dbs db .> (_ -> effect u))
-    .> (r -> pool/give s.dbs db .> (_ -> effect r))
+# The session goes back to the pool whether the answer went out, failed on
+# the way or crashed.
+fn given s db reply
+  fiber/contain reply .> (r -> pool/give s.dbs db .> (_ -> r))
 
 # An answer as it leaves the server: without a session it would only set
 # again, with a shown notice forgotten, and with its cookies marked for
@@ -756,9 +850,9 @@ fn noticed r message
   http/respond r.status (push kept_lines "{line}; SameSite=Lax") r.body
 
 # The notice the request carries, which the answer before it left with
-# `noticed`, or "" when it carries none.
+# `noticed`, or "" when it carries none, or bytes that spell no text.
 pub fn notice req
-  percent_decoded (cookie req.headers["cookie"] notice_cookie)
+  blank_if_none (percent_decoded (cookie req.headers["cookie"] notice_cookie))
 
 # An answer to senro's page script carries the version of the app's browser
 # modules, so a page that loaded an older deploy's modules learns of the new
@@ -814,7 +908,13 @@ fn told _ "GET" _ r
   effect r
 
 fn told db _ by r
-  pg/query db "select pg_notify('senro', $1)" [by] .> (_ -> effect r)
+  pg/query db "select pg_notify('senro', $1)" [by] .> (n -> told_of n r)
+
+fn told_of f:pg/failure r
+  io/write_err "senro: a change was not announced: {f}\n" .> (_ -> r)
+
+fn told_of _ r
+  r
 
 fn sender none
   ""
@@ -843,8 +943,7 @@ fn error_row name page
 
 # Only the server's own plain answers are dressed: an action that answers a
 # 404 page of its own, or JSON, is left alone, and so is a request that did
-# not ask for a page, such as a script's. When drawing the page fails, the
-# plain answer goes out, since the layout may be what failed.
+# not ask for a page, such as a script's.
 fn dressed routes req r
   return effect r if not plain? r or not paged? req
   return page routes["ERROR 404"] req r if r.status == 404
@@ -866,39 +965,58 @@ fn page none _ r
   effect r
 
 fn page row req r
-  effect r .> (_ -> effect (row["action"] req)) .? (_ -> effect r)
+  fiber/contain (_ -> row["action"] req) .> (drawn -> paged_or r drawn)
 
-# An action that fails is the app's failure, born in another hako, so the
-# server may rescue it: the reason goes to standard error, the browser gets a
-# 500, and the connection is closed as any other is. The server goes on
-# accepting. A failure an app expects is a value its action answers, so what
-# reaches here is one it did not plan for.
-fn answered_by none req db
-  routed none req db
+# An error page that could not be drawn, as when its layout is broken, leaves
+# the server's plain answer standing.
+fn paged_or _ drawn:http/response
+  drawn
 
+fn paged_or r f
+  told_broken f .> (_ -> r)
+
+fn told_broken f
+  io/write_err "senro: an error page could not be drawn: {f}\n"
+
+# What an action answered, as a response. A model's refusal is handed on by
+# the action and answered here: 404 for a row that is not there, 403 for a
+# policy's no, 422 for a write that breaks a rule, and for what could not be
+# done, a 500 with the reason on standard error. Anything else that is no
+# response is the app's mistake, and is reported the same way. So is a crash,
+# which ends the action and leaves the server running.
 fn answered_by action req db
-  routed action req db .> (r -> answer_of r) .? failed
+  fiber/contain (_ -> routed action req db) .> answer_of
 
-# What an action answered, as a response. A model's refusal goes out as
-# `refusal` writes it, so an action may hand on what a checked write
-# answered. Anything else that is no response is the app's mistake, and is
-# reported as a failure is: a 500, and the reason on standard error. The
-# server says so itself, since a failure it made here would be its own,
-# which nothing in this hako may rescue.
 fn answer_of r:http/response
   effect r
 
 fn answer_of denied
-  effect (refusal denied)
+  effect forbidden
 
 fn answer_of absent
-  effect (refusal absent)
+  effect http/not_found
+
+fn answer_of w:invalid
+  each = list/to_list (list/map (keys w.problems) (f -> problem_line w f))
+  effect (http/respond 422 [plain] (text/join each ""))
+
+fn answer_of f:objects/unstored
+  reported "{f}"
+
+fn answer_of f:os/failure
+  reported "{f}"
+
+fn answer_of f:pg/failure
+  reported "{f}"
+
+fn answer_of f:fiber/crashed
+  reported "{f}"
 
 fn answer_of r
   reported "an action answered `{r}`, which is no response"
 
-fn failed u
-  reported u.reason
+fn problem_line w named
+  "{named}: {w.problems[named]}\n"
 
 fn reported reason
   io/write_err "senro: a request failed: {reason}\n"
@@ -912,12 +1030,18 @@ fn sent c r
   wrote c r r.body
 
 fn wrote c r body:string
-  head_of c r (length (text/bytes body)) .> (_ -> net/write c body)
+  head_of c r (length (text/bytes body)) .> (w -> bodied w c body)
 
 # A bytes body, such as a wasm module, goes after its head on its own, since
 # a string holding the head cannot hold the bytes.
 fn wrote c r body
-  head_of c r (length body) .> (_ -> net/write c body)
+  head_of c r (length body) .> (w -> bodied w c body)
+
+fn bodied f:net/failure _ _
+  f
+
+fn bodied _ c body
+  net/write c body
 
 fn head_of c r size
   own = list/concat (guarded r.headers) r.headers
@@ -1156,6 +1280,9 @@ fn checked req path kind
 fn stamped _ _ _:os/file_not_found _
   effect http/not_found
 
+fn stamped _ _ f:os/unreadable _
+  reported "{f}"
+
 fn stamped had at got kind
   served_bytes had "\"{at}-{length got}\"" got kind
 
@@ -1192,12 +1319,15 @@ fn sheet_at path had at m
 fn sheet _:os/file_not_found _ _ _ _
   effect http/not_found
 
+fn sheet f:os/unreadable _ _ _ _
+  reported "{f}"
+
 fn sheet css map had at m
   body = imported css (sheets_of map)
   tag = "\"{at}-{stamp m}-{length (text/bytes css)}\""
   served_bytes had tag body "text/css; charset=utf-8"
 
-fn sheets_of _:os/file_not_found
+fn sheets_of _:os/failure
   {}
 
 fn sheets_of map
@@ -1261,7 +1391,7 @@ fn opened_with v m
   http/page heads "{head}\n{script}"
 
 # The map's jspm.io modules are served from where the install keeps them.
-fn imports _:os/file_not_found
+fn imports _:os/failure
   "null"
 
 fn imports m
@@ -1313,24 +1443,6 @@ fn numbered _ none _ _
 
 fn numbered action n req db
   action req db n
-
-# Whether a write answered a refusal rather than what it wrote.
-pub fn refused? denied
-  true
-
-pub fn refused? absent
-  true
-
-pub fn refused? _
-  false
-
-# The answer to a write a model refused: 403 for a policy's no, 404 for a
-# row that is not there.
-pub fn refusal denied
-  http/respond 403 [] "Forbidden\n"
-
-pub fn refusal absent
-  http/not_found
 
 # The app's components whose actions run on the server, added to its route
 # table. `derive kata/views` writes `component` into the module of each one,
@@ -1438,7 +1550,10 @@ fn answered_if false _ _ _ _
   effect forbidden
 
 fn answered_if true table calls who db
-  answers table calls who db .> (a -> effect (sent_back a))
+  answers table calls who db .> sent_back
+
+fn answered_if f:pg/failure _ _ _ _
+  f
 
 # `notes/index` is the action `index` of the module `notes`.
 fn module_of name
@@ -1450,6 +1565,9 @@ fn action_of name
 
 fn sent_back none
   http/not_found
+
+fn sent_back w:refused
+  w
 
 fn sent_back a
   http/page [json_type] (json/encode a)
@@ -1483,9 +1601,18 @@ fn listed calls:[]some
 fn listed _
   []
 
+fn one _ _ _ _ w:refused
+  w
+
 fn one table call who db got
   provider = data/answer_named table call[1]
-  provider who db call[2] .> (a -> effect (push got a))
+  provider who db call[2] .> (a -> heard_back got a)
+
+fn heard_back _ w:refused
+  w
+
+fn heard_back got a
+  push got a
 
 # The body is the action's name, the state as the page holds it, its bytes
 # in base64, and the event's value as a JSON string, one to a line; a body
@@ -1523,6 +1650,9 @@ fn acted_if true c req db who
   state = state_of (wire/from_text lines[2])
   stated c lines[1] state (handed req db who sent_value)
 
+fn acted_if f:pg/failure _ _ _ _
+  f
+
 forbidden = http/respond 403 [] "Forbidden\n"
 
 bad_request = http/respond 400 [] "Bad Request\n"
@@ -1542,11 +1672,8 @@ fn stated c action state handing
 fn drawn _ none
   effect http/not_found
 
-fn drawn _ denied
-  effect forbidden
-
-fn drawn _ absent
-  effect http/not_found
+fn drawn _ w:refused
+  w
 
 fn drawn c next
   effect (http/page [plain] "\n{c.view next}")
@@ -1599,7 +1726,8 @@ fn unformatted path
 # the guestbook, and `signed_in` keeps a fingerprint of it in the session.
 # `bound_of db id` reads it now, at every action, open or not. When the two
 # differ, as they do once the password has changed, the sign-in is over, as
-# a new password ends every older sign-in in Devise. An action that asks for
+# a new password ends every older sign-in in Devise. So is one whose account
+# `bound_of` answers is `absent`. An action that asks for
 # a sign-in sends the visitor to sign in again. An open one runs for a
 # visitor who is not signed in, reading the session as `signed_out` leaves
 # it, and its answer tells the browser to forget the sign-in too. An app
@@ -1667,6 +1795,9 @@ fn entered true req go
 fn entered false _ _
   effect forbidden
 
+fn entered f:pg/failure _ _
+  f
+
 fn id_kind none
   ""
 
@@ -1706,12 +1837,23 @@ fn admitted req db open bound_of go
   return turned_back req s if who == ""
   bound_of db who .> (b -> current req open s b go)
 
+fn current _ _ _ f:pg/failure _
+  f
+
 fn current req open s bound go
-  fresh = said s["bound"] == fingerprint req.secret bound
-  return go req .> (r -> effect (seen_again r req s)) if fresh
+  seen = (r -> effect (seen_again r req s))
+  return go req .> answer_of .> seen if standing? req s bound
   return turned_back req (forgotten s) if not open
   ended = forgotten s
-  go (reheard req ended) .> (r -> effect (forgetting req r ended))
+  go (reheard req ended) .> answer_of .> (r -> effect (forgetting req r ended))
+
+# Whether the sign-in still rests on what its account holds. One whose
+# account is gone rests on nothing.
+fn standing? _ _ _:absent
+  false
+
+fn standing? req s bound
+  said s["bound"] == fingerprint req.secret bound
 
 # A request from a session with an idle window moves the session's last
 # moment on to its own, at most once a second, unless the action set a
@@ -1948,7 +2090,7 @@ fn opened none
 
 # A signed cookie holds JSON this app wrote, which is always a map.
 fn opened raw
-  read_back (json/decode (text/utf8 (list/to_list raw)))
+  read_back (json/decode (blank_if_none (text/utf8 raw)))
 
 fn read_back none
   {}

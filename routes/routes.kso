@@ -175,15 +175,17 @@ pub fn path_to name:string
 pub fn path_to name:string id
   filled name "{id}"
 
+# The app does not compile with a name written nowhere or one that names no
+# route, so a name that finds nothing here is never asked for, and is "".
 fn filled name id
   parts = text/split name "/"
-  return err "`{name}` names no route" if length parts != 2
-  path_in (path_of parts[1] parts[2]) name id
+  return "" if length parts != 2
+  path_in (path_of parts[1] parts[2]) id
 
-fn path_in none name _
-  err "`{name}` names no route"
+fn path_in none _
+  ""
 
-fn path_in (place _ path) _ id
+fn path_in (place _ path) id
   names/id_filled path id
 
 fn arms_of m

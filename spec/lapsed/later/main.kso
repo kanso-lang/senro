@@ -1,3 +1,4 @@
+import "../../step"
 import "./lock"
 import "std/list"
 import "std/os"
@@ -6,4 +7,4 @@ import "std/os"
 # and a minute into the past:
 #
 #   kanso run spec/lapsed/later -- Gil
-os/args .> (a -> lock/moved (list/first a)) .? (u -> print u.reason)
+os/args .> (a -> lock/moved (list/first a)) .> step/sure

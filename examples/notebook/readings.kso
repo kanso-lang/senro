@@ -27,42 +27,39 @@ pub fn update req db id:int
 pub fn destroy _ db id:int
   reading/destroy db id .> (w -> effect (gone w))
 
+fn listing f:web/refused
+  f
+
 fn listing p
   web/json 200 (list/to_list (list/map p.rows reading/reading_attributes))
 
-fn shown none
-  http/not_found
+fn shown f:web/refused
+  f
 
 fn shown record
   web/json 200 (reading/reading_attributes record)
 
 # A row that breaks a rule answers 422 with the problem of each field.
-fn made w:models/invalid
+fn made w:web/invalid
   web/json 422 w.problems
 
-fn made w:web/denied
-  web/refusal w
+fn made f:web/refused
+  f
 
 fn made w
   web/json 201 (reading/reading_attributes w)
 
-fn changed w:models/invalid
+fn changed w:web/invalid
   web/json 422 w.problems
 
-fn changed w:web/denied
-  web/refusal w
-
-fn changed w:web/absent
-  web/refusal w
+fn changed f:web/refused
+  f
 
 fn changed w
   web/json 200 (reading/reading_attributes w)
 
-fn gone w:web/denied
-  web/refusal w
-
-fn gone w:web/absent
-  web/refusal w
+fn gone f:web/refused
+  f
 
 fn gone _
   http/respond 204 [] ""

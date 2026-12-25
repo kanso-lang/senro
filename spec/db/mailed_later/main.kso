@@ -1,6 +1,7 @@
 import "../../../jobs"
 import "../../../mail"
 import "../../../pg"
+import "../../step"
 import "./letters"
 
 # A letter queued with `mail/delivered_later` is a job on the `mail` queue
@@ -13,7 +14,10 @@ fresh = """
 """
 
 pg/connect "127.0.0.1" 54329 "postgres" "postgres" ""
-  .> (db -> pg/run db fresh .> (_ -> jobs/prepared db))
-  .> (db -> mail/delivered_later db letters/letter .> (_ -> db))
+  .> step/sure
+  .> (db -> pg/run db fresh .> step/sure .> (_ -> jobs/prepared db))
+  .> step/sure
+  .> (db -> mail/delivered_later db letters/letter .> step/sure .> (_ -> db))
   .> (db -> letters/refused db)
+  .> step/sure
   .> (r -> letters/told r.rows)

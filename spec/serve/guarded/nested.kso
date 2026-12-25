@@ -1,5 +1,5 @@
+import "../../step"
 import "std/list"
-import "std/net"
 import "std/net/http"
 import "std/text"
 
@@ -30,16 +30,11 @@ fn more got k
   asked k .> (raw -> effect (push got (heard line raw)))
 
 fn asked k
-  net/dial "127.0.0.1" 24416 .> (c -> asking c k)
-
-fn asking c k
   parts = text/split k "|"
   extra = text/join (list/to_list (list/drop parts 1)) ""
   more_head = if (extra == "") "" "{extra}\r\n"
   head = "{list/first parts} HTTP/1.1\r\nhost: localhost:24416\r\n{more_head}"
-  net/write c "{head}content-length: 0\r\n\r\n"
-    .> (_ -> net/read c)
-    .> (raw -> net/close_conn c .> (_ -> effect raw))
+  step/heard 24416 "{head}content-length: 0\r\n\r\n"
 
 fn heard line raw
   head = "{list/first (text/split raw "\r\n\r\n")}"

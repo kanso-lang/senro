@@ -1,3 +1,5 @@
-# An action that fails: a failure the app did not plan for.
+import "std/os"
+
+# An action that fails: the page it reads from the disk is not there.
 pub fn index _ _
-  err "the broken page broke"
+  os/read_file "broken.html"

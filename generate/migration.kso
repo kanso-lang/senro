@@ -88,6 +88,9 @@ pub fn create senro plural fields
 
 # The same, with more columns after the fields', each a name and what
 # Postgres is told of it.
+pub fn create_with _ _ f:scaffold/unreadable _
+  f
+
 pub fn create_with senro plural fields also
   each = list/to_list (list/map fields (f -> column_of f))
   more = list/to_list (list/map also written_column)

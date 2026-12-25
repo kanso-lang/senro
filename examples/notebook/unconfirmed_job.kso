@@ -1,8 +1,9 @@
 import "../../jobs"
+import "../../mail"
 import "../../models"
+import "../../web"
 import "./account_mailer"
 import "./user"
-import "std/io"
 import "std/text"
 import "std/time"
 
@@ -22,8 +23,11 @@ pub fn perform db args
   sent = or_blank args["sent"]
   user/find db id .> (u -> removed db u sent)
 
-fn removed _ none _
+fn removed _ _:web/absent _
   effect ""
+
+fn removed _ f:web/refused _
+  f
 
 fn removed db u sent
   return effect "" if u.confirmed != ""
@@ -36,16 +40,19 @@ fn removed db u sent
 pub fn mailed req db id email
   time/now
     .> (t -> stamped db id t)
-    .> (t -> jobs/perform_at db "unconfirmed" (args_of id t) (t + a_day))
-    .> (_ -> account_mailer/confirmation req db id email)
-    .? (f -> io/write_err "no confirmation mail: {f.reason}\n")
+    .> (t -> web/then t (sent -> queued req db id email sent))
+    .> (m -> mail/told_of "no confirmation mail" m)
+
+fn queued req db id email t
+  jobs/perform_at db "unconfirmed" (args_of id t) (t + a_day)
+    .> (j -> web/then j (_ -> account_mailer/confirmation req db id email))
 
 fn args_of id t
   { "id":id "sent":"{t}" }
 
 fn stamped db id t
   sent = { "confirmation_sent_at":"{t}" }
-  user/update (models/as_app db) id sent .> (_ -> effect t)
+  user/update (models/as_app db) id sent .> (w -> web/then w (_ -> t))
 
 # A day, in the milliseconds `time/now` counts.
 a_day = 24 * 60 * 60 * 1000

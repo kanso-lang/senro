@@ -1,4 +1,5 @@
 senro jobs: ran note
 job 1 ran
+senro jobs: the queue could not be read: the database session is no use: the server closed the connection
 senro jobs: ran note
 job 2 ran

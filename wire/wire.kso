@@ -226,7 +226,7 @@ fn uttered none _
 fn uttered run next
   sound (text/utf8 run) next
 
-fn sound _:<some>effect _
+fn sound none _
   lost
 
 fn sound s next
@@ -287,22 +287,9 @@ fn valued _ _ _ _ _
   lost
 
 # Bytes as text a page can hold in an attribute, and back: base64, which a
-# browser reads and writes natively. std/base64 answers the bytes it reads
-# as a list of byte values, and the readers here take bytes.
+# browser reads and writes natively.
 pub fn as_text bs
   base64/encode bs
 
 pub fn from_text s
-  as_bytes (base64/decode s)
-
-fn as_bytes none
-  none
-
-fn as_bytes codes
-  kept (text/to_bytes codes)
-
-fn kept _:<some>effect
-  none
-
-fn kept bs
-  bs
+  base64/decode s

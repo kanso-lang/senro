@@ -1,5 +1,5 @@
+import "../../step"
 import "std/list"
-import "std/net"
 import "std/net/http"
 import "std/text"
 
@@ -16,12 +16,7 @@ fn told got path
   asked path .> (raw -> effect (push got "{path}: {summary raw}"))
 
 fn asked path
-  net/dial "127.0.0.1" 24432 .> (c -> sent c path)
-
-fn sent c path
-  net/write c (request path)
-    .> (_ -> net/read c)
-    .> (raw -> net/close_conn c .> (_ -> effect raw))
+  step/heard 24432 (request path)
 
 fn request "plain /nowhere"
   "GET /nowhere HTTP/1.1\r\nhost: localhost\r\n\r\n"

@@ -7,9 +7,17 @@ import "std/net/http"
 pub fn index _ _
   pg/connect "127.0.0.1" 54329 "postgres" "postgres" "" .> ending
 
+fn ending f:pg/failure
+  f
+
 fn ending other
-  pg/query other ended []
-    .> (r -> pg/close other .> (_ -> effect (said (counted r.rows))))
+  pg/query other ended [] .> (r -> pg/close other .> (_ -> closed r))
+
+fn closed f:pg/failure
+  f
+
+fn closed r
+  said (counted r.rows)
 
 ended = """
   select count(pg_terminate_backend(pid)) as n from pg_stat_activity

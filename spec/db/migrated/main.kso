@@ -1,5 +1,6 @@
 import "../../../models"
 import "../../../pg"
+import "../../step"
 
 # A table made before migrations were recorded takes its migrations as the
 # app starts: the one that made it does nothing, and the rest run. A later
@@ -53,18 +54,24 @@ versions = """
 heading = "select string_agg(heading, ' ') as names from notes"
 
 pg/connect "127.0.0.1" 54329 "postgres" "postgres" ""
-  .> (db -> pg/run db fresh .> (_ -> db))
+  .> (db -> step/ran db [fresh])
   .> (db -> models/migrated db "notebook" [notes bodied])
+  .> step/sure
   .> (db -> models/migrated db "notebook" [notes bodied renamed])
+  .> step/sure
   .> (db -> models/migrated db "shelf" [shelved])
+  .> step/sure
   .> (db -> models/migrated db "notebook" [notes bodied renamed])
-  .> (db -> pg/query db columns [] .> (r -> print r.rows) .> (_ -> db))
-  .> (db -> pg/query db versions [] .> (r -> print r.rows) .> (_ -> db))
-  .> (db -> pg/query db heading [] .> (r -> print r.rows) .> (_ -> db))
+  .> step/sure
+  .> (db -> step/rows db columns)
+  .> (db -> step/rows db versions)
+  .> (db -> step/rows db heading)
   .> (db -> models/migrated db "notebook" [notes respelled renamed])
+  .> step/sure
   .> (db -> models/compared db kept)
+  .> step/sure
   .> (db -> print "an edit that keeps the schema: it serves" .> (_ -> db))
   .> (db -> models/migrated db "notebook" [notes edited renamed])
+  .> step/sure
   .> (db -> models/compared db typed)
-  .> (_ -> print "an edit that changes the schema: it serves")
-  .? (u -> print "refused: {u.reason}")
+  .> step/told

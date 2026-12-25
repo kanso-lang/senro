@@ -41,28 +41,36 @@ pub type visit
   headers
   body
 
-# What a visit answered when its steps ended in a failure: the reason.
-pub type failed
-  reason
-
 # A visit to the app. `connect` opens a database session, and everything
 # the steps do happens inside one transaction that is rolled back when they
 # have answered, so a test leaves nothing behind for the next. `steps` is
 # handed a visit that has asked for nothing yet, and the test's value is
-# what `steps` answers. Steps that end in a failure answer `failed` with
-# its reason, after the same roll back.
+# what `steps` answers.
 pub fn within routes connect
   (_ rest -> to routes connect rest)
 
 pub fn to routes connect steps
-  connect .> (db -> rolled_back db (steps (visit routes db {} 0 [] "")))
+  connect .> (db -> begun routes steps db)
 
-fn rolled_back db stepping
-  judged = stepping .? (u -> effect (failed u.reason))
-  pg/run db "begin"
-    .> (_ -> judged)
-    .> (answer -> pg/run db "rollback" .> (_ -> effect answer))
-    .> (answer -> pg/close db .> (_ -> effect answer))
+fn begun _ _ f:pg/failure
+  f
+
+fn begun routes steps db
+  pg/run db "begin" .> (r -> rolled_back routes db steps r)
+
+fn rolled_back _ _ _ f:pg/failure
+  f
+
+fn rolled_back routes db steps _
+  steps (visit routes db {} 0 [] "")
+    .> (answer -> pg/run db "rollback" .> (r -> undone r answer))
+    .> (answer -> pg/close db .> (_ -> answer))
+
+fn undone f:pg/failure _
+  f
+
+fn undone _ answer
+  answer
 
 pub fn get v path
   asked v "GET" path [] ""

@@ -90,10 +90,14 @@ code: a misspelled field is refused at the line that reads it.
 
 ## Expected outcomes are values
 
-A failure an app expects is a value its action answers, never an err raised
-for control flow (kanso#2087, kanso#2252). An HTTP status is part of a
-response, never an exception (kanso#2253). senro's server rescues an
-action's unexpected failure, answers 500, reports it, and keeps serving.
+A failure an app expects is a value its action answers (kanso#2087,
+kanso#2252), and an HTTP status is part of a response (kanso#2253). What a
+library could not do is a value too, with a type that names it: a database
+that went away is a `pg/lost`, a row nobody has is `web/absent`, a write that
+breaks a rule is `web/invalid`. The compiler refuses an app that leaves one
+without an arm (kanso#2570). An action may hand one on as it got it, and
+senro's server answers with the status it stands for, writes the reason of a
+500 to standard error, and keeps serving.
 
 ## One program on every engine
 

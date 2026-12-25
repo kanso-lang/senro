@@ -1,12 +1,11 @@
 import "../../accounts"
+import "../../mail"
 import "../../passwords"
 import "../../routes"
 import "../../web"
 import "./account"
 import "./account_mailer"
 import "./views"
-import "std/io"
-import "std/list"
 import "std/text"
 import "std/time"
 
@@ -45,13 +44,13 @@ pub locked_minutes = 60
 # changes it, so a password reset signs out every session made before it.
 pub signed_against = (db name -> account/find_by db "name" name .> kept_of)
 
+fn kept_of none
+  web/absent
+
+fn kept_of f:web/refused
+  f
+
 fn kept_of a
-  effect (digest_in a)
-
-fn digest_in none
-  ""
-
-fn digest_in a
   a.digest
 
 # Signing in and out. The session is the signed cookie `web` keeps, and
@@ -69,10 +68,16 @@ pub fn create req db
   remember = web/value f "remember" == "yes"
   account/find_by db "name" name
     .> (found -> held found)
-    .> (a -> time/now .> (t -> entered req db name a password remember t))
+    .> (a -> web/then a (h -> timed req db name h password remember))
+
+fn timed req db name a password remember
+  time/now .> (t -> entered req db name a password remember t)
 
 fn held none
   passwords/stand_in .> (d -> effect (holder "" d "" "" "" "" false))
+
+fn held f:web/refused
+  f
 
 fn held a
   at = a.current_sign_in_at
@@ -94,13 +99,16 @@ fn entered req db name a password remember t
   accounts/attempt req db model a password locks_after locked_minutes t
     .> (v -> answered req db name a remember v)
 
+fn answered _ _ _ _ _ f:web/refused
+  f
+
 fn answered req db name a remember v
   return signed req name a remember if v.outcome == "signed"
   return unconfirmed req db name a if v.outcome == "inactive"
   return shut req name if v.outcome == "locked"
   return refused req name if v.stamp == ""
   account_mailer/unlock req db a.id a.email v.stamp
-    .? (u -> io/write_err "guestbook: no unlock mail: {u.reason}\n")
+    .> (m -> mail/told_of "no unlock mail" m)
     .> (_ -> refused req name)
 
 fn shut req name
@@ -128,7 +136,7 @@ fn kept_if s false
 fn unconfirmed req db name a
   first = "Confirm your address first. We have sent the link again."
   account_mailer/confirmation req db a.id a.email
-    .? (u -> io/write_err "guestbook: no confirmation mail: {u.reason}\n")
+    .> (m -> mail/told_of "no confirmation mail" m)
     .> (_ -> effect (opened req name { "password":first } 403))
 
 fn refused req name

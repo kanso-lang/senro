@@ -2,8 +2,14 @@ import "../../pg"
 
 added = "insert into notes (body, seen) values ($1, $2)"
 
+fn shown f:pg/failure
+  print "{f}"
+
 fn shown r
   print "{r.command} {r.columns} {r.rows}"
+
+pub fn walked f:pg/failure
+  print "{f}"
 
 pub fn walked s
   pg/run s "create temporary table notes (id serial, body text, seen bool)"

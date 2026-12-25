@@ -23,6 +23,9 @@ fn offered req id true
 fn offered _ _ false
   effect (web/redirect (routes/path_to "home/index") stale)
 
+fn offered _ _ f:web/refused
+  f
+
 stale = "That link has expired or was used."
 
 # Unlocking clears the lock and the count of wrong passwords, which also
@@ -36,17 +39,26 @@ fn opened _ _ _ false
 fn opened _ db token true
   id = id_text (tokens/id_of token)
   account/update (models/as_app db) id { "failures":"0" "locked":"" }
-    .> (_ -> effect (web/redirect home "Your account is unlocked. Sign in."))
+    .> (w -> web/then w (_ -> web/redirect home unlocked_notice))
+
+fn opened _ _ _ f:web/refused
+  f
+
+unlocked_notice = "Your account is unlocked. Sign in."
 
 # Whether `token` is good now for the account it names.
 fn held req db token
   id = id_text (tokens/id_of token)
-  account/find db id .> (a -> time/now .> (t -> effect (good? req token a t)))
+  account/find db id
+    .> (a -> time/now .> (t -> effect (standing req token a t)))
 
-fn good? _ _ none _
+fn standing _ _ _:web/absent _
   false
 
-fn good? req token a t
+fn standing _ _ f:web/refused _
+  f
+
+fn standing req token a t
   accounts/unlocks? req token a.locked t
 
 fn id_text none

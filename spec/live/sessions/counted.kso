@@ -1,4 +1,5 @@
 import "../../../pg"
+import "../../step"
 import "std/list"
 
 # How many sessions Postgres holds for clients, this one left out.
@@ -8,7 +9,9 @@ others = """
 """
 
 pub held = pg/connect "127.0.0.1" 54329 "postgres" "postgres" ""
+  .> step/sure
   .> (db -> pg/query db others [] .> (r -> pg/close db .> (_ -> effect r)))
+  .> step/sure
   .> (r -> effect (first_cell r))
 
 fn first_cell r

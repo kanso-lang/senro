@@ -55,12 +55,12 @@ html=$(counted html html)
 shell=$(counted shell shell)
 
 # The browser module is handed the page's bytes as the page script hands
-# them over, in a file, and an action as a click does: the component, the
+# them over, in base64, and an action as a click does: the component, the
 # action, the state the page holds and the answers so far. The bytes come
 # from a run of their own, which prints them in base64 and is not counted.
 counted payload payload > /dev/null
 base64 -d < "$work/payload.out" > "$work/page.bin"
-printf '\n\n' > "$work/page.event"
+{ printf '\n\n'; tr -d '\n' < "$work/payload.out"; } > "$work/page.event"
 printf 'x' > "$work/none.event"
 node -e '
   const fs = require("fs");
@@ -71,7 +71,7 @@ node -e '
 ' "$work/html.out" "$work/state" "$work/act.event"
 
 start=$(counted start browser "SENRO_EVENT=@$work/none.event")
-page=$(counted page browser "SENRO_EVENT=@$work/page.event" "/senro/page=@$work/page.bin")
+page=$(counted page browser "SENRO_EVENT=@$work/page.event")
 act=$(counted act browser "SENRO_EVENT=@$work/act.event")
 
 # The page the module rendered from the data is the page the server sent a

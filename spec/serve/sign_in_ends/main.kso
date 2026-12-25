@@ -9,7 +9,10 @@ derive routes/rest
 
 connected = pg/connect "127.0.0.1" 54329 "postgres" "postgres" ""
 
-# Every account holds "now", so a sign-in that rests on anything else is over.
-guarded = web/requiring_sign_in routes (_ _ -> effect "now")
+# Every account holds "now", so a sign-in that rests on anything else is
+# over, and bob's account is gone.
+holding = (_ who -> effect (if (who == "bob") web/absent "now"))
+
+guarded = web/requiring_sign_in routes holding
 
 web/serve 24407 guarded connected

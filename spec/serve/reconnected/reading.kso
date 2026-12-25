@@ -3,9 +3,12 @@ import "std/net/http"
 
 # A page that reads the database.
 pub fn index _ db
-  pg/query db "select 1 as one" []
-    .> (r -> effect (http/text_page (told r.rows)))
+  pg/query db "select 1 as one" [] .> told
 
-fn told rows
-  return "read nothing" if length rows < 1
-  "read {rows[1]["one"]}"
+fn told f:pg/failure
+  f
+
+fn told r
+  rows = r.rows
+  return http/text_page "read nothing" if length rows < 1
+  http/text_page "read {rows[1]["one"]}"

@@ -1,4 +1,3 @@
-import "../../models"
 import "../../routes"
 import "../../web"
 import "./removal"
@@ -36,19 +35,25 @@ pub fn create req db
 
 # A signature the rules turned back: the page again, answered 422, with the
 # form as the visitor filled it in and what to fix.
-fn signed req db w:models/invalid
+fn signed req db w:web/invalid
   s = web/session req
   form = filled w.record.message w.problems
   signature/newest db .> (book -> shown req book s form 422)
 
 # A signature kept. The answer sends the browser back to the list, so
 # reloading it does not sign the book again.
+fn signed _ _ f:web/refused
+  f
+
 fn signed _ _ _
   effect (web/redirect (routes/path_to "home/index") "Thank you for signing.")
 
 # The page goes out as HTML to a browser that asked for it, and as data to
 # senro's page script, which renders it with the views compiled for the
 # browser.
+fn shown _ f:web/refused _ _ _
+  f
+
 fn shown req book s form code
   who = said s["viewer"]
   removals = list/fold book {} (m e -> put m "{e.id}" (removal_of e who))

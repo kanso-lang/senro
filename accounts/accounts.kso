@@ -71,7 +71,7 @@ pub fn attempt req db model a password after minutes t
   return missed_by db model a after t if not right
   return effect (verdict "inactive" "") if not a.active
   arrived req db model a.id a.was_at a.was_ip t
-    .> (_ -> effect (verdict "signed" ""))
+    .> (r -> web/then r (_ -> verdict "signed" ""))
 
 fn shut true
   "locked"
@@ -89,9 +89,12 @@ fn missed_by db model a after t
 fn locking _ _ _ _:web/absent _ _
   effect (verdict "wrong" "")
 
+fn locking _ _ _ f:web/refused _ _
+  f
+
 fn locking db model id counted after t
   return effect (verdict "wrong" "") if counted.failures != after
-  locked_at db model id t .> (stamp -> effect (verdict "wrong" stamp))
+  locked_at db model id t .> (r -> web/then r (stamp -> verdict "wrong" stamp))
 
 # Whether an account locked at `stamp`, the moment in milliseconds as text
 # or "" for one that is open, is still locked at `t`, when a lock lasts
@@ -113,21 +116,24 @@ fn moment n
 # sees the run reach a given length.
 fn missed db model id locked
   reopened db model id locked
-    .> (_ -> models/increment (models/as_app db) model id "failures")
+    .> (r -> web/then r (_ -> again_wrong db model id))
+
+fn again_wrong db model id
+  models/increment (models/as_app db) model id "failures"
 
 fn reopened _ _ _ ""
   effect ""
 
 fn reopened db model id _
   open = { "failures":"0" "locked":"" }
-  models/update (models/as_app db) model id open .> (_ -> effect "")
+  models/update (models/as_app db) model id open
 
 # Locks the account `id` at `t`, answering the stamp the lock is kept
 # under, which a link that unlocks it is bound to.
 fn locked_at db model id t
   stamp = "{t}"
   models/update (models/as_app db) model id { "locked":stamp }
-    .> (_ -> effect stamp)
+    .> (r -> web/then r (_ -> stamp))
 
 # A right password for the account `id`: its run of wrong ones ends, any
 # lock is lifted, and the sign-in is counted and stamped with the app's
@@ -143,7 +149,10 @@ fn arrived req db model id was_at was_ip t
     "locked":""
   }
   models/update (models/as_app db) model id changes
-    .> (_ -> models/increment (models/as_app db) model id "sign_in_count")
+    .> (r -> web/then r (_ -> tallied db model id))
+
+fn tallied db model id
+  models/increment (models/as_app db) model id "sign_in_count"
 
 # The links an account's mail carries, as Devise's confirmable and lockable
 # send them. A confirmation is bound to the address and to the `confirmed`

@@ -5,7 +5,6 @@ import "./line"
 import "./page"
 import "./views"
 import "std/list"
-import "std/net/http"
 
 # A row of `lines` belongs to a page, so each action takes the page's id and
 # the routes nest under it: `index` answers GET /pages/:page_id/lines. A row
@@ -47,8 +46,8 @@ pub fn destroy _ db page_id:int id:int
     .> (w -> effect (gone page_id w))
 
 # A page of the page's rows, or a 404 when it is not there.
-fn listed _ none _
-  effect http/not_found
+fn listed _ f:web/refused _
+  f
 
 fn listed req parent asked
   asked .> (p -> effect (listing req parent p))
@@ -57,31 +56,31 @@ fn listed req parent asked
 fn within db id then
   page/find db id .> (found -> held found then)
 
-fn held none _
-  effect http/not_found
+fn held f:web/refused _
+  f
 
 fn held _ then
   then
 
-# The row with this id under this page, or none.
+# The row with this id under this page, or a 404.
 fn under db page_id id
   line/find db id .> (r -> effect (owned page_id r))
 
-fn owned _ none
-  none
+fn owned _ f:web/refused
+  f
 
 fn owned page_id r
-  if ("{r.page_id}" == "{page_id}") r none
+  if ("{r.page_id}" == "{page_id}") r web/absent
 
 # A write to a row under another page finds nothing.
-fn updating _ _ _ none
-  effect web/absent
+fn updating _ _ _ f:web/refused
+  f
 
 fn updating db id given _
   line/update db id given
 
-fn removing _ _ none
-  effect web/absent
+fn removing _ _ f:web/refused
+  f
 
 fn removing db id _
   line/destroy db id
@@ -92,6 +91,9 @@ fn listed_path page_id
 fn shown_path page_id id
   routes/path_to "lines/show" page_id id
 
+fn listing _ _ f:web/refused
+  f
+
 fn listing req parent p
   as_json = line/line_attributes
   mapped = list/to_list (list/map p.rows as_json)
@@ -99,8 +101,8 @@ fn listing req parent p
   page = views/lines_index_view parent.note_id parent.id p.rows p.number p.more
   views/answer req 200 "Lines" page
 
-fn shown _ none
-  http/not_found
+fn shown _ f:web/refused
+  f
 
 fn shown req record
   attributes = line/line_attributes record
@@ -108,40 +110,34 @@ fn shown req record
   page = views/lines_show_view record
   views/answer req 200 "Line" page
 
-fn editing _ _ _ none
-  http/not_found
+fn editing _ _ _ f:web/refused
+  f
 
 fn editing req page_id id record
   form req (shown_path page_id id) "PATCH" (filled record) {} 200
 
-fn made req page_id w:models/invalid
+fn made req page_id w:web/invalid
   path = listed_path page_id
   form req path "POST" (filled w.record) w.problems 422
 
-fn made _ _ w:web/denied
-  web/refusal w
+fn made _ _ f:web/refused
+  f
 
 fn made _ page_id w
   web/redirect (shown_path page_id w.id)
 
-fn changed req page_id id w:models/invalid
+fn changed req page_id id w:web/invalid
   path = shown_path page_id id
   form req path "PATCH" (filled w.record) w.problems 422
 
-fn changed _ _ _ w:web/denied
-  web/refusal w
-
-fn changed _ _ _ w:web/absent
-  web/refusal w
+fn changed _ _ _ f:web/refused
+  f
 
 fn changed _ page_id id _
   web/redirect (shown_path page_id id)
 
-fn gone _ w:web/denied
-  web/refusal w
-
-fn gone _ w:web/absent
-  web/refusal w
+fn gone _ f:web/refused
+  f
 
 fn gone page_id _
   web/redirect (listed_path page_id)

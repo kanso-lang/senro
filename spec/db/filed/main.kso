@@ -1,5 +1,6 @@
 import "../../../models"
 import "../../../pg"
+import "../../step"
 import "./migrations"
 
 derive models/tables
@@ -26,8 +27,10 @@ versions = """
 """
 
 pg/connect "127.0.0.1" 54329 "postgres" "postgres" ""
-  .> (db -> pg/run db fresh .> (_ -> db))
+  .> (db -> step/ran db [fresh])
   .> (db -> models/migrated db "zoo" migrations/all)
+  .> step/sure
   .> (db -> models/migrated db "zoo" migrations/all)
-  .> (db -> pg/query db columns [] .> (r -> print r.rows) .> (_ -> db))
-  .> (db -> pg/query db versions [] .> (r -> print r.rows))
+  .> step/sure
+  .> (db -> step/rows db columns)
+  .> (db -> step/rows db versions)

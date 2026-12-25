@@ -1,5 +1,5 @@
+import "../../step"
 import "std/list"
-import "std/net"
 import "std/net/http"
 import "std/text"
 
@@ -8,27 +8,34 @@ pub without_sign_in = ["index"]
 # Ada signs in on what her account holds, and an open page reads her. She
 # signs in again on something it does not hold. The open page then reads
 # nobody and its answer sets a session without her, and a page that needs a
-# sign-in sends her to sign in.
+# sign-in sends her to sign in. An open action that refuses her is a 403
+# whose answer sets that session too. Bob's sign-in rests on an account that
+# is gone, so it is over as well.
 pub fn index _ _
-  asked "POST" "/session" "" "bound=now"
+  asked "POST" "/session" "" "who=ada&bound=now"
     .> (a -> asked "GET" "/notes" (cookie_of a) "" .> (b -> again a b))
 
 fn again a b
-  asked "POST" "/session" "" "bound=then"
+  asked "POST" "/session" "" "who=ada&bound=then"
     .> (c -> asked "GET" "/notes" (cookie_of c) "" .> (d -> gated a b c d))
 
 fn gated a b c d
-  asked "GET" "/notes/new" (cookie_of c) "" .> (e -> said [a b c d e])
+  asked "GET" "/notes/new" (cookie_of c) "" .> (e -> refused a b c d e)
+
+fn refused a b c d e
+  asked "POST" "/notes" (cookie_of c) "" .> (f -> gone [a b c d e f])
+
+fn gone answers
+  asked "POST" "/session" "" "who=bob&bound=now"
+    .> (g -> asked "GET" "/notes" (cookie_of g) "" .> (h -> bob answers g h))
+
+fn bob answers g h
+  said (push (push answers g) h)
 
 fn asked method path cookie form
-  net/dial "127.0.0.1" 24407 .> (c -> sent c method path cookie form)
-
-fn sent c method path cookie form
   head = "{method} {path} HTTP/1.1\r\nhost: localhost{carried cookie}"
   sized = "content-length: {length (text/bytes form)}"
-  net/write c "{head}\r\n{sized}\r\n\r\n{form}"
-    .> (_ -> net/read c)
-    .> (raw -> net/close_conn c .> (_ -> effect raw))
+  step/heard 24407 "{head}\r\n{sized}\r\n\r\n{form}"
 
 fn carried ""
   ""

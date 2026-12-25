@@ -24,6 +24,14 @@ type bucket_at
   key_id
   secret
 
+# What an upload answers when the store did not keep the file, with what the
+# store or the network said.
+pub type unstored
+  reason
+
+fn to_string u:unstored
+  "a file was not stored: {u.reason}"
+
 pub fn store endpoint region bucket key_id secret
   parts = text/split endpoint "://"
   bare = bucket_at "https" endpoint region bucket key_id secret
@@ -43,8 +51,7 @@ pub fn readable s key seconds
   time/now .> (t -> effect (presigned s "GET" key (amz_date t) seconds))
 
 # `body` kept under `key`, with `headers` such as its content type, which the
-# store keeps and answers with. It answers `done`, or an err naming what the
-# store said.
+# store keeps and answers with. It answers `done`, or `unstored`.
 pub fn upload s key headers body
   time/now .> (t -> uploaded s key headers body (amz_date t))
 
@@ -54,17 +61,31 @@ fn uploaded s key headers body at
   sized = list/concat headers ["content-length: {size_of body}"]
   lines = list/concat ["PUT {target} HTTP/1.1" "host: {s.host}"] sized
   head = "{text/join (list/concat lines ["connection: close"]) "\r\n"}\r\n\r\n"
-  dialed s
-    .> (c -> net/write c head .> (_ -> net/write c body) .> (_ -> effect c))
-    .> (c -> net/read c .> (raw -> answered c raw))
+  dialed s .> (c -> sent c head body)
 
-fn answered c raw
+# A store the network keeps the app from has kept nothing.
+fn sent f:net/failure _ _
+  unstored "{f}"
+
+fn sent c head body
+  net/write c head
+    .> (w -> then w (_ -> net/write c body))
+    .> (w -> then w (_ -> net/read c))
+    .> (raw -> net/close_conn c .> (_ -> answered raw))
+
+fn then f:net/failure _
+  f
+
+fn then answer next
+  next answer
+
+fn answered f:net/failure
+  unstored "{f}"
+
+fn answered raw
   status = blank_if_none (text/split raw "\r\n")[1]
-  net/close_conn c .> (_ -> stored status)
-
-fn stored status
-  return effect done if text/starts_with? status "HTTP/1.1 200"
-  err "the store answered {status}"
+  return done if text/starts_with? status "HTTP/1.1 200"
+  unstored "the store answered {status}"
 
 fn dialed s
   named = text/split s.host ":"

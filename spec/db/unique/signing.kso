@@ -1,5 +1,7 @@
 import "../../../models"
 import "../../../pg"
+import "../../../web"
+import "../../step"
 import "./account"
 import "./like"
 
@@ -7,13 +9,16 @@ import "./like"
 # refused, or the record it wrote.
 pub fn made db label handle
   models/created "" db account/account_model { "handle":handle }
+    .> step/asked
     .> (w -> told label w)
     .> (_ -> effect db)
 
 # The account holding `from` is changed to hold `to`.
 pub fn renamed db label from to
   pg/query db held [from]
+    .> step/asked
     .> (r -> changed db (first_id r.rows) to)
+    .> step/asked
     .> (w -> told label w)
     .> (_ -> effect db)
 
@@ -24,13 +29,19 @@ fn first_id rows
   rows[1]["id"]
 
 fn changed _ none _
-  err "no account holds that handle"
+  effect none
 
 fn changed db id handle
   models/updated "" db account/account_model id { "handle":handle }
 
-fn told label w:models/invalid
+fn told label none
+  print "{label}: no account holds that handle"
+
+fn told label w:web/invalid
   print "{label}: {w.problems}"
+
+fn told label w:web/refused
+  print "{label}: {w}"
 
 fn told label w
   print "{label}: {w.handle}"
@@ -38,26 +49,35 @@ fn told label w
 # A like of `track` by `handle`.
 pub fn liked db label handle track
   models/created "" db like/like_model { "handle":handle "track":track }
+    .> step/asked
     .> (w -> told_like label w)
     .> (_ -> effect db)
 
 # The like `handle` holds of `track` is changed to be `to`'s.
 pub fn passed db label handle track to
   pg/query db like_held [handle track]
+    .> step/asked
     .> (r -> moved db (first_id r.rows) to)
+    .> step/asked
     .> (w -> told_like label w)
     .> (_ -> effect db)
 
 like_held = "select id from likes where handle = $1 and track = $2"
 
 fn moved _ none _
-  err "no like is held there"
+  effect none
 
 fn moved db id to
   models/updated "" db like/like_model id { "handle":to }
 
-fn told_like label w:models/invalid
+fn told_like label none
+  print "{label}: no like is held there"
+
+fn told_like label w:web/invalid
   print "{label}: {w.problems}"
+
+fn told_like label w:web/refused
+  print "{label}: {w}"
 
 fn told_like label w
   print "{label}: {w.handle} likes {w.track}"

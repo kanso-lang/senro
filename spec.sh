@@ -115,7 +115,7 @@ note "== each browser module answers its events on every engine"
 # natively, interpreted and built for the browser. The file writes a state as
 # JSON, and spec/held turns it into the bytes a page holds. A page is an
 # event with no component and no action, whose third field is the page's
-# bytes in base64, handed over as a file. A fourth field is the answers a
+# bytes in base64. A fourth field is the answers a
 # provider's calls have had so far and a fifth the event's value, a JSON
 # string, each sent as a line of its own. The browser build is run
 # by spec/browser/module.mjs against the runtime the build wrote beside it.
@@ -149,11 +149,8 @@ for events in spec/runs/*.events; do
       component=$(printf '%s' "$line" | cut -f1)
       action=$(printf '%s' "$line" | cut -f2)
       state=$(printf '%s' "$line" | cut -f3)
-      page=
       if [ -z "$component$action" ]; then
-        printf '%s' "$state" | base64 -d > "$built/page"
-        page="$built/page"
-        held=
+        held=$state
       else
         held=$(cd spec/held && SENRO_STATE="$state" "$KANSO" run . 2>&1)
       fi
@@ -164,9 +161,9 @@ for events in spec/runs/*.events; do
         *"$tab"*"$tab"*"$tab"*) event="$event$nl$(printf '%s' "$line" | cut -f4- | tr '\t' '\n')" ;;
       esac
       case $engine in
-        native) (cd "$d" && SENRO_PAGE="$page" SENRO_EVENT="$event" "$KANSO" run browser.kso 2>&1) ;;
-        interp) (cd "$d" && SENRO_PAGE="$page" SENRO_EVENT="$event" "$KANSO" run browser.kso --interp 2>&1) ;;
-        wasm) node spec/browser/module.mjs "$runner" "$built/runtime.wasm" "$built/app.wasm" "$event" $page 2>&1 ;;
+        native) (cd "$d" && SENRO_EVENT="$event" "$KANSO" run browser.kso 2>&1) ;;
+        interp) (cd "$d" && SENRO_EVENT="$event" "$KANSO" run browser.kso --interp 2>&1) ;;
+        wasm) node spec/browser/module.mjs "$runner" "$built/runtime.wasm" "$built/app.wasm" "$event" 2>&1 ;;
       esac
       echo "--"
     done < "$events")
@@ -687,9 +684,8 @@ else
     bad "the generated app's specs pass (senro test)"
     printf '%s\n' "$tested" | diff spec/generate/tested.out -
   fi
-  # A visit's writes are gone when it is over, whether its steps answered or
-  # ended in a failure: spec/generate/visits_test.kso, run in the same app,
-  # makes a note on one visit and finds none on the next.
+  # A visit's writes are gone when it is over: spec/generate/visits_test.kso,
+  # run in the same app, makes a note on one visit and finds none on the next.
   cp spec/generate/visits_test.kso "$gen/visits_test.kso"
   visits=$(cd "$gen" && PGHOST=127.0.0.1 PGPORT=54329 KANSO="$kanso_at" \
     "$senro" test visits_test.kso 2>&1 | grep -v '^senro: made the database')

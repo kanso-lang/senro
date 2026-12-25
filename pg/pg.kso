@@ -15,6 +15,24 @@ import "std/text"
 # Values travel as text, and a column's type oid says how to read one: ints
 # and bools become kanso's own, a NULL becomes none, and anything this client
 # does not know yet stays the string Postgres sent.
+#
+# What Postgres could not do is answered in place of what was asked for, as a
+# `failure`: `lost` where the session is no use any more, or never came to be,
+# and `rejected` where Postgres read the statement and would not do it. A
+# rejection's `code` is Postgres's own, such as 23505 for a row a unique index
+# keeps out.
+pub type failure lost rejected unreachable
+
+pub type unreachable
+  reason
+
+pub type lost
+  reason
+
+pub type rejected
+  code
+  reason
+
 pub type session
   conn
   who
@@ -53,6 +71,9 @@ type column
   name
   oid
 
+type garbled
+  name
+
 # A SCRAM exchange so far: the connection, the password, the client's first
 # message without its header, and the server's first message.
 type exchange
@@ -70,7 +91,21 @@ type proven
 
 pub null = nothing 0
 
-unchallenged = err "the server's challenge is not one SCRAM-SHA-256 sends"
+unchallenged = lost "the server's challenge is not one SCRAM-SHA-256 sends"
+
+# The answer Postgres gives a statement that names a column its table lacks,
+# for senro's models, which know a table's columns and do not ask.
+pub fn no_column table field
+  rejected "42703" "`{field}` is not a column of `{table}`"
+
+fn to_string f:lost
+  "the database session is no use: {f.reason}"
+
+fn to_string f:rejected
+  f.reason
+
+fn to_string f:unreachable
+  f.reason
 
 # Two draws below this make a nonce of about 120 bits.
 wide = 1000000000000000000
@@ -131,13 +166,23 @@ pub fn connect_tls host at user database password
     .> (c -> asked c host)
     .> (c -> started c user database password)
 
+fn asked f:net/failure _
+  f
+
 fn asked c host
-  net/write c (text/to_bytes ssl_request)
-    .> (_ -> net/read_bytes c)
-    .> (b -> agreed c host b)
+  put_out c ssl_request .> (w -> read_once w c) .> (b -> agreed c host b)
+
+fn read_once f:net/failure _
+  f
+
+fn read_once _ c
+  net/read_bytes c
+
+fn agreed _ _ f:net/failure
+  f
 
 fn agreed c host b
-  return err "`{host}` does not take TLS connections" if text/utf8 b != "S"
+  return lost "`{host}` does not take TLS connections" if text/utf8 b != "S"
   net/secured c host
 
 # Length 8, then the code 80877103 that asks for TLS.
@@ -147,8 +192,8 @@ ssl_request = [0 0 0 8 4 210 22 47]
 # where the values go, and Bind carries the values, so nothing a user typed is
 # ever read as SQL.
 pub fn query s sql params
-  net/write s.conn (extended sql params)
-    .> (_ -> replies s.conn ready?)
+  put_out s.conn (extended sql params)
+    .> (w -> replies w s.conn ready?)
     .> answered
 
 # A model's row by its id, read whole: the answer's rows hold it, or none
@@ -206,8 +251,8 @@ pub fn delete_by_id s table id
 # A statement with no values, sent whole. Schema changes and anything else
 # that takes no parameters can go this way, several statements at once.
 pub fn run s sql
-  net/write s.conn (text/to_bytes (framed 81 (cstring sql)))
-    .> (_ -> replies s.conn ready?)
+  put_out s.conn (framed 81 (cstring sql))
+    .> (w -> replies w s.conn ready?)
     .> answered
 
 # The database `name` on the session's server, made when the server has
@@ -216,15 +261,23 @@ pub fn run s sql
 # bind, so one that is not lowercase letters, digits and `_` is refused.
 pub fn ensure s name
   plain = name != "" and list/all? (text/chars name) plain?
-  return err "cannot make a database named `{name}`" if not plain
+  unnamed = rejected "42602" "cannot make a database named `{name}`"
+  return unnamed if not plain
   query s "select 1 from pg_database where datname = $1" [name]
-    .> (r -> made_unless s name (length r.rows))
+    .> (r -> made_unless s name r)
 
-fn made_unless _ _ 1
-  effect false
+fn made_unless _ _ f:failure
+  f
 
-fn made_unless s name _
-  run s "create database {name}" .> (_ -> effect true)
+fn made_unless s name r
+  return false if length r.rows == 1
+  run s "create database {name}" .> made
+
+fn made f:failure
+  f
+
+fn made _
+  true
 
 fn plain? c
   (c >= "a" and c <= "z") or (c >= "0" and c <= "9") or c == "_"
@@ -236,7 +289,7 @@ fn extended sql params
   execute = framed 69 (list/concat (cstring "") (be32 0))
   sync = framed 83 []
   steps = [parse binding describe execute sync]
-  text/to_bytes (list/fold steps [] (acc step -> list/concat acc step))
+  list/fold steps [] (acc step -> list/concat acc step)
 
 fn bound params
   each = list/fold params [] (acc v -> list/concat acc (encoded v))
@@ -263,17 +316,31 @@ fn encoded v
 fn sized bs
   list/concat (be32 (length bs)) bs
 
+# What this client writes is a list of byte values, each of them one a byte
+# holds, so there is always something to send.
+fn put_out c codes
+  net/write c (packed (text/to_bytes codes))
+
+fn packed none
+  text/bytes ""
+
+fn packed bs
+  bs
+
 # The payload of the next notification on a channel this session listens on
 # (`listen channel`), which Postgres sends when any session, in this process
 # or another, runs `notify channel`. Waits until one comes.
 pub fn notified s
-  replies s.conn notice? .> heard
+  replies true s.conn notice? .> heard
 
 fn notice? m
   m.kind == 65
 
 # A NotificationResponse: the notifying process's id, then the channel and the
 # payload as C strings.
+fn heard l:lost
+  l
+
 fn heard ms
   n = list/find ms notice?
   return "" if n == none
@@ -295,22 +362,38 @@ pub fn asker s
 pub fn as_app s
   session s.conn the_app
 
+# Saying goodbye to a session already lost is as good as having said it.
 pub fn close s
-  net/write s.conn (text/to_bytes (framed 88 []))
-    .> (_ -> net/close_conn s.conn)
+  put_out s.conn (framed 88 []) .> (w -> parted w s.conn)
+
+fn parted _:net/failure c
+  net/close_conn c
+
+fn parted _ c
+  net/close_conn c
 
 # PGOPTIONS is sent as the startup's `options`, as libpq sends it, so the
 # host can set what every session runs under, a statement timeout among
 # them, with nothing in the app to edit.
+fn started f:net/unreachable _ _ _
+  unreachable "{f}"
+
+fn started f:net/failure _ _ _
+  lost "{f}"
+
+fn started l:lost _ _ _
+  l
+
 fn started c user database password
   os/env "PGOPTIONS" .> (o -> began c user database password (or_default o ""))
 
 fn began c user database password options
   named = list/concat (setting "user" user) (setting "database" database)
-  wanted = list/concat named (options_of options)
+  utf8 = setting "client_encoding" "UTF8"
+  wanted = list/concat (list/concat named utf8) (options_of options)
   body = list/concat (be32 196608) (list/concat wanted [0])
-  net/write c (text/to_bytes (list/concat (be32 (length body + 4)) body))
-    .> (_ -> replies c opened?)
+  put_out c (list/concat (be32 (length body + 4)) body)
+    .> (w -> replies w c opened?)
     .> (ms -> admitted c password ms)
 
 fn setting name value
@@ -333,9 +416,12 @@ fn asks_password? m
 fn ready? m
   m.kind == 90
 
+fn admitted _ _ l:lost
+  l
+
 fn admitted c password ms
-  refused = list/find ms (m -> m.kind == 69)
-  return failure refused.body if refused != none
+  no = list/find ms (m -> m.kind == 69)
+  return refusal no.body if no != none
   request = list/find ms asks_password?
   return session c "" if request == none
   authenticated c password (be32_at request.body 1)
@@ -349,15 +435,15 @@ fn nonced c password a b
   scram c password "{a}{b}"
 
 fn authenticated _ _ method
-  err "the server asks for password method {method}; this client speaks SCRAM"
+  lost "the server asks for password method {method}; this client speaks SCRAM"
 
 fn scram c password nonce
   first_bare = "n=,r={nonce}"
   first = text/bytes "n,,{first_bare}"
   counted = list/concat (be32 (length first)) first
   body = list/concat (cstring "SCRAM-SHA-256") counted
-  net/write c (text/to_bytes (framed 112 body))
-    .> (_ -> replies c challenged?)
+  put_out c (framed 112 body)
+    .> (w -> replies w c challenged?)
     .> (ms -> challenged c password first_bare ms)
 
 fn challenged? m
@@ -366,9 +452,12 @@ fn challenged? m
 fn ended? m
   m.kind == 90 or m.kind == 69
 
+fn challenged _ _ _ l:lost
+  l
+
 fn challenged c password first_bare ms
-  refused = list/find ms (m -> m.kind == 69)
-  return failure refused.body if refused != none
+  no = list/find ms (m -> m.kind == 69)
+  return refusal no.body if no != none
   offered c password first_bare (list/find ms (m -> m.kind == 82))
 
 fn offered _ _ _ none
@@ -410,10 +499,10 @@ fn answered _ _ _ none
   unchallenged
 
 fn answered first r salt times
-  proved = proof first r (list/to_list salt) times
+  proved = proof first r salt times
   answer = text/bytes "{proved.final},p={base64/encode proved.proof}"
-  net/write first.conn (text/to_bytes (framed 112 answer))
-    .> (_ -> replies first.conn ended?)
+  put_out first.conn (framed 112 answer)
+    .> (w -> replies w first.conn ended?)
     .> (ms -> concluded first.conn proved.server ms)
 
 # The keys RFC 5802 derives from the password, and the message both sides
@@ -428,7 +517,7 @@ fn proof first r salt times
   signature = sha256/hmac stored signed
   server_key = sha256/hmac key (text/bytes "Server Key")
   server = base64/encode (sha256/hmac server_key signed)
-  proven final (text/to_bytes (xored client_key signature 1 [])) server
+  proven final (packed (text/to_bytes (xored client_key signature 1 []))) server
 
 fn attributes s
   list/fold (text/split s ",") {} (acc p -> put acc (key_of p) (after p))
@@ -445,33 +534,57 @@ fn xored a b at acc
 
 # The server proves it knew the password too: its final message carries a
 # signature only a holder of the salted password could make.
+fn concluded _ _ l:lost
+  l
+
 fn concluded c server ms
-  refused = list/find ms (m -> m.kind == 69)
-  return failure refused.body if refused != none
+  no = list/find ms (m -> m.kind == 69)
+  return refusal no.body if no != none
   final = list/find ms (m -> m.kind == 82 and be32_at m.body 1 == 12)
-  return err "the server never proved it knew the password" if final == none
+  return lost "the server never proved it knew the password" if final == none
   verdict = utf8_of (slice final.body 5 (length final.body - 4))
   return session c "" if verdict == "v={server}"
-  err "the server's proof does not match; this is not the server you think"
+  lost "the server's proof does not match; this is not the server you think"
 
 # An error's body is a run of fields, each a code byte and a string, ending
-# in a zero. The human-readable one has the code M.
-fn failure body
-  err (said body 1)
+# in a zero. The human-readable one has the code M, and Postgres's own code
+# for what went wrong has C.
+fn refusal body
+  why = said body 77 1
+  return rejected (said body 67 1) why if why != ""
+  rejected (said body 67 1) "the server refused without a message"
 
-fn said body at
-  return "the server refused without a message" if body[at] == 0
+fn said body kind at
+  return "" if body[at] == 0
   text = cstring_at body (at + 1)
-  return text.value if body[at] == 77
-  said body text.next
+  return text.value if body[at] == kind
+  said body kind text.next
+
+fn answered l:lost
+  l
 
 fn answered ms
-  refused = list/find ms (m -> m.kind == 69)
-  return failure refused.body if refused != none
+  no = list/find ms (m -> m.kind == 69)
+  return refusal no.body if no != none
   columns = described ms
   rows = list/to_list (list/map (picked ms 68) (m -> row columns m.body))
   names = list/to_list (list/map columns (k -> k.name))
-  result names rows (completed ms)
+  read_whole (list/find rows garbled?) (result names rows (completed ms))
+
+# A column holds text the session cannot read when the database keeps no
+# encoding of its own (SQL_ASCII) and was handed bytes that are not utf-8. The
+# answer says so, where reading them as something else would lose them.
+fn read_whole none answer
+  answer
+
+fn read_whole g _
+  rejected "22021" "the column `{g.name}` holds bytes that are not utf-8"
+
+fn garbled? _:garbled
+  true
+
+fn garbled? _
+  false
 
 fn picked ms kind
   list/select ms (m -> m.kind == kind)
@@ -504,7 +617,8 @@ fn cells columns body at acc
   size = be32_at body at
   rest = list/to_list (list/drop columns 1)
   return cells rest body (at + 4) (put acc k.name none) if size > 2147483647
-  raw = utf8_of (slice body (at + 4) size)
+  raw = text/utf8 (slice body (at + 4) size)
+  return garbled k.name if raw == none
   cells rest body (at + 4 + size) (put acc k.name (typed k.oid raw))
 
 fn typed 16 raw
@@ -524,20 +638,35 @@ fn typed _ raw
 
 # Reading. A read is whatever the network delivered, which may be part of a
 # message or several of them, so the bytes left over are carried into the
-# next read.
-fn replies c done?
+# next read. `w` is what writing the question answered, since a question that
+# never left has no reply.
+fn replies f:net/failure _ _
+  lost (gone f)
+
+fn replies _ c done?
   reading c done? [] []
 
 fn reading c done? buf ms
   net/read_bytes c .> (more -> landed c done? buf ms more)
 
+fn landed _ _ _ _ f:net/failure
+  lost (gone f)
+
 fn landed c done? buf ms more
-  return err "the server closed the connection" if length more == 0
+  return lost "the server closed the connection" if length more == 0
   whole = list/to_list (list/concat buf more)
   g = split_off whole 1 ms done?
   return g.messages if g.finished
   reading c done? (bytes_of (slice whole g.rest (length whole - g.rest + 1)))
     g.messages
+
+# A session the server ended says so in the same words whether the write or
+# the read met it first, which is a matter of timing.
+fn gone _:net/closed
+  "the server closed the connection"
+
+fn gone f
+  "{f}"
 
 fn split_off buf at ms done?
   left = length buf - at + 1
@@ -583,15 +712,16 @@ fn cstring_at bs at
   end = zero_from bs at
   taken (utf8_of (slice bs at (end - at))) (end + 1)
 
-# A slice past the end of a message answers none, which only a server that
-# sent fewer bytes than its own length field claims can cause. It reads as no
-# bytes, so the message that holds it fails on what it says rather than on
-# where it stopped.
+# The text a message spells. A slice past the end of a message is none, which
+# only a server that sent fewer bytes than its own length field claims can
+# cause, and so are bytes that are not utf-8. Both read as no text, so the
+# message that holds them fails on what it says rather than on where it
+# stopped.
 fn utf8_of none
   ""
 
 fn utf8_of bs
-  text/utf8 bs
+  or_default (text/utf8 bs) ""
 
 fn bytes_of none
   []

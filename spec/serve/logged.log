@@ -10,6 +10,6 @@ GET /resets/not.a.token/edit 200 in Nms
 GET /senro/blobs/:key 404 in Nms
 GET /missing 404 in Nms
 PATCH /notes/7 403 in Nms
-senro: a request failed: the broken page broke
+senro: a request failed: broken.html is not there
 GET /broken 500 in Nms
 GET /nested 200 in Nms

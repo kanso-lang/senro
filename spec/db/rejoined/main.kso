@@ -1,5 +1,6 @@
 import "../../../jobs"
 import "../../../pg"
+import "../../step"
 import "./note_job"
 import "./steps"
 
@@ -17,7 +18,9 @@ fresh = """
 """
 
 pg/connect "127.0.0.1" 54329 "postgres" "postgres" ""
-  .> (db -> pg/run db fresh .> (_ -> pg/close db))
+  .> step/sure
+  .> (db -> pg/run db fresh .> step/sure .> (_ -> pg/close db))
   .> (_ -> steps/connect)
   .> (w -> jobs/prepared w)
+  .> step/sure
   .> (w -> steps/connect .> (db -> steps/worked w db performers))

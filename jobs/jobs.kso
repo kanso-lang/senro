@@ -1,8 +1,11 @@
+import "../objects"
 import "../pg"
 import "std/derive"
+import "std/fiber"
 import "std/io"
 import "std/json"
 import "std/list"
+import "std/net"
 import "std/os"
 import "std/text"
 import "std/time"
@@ -14,6 +17,14 @@ type queued_job
   args
   attempts
 
+# What a performer answers when a job is to be tried again for a reason of the
+# app's own, made with `jobs/try_again`.
+pub type unfinished
+  reason
+
+# What a performer may answer in place of having done its job.
+type undone net/failure objects/unstored os/failure pg/failure unfinished
+
 # Work an app does after the request that asked for it, as Rails' Active Job
 # runs it on Solid Queue: each job is a row of `senro_jobs`, so it outlives
 # the process that queued it, and any number of workers can share a queue.
@@ -23,14 +34,23 @@ type queued_job
 # A worker claims one due job at a time with `for update skip locked`, so two
 # workers never take the same row, and leases it for five minutes: a worker
 # that dies mid-job leaves the row to be claimed again once the lease runs
-# out. A job that succeeds is deleted. One whose performer fails is tried
-# again later, attempts^4 + 2 seconds after the failure, as Rails'
-# `polynomially_longer` waits, and after five attempts it stays in the table
-# with the reason, for someone to read.
+# out. A performer that answers what Postgres, the network, a file or the
+# object store could not do, or `jobs/try_again why`, has its job tried again
+# later, attempts^4 + 2 seconds after, as Rails' `polynomially_longer` waits.
+# So is one that crashed. After five attempts the job stays in the table with
+# the reason, for someone to read. Any other answer says the job is done, and
+# its row is deleted.
 #
 # `prepared` makes the table jobs live in when it is missing.
 pub fn prepared db
-  pg/run db ledger .> (_ -> effect db)
+  pg/run db ledger .> (r -> after r db)
+
+# The session a statement ran on, or what kept it from running.
+fn after f:pg/failure _
+  f
+
+fn after _ db
+  db
 
 ledger = """
   create table if not exists senro_jobs (
@@ -48,7 +68,11 @@ ledger = """
 # since the epoch) or after.
 pub fn later db queue name args t
   given = [queue name (json/encode args) "{t}"]
-  pg/query db queued given .> (_ -> effect db)
+  pg/query db queued given .> (r -> after r db)
+
+# A performer's answer when its job is to be tried again, with the reason.
+pub fn try_again why
+  unfinished why
 
 queued = """
   insert into senro_jobs (queue, name, args, run_at)
@@ -58,12 +82,15 @@ queued = """
 # The arguments of the jobs waiting on `queue`, newest first, as a test reads
 # back what the requests it made queued.
 pub fn queued_on db queue
-  pg/query db waiting [queue] .> (r -> effect (args_of r.rows))
+  pg/query db waiting [queue] .> args_of
 
 waiting = "select args from senro_jobs where queue = $1 order by id desc"
 
-fn args_of rows
-  list/to_list (list/map rows (row -> args_in row))
+fn args_of f:pg/failure
+  f
+
+fn args_of r
+  list/to_list (list/map r.rows args_in)
 
 # An app's own jobs, by convention. A module named `<name>_job` is the job
 # `<name>`, as a Rails job is a class named for it, and its `perform db args`
@@ -169,7 +196,7 @@ lease_ms = 5 * 60 * 1000
 # due, or a line naming the job and how it went.
 pub fn worked db queue table t
   given = [queue "{t}" "{t + lease_ms}" "{attempts_allowed}"]
-  pg/query db claimed given .> (r -> ran db table t (list/first r.rows))
+  pg/query db claimed given .> (r -> ran db table t r)
 
 claimed = """
   update senro_jobs set run_at = $3::bigint, attempts = attempts + 1
@@ -183,13 +210,16 @@ claimed = """
   returning id, name, args, attempts
 """
 
-fn ran _ _ _ none
+fn ran _ _ _ f:pg/failure
+  f
+
+fn ran db table t r
+  run_first db table t (list/first r.rows)
+
+fn run_first _ _ _ none
   effect none
 
-# A performer's failure was born in the app, so the worker may rescue it.
-# A job whose name has no performer is the worker's own finding, and is
-# recorded the same way without being raised.
-fn ran db table t row
+fn run_first db table t row
   j = job_of row
   run_by db table[j.name] j t
 
@@ -197,10 +227,19 @@ fn run_by db none j t
   failed db j t "no performer is named {j.name}"
 
 fn run_by db perform j t
-  perform db j.args
-    .> (_ -> pg/query db finished [j.id])
-    .> (_ -> effect "ran {j.name}")
-    .? (u -> failed db j t u.reason)
+  fiber/contain (_ -> perform db j.args) .> (answer -> settled db j t answer)
+
+fn settled db j t u:unfinished
+  failed db j t u.reason
+
+fn settled db j t u:undone
+  failed db j t "{u}"
+
+fn settled db j t c:fiber/crashed
+  failed db j t "{c}"
+
+fn settled db j _ _
+  pg/query db finished [j.id] .> (r -> after r "ran {j.name}")
 
 finished = "delete from senro_jobs where id = $1::bigint"
 
@@ -230,7 +269,7 @@ fn failed db j t reason
   wait = (n * n * n * n + 2) * 1000
   given = [j.id reason "{t + wait}"]
   said = "failed {j.name} on attempt {n}: {reason}"
-  pg/query db kept given .> (_ -> effect said)
+  pg/query db kept given .> (r -> after r said)
 
 kept = """
   update senro_jobs set failure = $2, run_at = $3::bigint
@@ -246,8 +285,15 @@ pub fn worker connect db queue table
 # none is. It answers the session the next turn works with, which is a new
 # one when this turn lost its connection.
 pub fn turned connect db queue table
-  turn = time/now .> (t -> worked db queue table t) .> (said -> told said)
-  turn .> (_ -> effect db) .? (_ -> renewed connect db)
+  time/now
+    .> (t -> worked db queue table t)
+    .> (said -> carried_on connect db said)
+
+fn carried_on connect db f:pg/failure
+  told "the queue could not be read: {f}" .> (_ -> renewed connect db)
+
+fn carried_on _ db said
+  told said .> (_ -> db)
 
 # A claim that fails has usually lost its connection, because Postgres
 # restarted or ended it. The worker closes the session and opens another,
@@ -255,11 +301,17 @@ pub fn turned connect db queue table
 # whose database restarted carries on with the jobs and the mail rather than
 # stopping for as long as the server runs (`spec/db/rejoined`).
 fn renewed connect db
-  closed = pg/close db .? (_ -> effect 0)
-  closed .> (_ -> time/sleep 1000) .> (_ -> reopened connect db)
+  pg/close db .> (_ -> time/sleep 1000) .> (_ -> opened connect)
 
-fn reopened connect db
-  connect .? (_ -> renewed connect db)
+# A session, however long it takes to get one.
+fn opened connect
+  connect .> (db -> open_or_again connect db)
+
+fn open_or_again connect _:pg/failure
+  time/sleep 1000 .> (_ -> opened connect)
+
+fn open_or_again _ db
+  db
 
 # Runs `served`, such as `web/serve`, with a worker on `queue` beside it in a
 # fiber of its own, on a session `connect` opens. The worker makes the jobs
@@ -275,8 +327,19 @@ fn started "migrate" _ _ _ served
 # A table with no performers has nothing to work, so no worker starts.
 fn started _ connect queue table served
   return served if length (keys table) == 0
-  connect .> (db -> prepared db) .> (db -> worker connect db queue table)
+  working connect queue table
   served
+
+fn working connect queue table
+  opened connect .> prepared .> (db -> begun connect queue table db)
+
+fn begun connect queue table f:pg/failure
+  told "the queue could not be made: {f}"
+    .> (_ -> time/sleep 1000)
+    .> (_ -> working connect queue table)
+
+fn begun connect queue table db
+  worker connect db queue table
 
 fn told none
   time/sleep 1000

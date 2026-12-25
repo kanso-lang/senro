@@ -26,31 +26,19 @@ pub fn answer components
 
 # A module that renders the app's pages as well, with the `rendered` that
 # `derive kata/views` wrote for its views. A page arrives as an event with
-# no component and no action, and its bytes, as the server sent them, in a
-# file the page's script serves: `/senro/page`, or the file SENRO_PAGE names
-# where a spec runs the module outside a browser. The module prints the page
-# rendered, or nothing when the bytes are not a page of this app's.
+# no component and no action, and the bytes the server sent, in base64, where
+# a component's state would be. The module prints the page rendered, or
+# nothing when the bytes are not a page of this app's.
 pub fn answer_pages components rendered
-  os/env "SENRO_EVENT" .> (e -> paged components rendered (said e))
+  os/env "SENRO_EVENT" .> (e -> print (paged components rendered (said e)))
 
 fn paged components rendered event
   parts = text/split event "\n"
   page = length parts >= 3 and parts[1] == ""
-  return print (heard components event) if not page
-  os/env "SENRO_PAGE"
-    .> (named -> os/read_bytes (page_at named))
-    .> (bytes -> print (drawn rendered bytes))
-
-fn page_at none
-  "/senro/page"
-
-fn page_at named
-  named
+  return heard components event if not page
+  drawn rendered (wire/from_text (part parts 3))
 
 fn drawn _ none
-  ""
-
-fn drawn _ _:os/file_not_found
   ""
 
 fn drawn rendered bytes

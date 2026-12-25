@@ -10,7 +10,7 @@ pub fn path none
 pub fn path named
   named
 
-pub fn answers missing:os/file_not_found
+pub fn answers missing:os/failure
   "no cases: {missing}"
 
 pub fn answers cases
