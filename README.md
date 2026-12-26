@@ -1125,10 +1125,13 @@ handed the event's `detail` as text (kata/README.md, Components).
   the state after the viewer and the session, stays closed. The entry imports
   each provider's module, as an app imports `./views` for kata. A provider
   may sit in a resource's module beside its actions; `routes/rest` gives it
-  no route. The browser's entry compiles the provider's body without running
-  it, so a provider that reads through a model needs the browser's entry to
-  `derive models/tables` and import the migrations, as the server's does
-  (`examples/pantry`).
+  no route.
+
+  The browser's entry writes `derive data/asking` in the place of
+  `derive data/providers`. It writes the asking half alone and leaves the
+  providers' own bodies out of the page, with the private functions only
+  they use. So that entry needs nothing the bodies read through: no
+  `derive models/tables` and no migrations (`examples/pantry/browser.kso`).
 
   An action that asks answers what it asks for instead of its next state.
   The page sends every call one round holds to `POST /senro/data` in one

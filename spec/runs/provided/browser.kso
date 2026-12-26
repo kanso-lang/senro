@@ -4,7 +4,7 @@ import "../../../kata"
 import "./shelf"
 import "./stock"
 
-derive data/providers
+derive data/asking
 derive kata/views
 
 browser/answer [shelf/component]

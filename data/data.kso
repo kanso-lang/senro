@@ -131,8 +131,31 @@ pub fn calls_of_program p
 pub fn provided? m f calls
   provider? f.params and asked_short? m f calls
 
+# What a browser's entry derives in the place of `providers`:
+#
+#   derive data/asking
+#
+# It writes each provider's asking half and nothing of the server's. The
+# provider's own body is left out of the page, with the private functions
+# only it uses, so the entry needs none of what they read through, the app's
+# models and migrations.
+pub fn asking p
+  calls = calls_of_program p
+  list/fold p.modules [] (acc m -> list/concat acc (asked_in m calls))
+
+fn asked_in m calls
+  list/fold (called_in m calls) [] (acc f -> list/concat acc (asked_of m f))
+
+fn asked_of m f
+  named = "{m.name}/{f.name}"
+  half = derive/define m.name "{imported}{asking_half m f}\n"
+  [half (derive/leave_out named (length f.params))]
+
+fn called_in m calls
+  list/to_list (list/select m.functions (f -> provided? m f calls))
+
 fn written p m calls
-  called = list/to_list (list/select m.functions (f -> provided? m f calls))
+  called = called_in m calls
   return [] if length called == 0
   pieces = list/to_list (list/map called (f -> pieces_of m f))
   answers = list/to_list (list/map called (f -> row m f))
@@ -169,15 +192,17 @@ fn rest_names f
 # The function an action calls, which asks, and the one the server calls
 # with the arguments the page sent, which answers.
 fn pieces_of m f
+  taken = (acc _ -> push acc "(data/nth args {length acc + 1})")
+  each = list/fold (rest_names f) [] taken
+  given = text/join (list/concat ["viewer" "db"] each) " "
+  answer = "pub fn {f.name}_from_page viewer db args\n  {f.name} {given}"
+  "{asking_half m f}\n\n{answer}"
+
+fn asking_half m f
   names = rest_names f
   head = if (length names == 0) "_" (text/join names " ")
   question = "data/ask \"{m.name}/{f.name}\" [{text/join names " "}]"
-  taken = (acc _ -> push acc "(data/nth args {length acc + 1})")
-  each = list/fold names [] taken
-  given = text/join (list/concat ["viewer" "db"] each) " "
-  asking = "pub fn {f.name} {head}\n  {question}"
-  answer = "pub fn {f.name}_from_page viewer db args\n  {f.name} {given}"
-  "{asking}\n\n{answer}"
+  "pub fn {f.name} {head}\n  {question}"
 
 fn row m f
   "\"{m.name}/{f.name}\":{f.name}_from_page"
@@ -207,8 +232,8 @@ fn askers_of p m f
   wanted = length f.params - 2
   named = "{m.name}/{f.name}"
   asks = (c -> c.callee == named and length c.arguments == wanted)
-  asking = list/select p.modules (x -> list/any? x.calls asks)
-  list/to_list (list/map asking (x -> x.name))
+  callers = list/select p.modules (x -> list/any? x.calls asks)
+  list/to_list (list/map callers (x -> x.name))
 
 fn leans_on? p name askers
   reached = grown p [name]

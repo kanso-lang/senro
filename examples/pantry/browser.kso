@@ -1,14 +1,11 @@
 import "../../browser"
 import "../../data"
 import "../../kata"
-import "../../models"
 import "./item"
-import "./migrations"
 import "./planner"
 import "./views"
 
-derive models/tables
-derive data/providers
+derive data/asking
 derive kata/views
 
 # The pantry's planner and its pages, compiled for the browser with
