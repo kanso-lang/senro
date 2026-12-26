@@ -33,5 +33,5 @@ server_data_instructions=1037762
 server_html_instructions=2801938
 server_shell_instructions=1326286
 browser_start_instructions=10976
-browser_page_instructions=3982603
-browser_act_instructions=104983
+browser_page_instructions=3922243
+browser_act_instructions=104561
