@@ -10,19 +10,10 @@ browser by the app's views compiled to wasm, in bytes kata derives from
 each page's shape. This note keeps what is still to build, and it is deleted
 when that has shipped.
 
-## Later, each measured first
+## Later, measured first
 
-These are recorded and not yet built (kanso#2418). Each gets a benchmark
-before it gets code.
-
-**Keyed list matching.** The morph in `web/script.kso` matches an
-element's children by position. A list that gains an item at the top has
-every element after it patched to look like its neighbour, where moving
-the existing elements would do. Matching on a stable key fixes that: an
-element's id, or a key kata derives from a record's id. `moveBefore()`
-moves an element without resetting its focus, its playback or its iframe,
-and Chrome has shipped it (whatwg/dom#1255), so the morph uses it where it
-exists and `insertBefore` elsewhere.
+Recorded and not yet built (kanso#2418). It gets a benchmark before it gets
+code.
 
 **Compiled updates.** kata knows which fields each part of a template
 reads. It could compile a template into direct updates for the browser
@@ -31,9 +22,7 @@ of the one node that shows it, with no HTML built, nothing parsed and no
 tree walked. An update would then cost what changed, whatever the size of
 the page.
 
-Keyed matching goes first of the two, because its cost is concrete and
-known. Compiled updates follow only if a benchmark shows the morph is the
-cost.
+It is built only if a benchmark shows the morph is the cost.
 
 **Declined: a virtual DOM.** It would replace the HTML string and the
 browser's own parser with a tree of objects built across the boundary

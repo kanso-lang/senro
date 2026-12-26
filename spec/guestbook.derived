@@ -353,8 +353,10 @@ fn signed_30 e
 
 fn signed_27 removals e
   joined [
+    # from signed.kata:28
+    "<li data-key=\"{escape e.id}\"><p class=\"message\">"
     # from signed.kata:29
-    "<li><p class=\"message\">{escape e.message}</p>"
+    "{escape e.message}</p>"
     # from signed.kata:30
     "{if (e.photo != "") (signed_30 e) ""}<p class=\"who\">"
     # from signed.kata:32
@@ -473,7 +475,7 @@ pub fn reset_chosen_view path
   wire/paged kata_held reset_chosen_pack reset_chosen_drawn
 # in views, by app/conventions
 fn signed_pack_signatures_each acc x
-  # from signed.kata:33
+  # from signed.kata:28
   a1 = wire/add acc x.id
   # from signed.kata:29
   a2 = wire/add a1 x.message

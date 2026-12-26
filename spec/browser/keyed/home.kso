@@ -1,0 +1,11 @@
+import "../../../web"
+import "./tally"
+import "./views"
+import "std/text"
+
+# The songs named in the query, as two lists of the same rows: one whose rows
+# carry a key and one whose rows do not (spec/browser/keyed.mjs).
+pub fn index req _
+  asked = web/value (web/query req) "songs"
+  songs = text/split asked "."
+  views/answer req 200 "Songs" (views/lists_view songs (tally/view 0))

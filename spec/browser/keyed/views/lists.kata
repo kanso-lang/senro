@@ -1,0 +1,13 @@
+takes songs tallied
+ol.placed
+  each songs s ->
+    li
+      span = s
+      input aria-label=s
+      == tallied
+ol.keyed
+  each songs s ->
+    li key=s
+      span = s
+      input aria-label=s
+      == tallied

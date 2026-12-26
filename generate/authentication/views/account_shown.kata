@@ -10,7 +10,7 @@ div.row.justify-content-center
       p.text-secondary No passkeys yet. Add one to sign in without a password.
     ul.list-group.mb-3
       each held_keys k ->
-        li.list-group-item.d-flex.align-items-center.justify-content-between
+        li.list-group-item.d-flex.align-items-center.justify-content-between key=k.id
           span Passkey {k.id}
           form method="post" action=(path_to "credentials/destroy" k.id)
             input type="hidden" name="_method" value="DELETE"

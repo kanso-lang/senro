@@ -250,10 +250,7 @@ script = """
       const other = from.nodeType !== to.nodeType ||
         from.nodeName !== to.nodeName || owner(from) !== owner(to);
       if (other) \{
-        const fresh = document.importNode(to, true);
-        from.replaceWith(fresh);
-        if (fresh.nodeType === Node.ELEMENT_NODE) serve(fresh);
-        bindings(fresh);
+        from.replaceWith(brought(to));
       } else if (from.nodeType === Node.ELEMENT_NODE) \{
         if (kept(from, to)) return;
         attributes(from, to);
@@ -278,14 +275,92 @@ script = """
       }
     };
 
+    // A node of an answer made this page's own.
+    const brought = (to) => \{
+      const fresh = document.importNode(to, true);
+      if (fresh.nodeType === Node.ELEMENT_NODE) \{
+        serve(fresh);
+        bindings(fresh);
+      }
+      return fresh;
+    };
+
+    // A row a template gives a `key` is the same row wherever the answer puts
+    // it, and so is an element with an id. It is matched by that name, so its
+    // component's state and the field being typed in go with it. Everything
+    // else is matched by its place among the children that have no name.
+    const named = (n) => n.nodeType !== Node.ELEMENT_NODE ? null
+      : n.dataset.key !== undefined ? "key " + n.dataset.key
+      : n.getAttribute("id") ? "id " + n.getAttribute("id") : null;
+
     const children = (from, to) => \{
       const had = [...from.childNodes];
-      const wanted = [...to.childNodes];
-      wanted.forEach((w, i) => \{
-        if (i < had.length) morph(had[i], w);
-        else bindings(from.appendChild(document.importNode(w, true)));
+      const names = new Map();
+      const places = [];
+      had.forEach((h, i) => \{
+        const name = named(h);
+        if (name === null) places.push(i);
+        else if (!names.has(name)) names.set(name, i);
       });
-      had.slice(wanted.length).forEach((h) => h.remove());
+      let place = 0;
+      const wanted = [...to.childNodes];
+      const pairs = wanted.map((w) => \{
+        const name = named(w);
+        if (name === null) return place < places.length ? places[place++] : -1;
+        const i = names.has(name) ? names.get(name) : -1;
+        names.delete(name);
+        return i;
+      });
+      const used = new Set(pairs);
+      had.forEach((h, i) => \{ if (!used.has(i)) h.remove(); });
+      const still = staying(pairs);
+      let next = null;
+      for (let n = wanted.length - 1; n >= 0; n--) \{
+        const old = pairs[n] === -1 ? null : had[pairs[n]];
+        const node = old || brought(wanted[n]);
+        if (!old || !still.has(pairs[n])) put(from, node, next);
+        next = node;
+      }
+      wanted.forEach((w, n) => \{ if (pairs[n] !== -1) morph(had[pairs[n]], w); });
+    };
+
+    // The children that can stay where they are while the others move around
+    // them: the longest run of old places that already rises, so a row
+    // dragged from one end of a list to the other is the one that moves.
+    // `ends` holds the last place of the best run of each length so far.
+    const staying = (pairs) => \{
+      const ends = [];
+      const before = new Map();
+      for (const i of pairs) \{
+        if (i === -1) continue;
+        let low = 0;
+        let high = ends.length;
+        while (low < high) \{
+          const mid = (low + high) >> 1;
+          if (ends[mid] < i) low = mid + 1;
+          else high = mid;
+        }
+        before.set(i, ends[low - 1]);
+        ends[low] = i;
+      }
+      const still = new Set();
+      let i = ends[ends.length - 1];
+      while (i !== undefined) \{
+        still.add(i);
+        i = before.get(i);
+      }
+      return still;
+    };
+
+    // A child already here is moved with `moveBefore` where the browser has
+    // it, which leaves its focus, its playback and its iframes alone.
+    // `insertBefore` takes the focus away, so it is given back.
+    const put = (parent, node, next) => \{
+      const here = node.parentNode === parent && parent.isConnected;
+      if (here && parent.moveBefore) return parent.moveBefore(node, next);
+      const at = document.activeElement;
+      parent.insertBefore(node, next);
+      if (here && node.contains(at)) at.focus(\{ preventScroll: true });
     };
 
     // A field's value lives apart from its markup once someone has typed in

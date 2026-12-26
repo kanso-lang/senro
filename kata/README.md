@@ -85,6 +85,14 @@ ol.entries
   writes, with the rows as the function's body, in the order `list/map`
   takes its arguments. Kata has no `for`, as kanso has none, and a `for` row
   is refused at its line (`spec/errors/a_for_row_in_a_template`).
+- `li key=t.id` names a list's row by the record it shows, as React's `key`
+  does. When the list changes, senro's page script finds the row by its key
+  and moves it, so a song dragged to the top of an album is one row moved,
+  and what belongs to the row goes with it, such as a component's state or a
+  field being typed in (`spec/browser/keyed.mjs`). An element with an `id` is found
+  by that. Rows with neither are matched by their place in the list, so one
+  added at the top rewrites every row under it. A key is any value unlike the
+  others in its list, and an index is no use as one, since it names a place.
 - `case expr` with `when value` rows under it and an optional `else` last.
   A value is matched as a function's argument is: a string, a number,
   `true`, `false` or `none`. A value no `when` names writes the `else` rows,

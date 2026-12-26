@@ -499,7 +499,7 @@ fn attributes rest classes acc at o
   return content s shut_tag at o if not attribute? first
   halves = text/split s "="
   return acc if length halves < 1
-  key = halves[1]
+  key = spelled halves[1]
   value = text/join (list/to_list (list/drop halves 1)) "="
   return event key value classes acc at o if text/starts_with? key "on-"
   joins = key == "class" and length classes > 0
@@ -510,6 +510,15 @@ fn attributes rest classes acc at o
   word = first_word value
   shut = lit (spliced opened (escaped word) at) "\"" at
   attributes (after value (length word)) left shut at o
+
+# `li key=t.id` names a row of a list by what it shows, as React's `key` does,
+# so senro's page script moves the row with its item (web/script.kso). HTML has
+# no `key`, so it is written `data-key`.
+fn spelled "key"
+  "data-key"
+
+fn spelled name
+  name
 
 # `on-click=increment` binds an event to an action of the component, by
 # name: the page's script reads `data-on-click` and asks the component's

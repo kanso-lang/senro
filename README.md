@@ -962,6 +962,8 @@ handed the event's `detail` as text (kata/README.md, Components).
   browser. The script keeps the app's module and the runtime in the browser's
   Cache Storage, each under its modification time, which the server writes into
   `/senro.js`, so a returning visitor compiles them without asking for them.
+  A list whose rows carry a `key` has only the rows that changed place moved
+  (`kata/README.md`, The format).
   Every answer to the script names that version, with the modification time
   of `importmap.json` beside the two modules', and a page opened before a
   deploy that changed any of them loads itself again, once. A field the visitor is typing

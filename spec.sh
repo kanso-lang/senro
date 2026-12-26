@@ -14,7 +14,8 @@
 # requests as its golden holds them; an app started before its database
 # waits for it (spec/started_early); each app under spec/buckets keeps its
 # files in an S3 store and answers its golden; the guestbook and the pantry, used in a
-# browser, update in place without a reload; the generators write
+# browser, update in place without a reload, and a list whose rows
+# carry keys changes only where its rows did; the generators write
 # examples/notebook, which checks and serves its resource, and whose own
 # specs pass under `senro test`; `senro server` builds a new app's browser
 # module before it starts the app; a visit's writes are rolled back, and it
@@ -869,7 +870,7 @@ else
   done
 fi
 
-note "== the guestbook and the pantry, used in a browser, update in place"
+note "== the guestbook, the pantry and a list, used in a browser, update in place"
 # Each app is served and driven in each browser SENRO_BROWSERS names
 # (chromium unless it says otherwise; CI adds firefox), through Playwright,
 # which node must be able to require. Each prints what a visitor sees for
@@ -879,11 +880,14 @@ if [ "${SENRO_NO_DB:-}" = 1 ]; then
 else
   # Each app's page loads the app's module and the runtime built for wasm
   # (browser/build.sh): the guestbook renders its pages with it and the
-  # pantry runs its planner.
+  # pantry runs its planner. spec/browser/keyed is a list on its own, and its
+  # golden counts what each change to the list asks of the page.
   apps=""
   if [ -n "$wasm" ]; then
-    for app in guestbook:3000 pantry:3001; do
-      if KANSO=$KANSO sh browser/build.sh "examples/${app%:*}"; then
+    for app in guestbook:3000 pantry:3001 keyed:3002; do
+      dir=examples/${app%:*}
+      [ -d "$dir" ] || dir=spec/browser/${app%:*}
+      if KANSO=$KANSO sh browser/build.sh "$dir"; then
         apps="$apps $app"
       else
         bad "${app%:*} builds for the browser"
@@ -896,6 +900,8 @@ else
     name=${app%:*}
     port=${app#*:}
     want=spec/browser/$name.out
+    dir=examples/$name
+    [ -d "$dir" ] || dir=spec/browser/$name
     for engine in native interp; do
       flag=""
       [ "$engine" = interp ] && flag=--interp
@@ -907,7 +913,7 @@ else
         log=$(mktemp)
         # The app's mail is written to files here, where the spec reads it.
         outbox=$(mktemp -d)
-        (cd "examples/$name" && PGHOST=127.0.0.1 PGPORT=54329 PORT=$port \
+        (cd "$dir" && PGHOST=127.0.0.1 PGPORT=54329 PORT=$port \
           SENRO_MAIL="dir:$outbox" exec "$KANSO" run . $flag) > "$log" 2>&1 &
         server=$!
         tries=0

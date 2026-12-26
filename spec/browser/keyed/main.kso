@@ -1,0 +1,14 @@
+import "../../../kata"
+import "../../../pg"
+import "../../../routes"
+import "../../../web"
+import "./home"
+import "./tally"
+import "./views"
+
+derive kata/views
+derive routes/rest
+
+connected = (() -> pg/connect "127.0.0.1" 54329 "postgres" "postgres" "")
+
+web/serve 3002 routes connected
