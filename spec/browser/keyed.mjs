@@ -22,7 +22,12 @@ const many = (from, to) =>
   Array.from({ length: to - from + 1 }, (_, i) => `s${from + i}`);
 
 // The songs as a link on the page asks for them, once both lists show them.
+// Each address is a new one, which the page script puts in the address bar
+// as it draws the answer, so a page whose songs are the same is waited for
+// as well.
+let asked = 0;
 const listed = async (songs) => {
+  const href = `${at(songs)}&asked=${++asked}`;
   await page.evaluate((href) => {
     window.changes = { placed: 0, keyed: 0 };
     const a = document.createElement("a");
@@ -30,7 +35,8 @@ const listed = async (songs) => {
     document.documentElement.append(a);
     a.click();
     a.remove();
-  }, at(songs));
+  }, href);
+  await page.waitForFunction((href) => location.href === href, href);
   await page.waitForFunction((want) => ["placed", "keyed"].every((l) =>
     [...document.querySelectorAll(`.${l} > li > span`)]
       .map((s) => s.textContent).join(".") === want),
