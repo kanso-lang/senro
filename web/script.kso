@@ -354,13 +354,20 @@ script = """
 
     // A child already here is moved with `moveBefore` where the browser has
     // it, which leaves its focus, its playback and its iframes alone.
-    // `insertBefore` takes the focus away, so it is given back.
+    // `insertBefore` takes the focus away, so it is given back. Either may
+    // drop what was picked in the field, as `moveBefore` does in Chrome 141,
+    // so that is picked again.
     const put = (parent, node, next) => \{
       const here = node.parentNode === parent && parent.isConnected;
-      if (here && parent.moveBefore) return parent.moveBefore(node, next);
       const at = document.activeElement;
-      parent.insertBefore(node, next);
-      if (here && node.contains(at)) at.focus(\{ preventScroll: true });
+      const typing = here && node.contains(at);
+      const picked = typing && at.selectionStart != null
+        ? [at.selectionStart, at.selectionEnd, at.selectionDirection] : null;
+      if (here && parent.moveBefore) parent.moveBefore(node, next);
+      else parent.insertBefore(node, next);
+      if (!typing) return;
+      if (at !== document.activeElement) at.focus(\{ preventScroll: true });
+      if (picked) at.setSelectionRange(...picked);
     };
 
     // A field's value lives apart from its markup once someone has typed in
