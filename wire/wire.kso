@@ -59,7 +59,7 @@ pub type page
 # Only this module builds its records, so these build them for the code kata
 # writes: a value read and where the next begins, bytes to carry untouched,
 # and a page from its values, how they are written and how they are drawn.
-pub fn got value next:int
+pub fn got value next
   read value next
 
 pub fn enclosed bytes
@@ -138,7 +138,7 @@ lost = read none 0
 
 short = count 0 0
 
-pub fn count_at bs p:int
+pub fn count_at bs p
   as_value (sized bs p)
 
 fn as_value (count n p)
@@ -157,12 +157,11 @@ fn counted bs b p shift sum
   return short if shift > 49
   counted bs bs[p + 1] (p + 1) (shift + 7) v
 
-# One value at a position, and the position after it. A position that
-# arrives from outside this module is declared a whole number, here and in
-# `count_at`, `listed` and `got`, and so is the tag read at it. With both
-# said, a `read` travels back to the caller that takes it apart in
-# registers, and no record is built for it.
-pub fn at bs p:int
+# One value at a position, and the position after it. The tag read there is
+# declared a whole number, since nothing says that what arrived from outside
+# is bytes. With that said, a `read` travels back to the caller that takes it
+# apart in registers, and no record is built for it.
+pub fn at bs p
   tagged bs[p] bs (p + 1)
 
 fn tagged none _ _
@@ -259,7 +258,7 @@ fn sliced run next
 # A count and that many values, each read by `one`, which takes the bytes
 # and a position as `at` does. kata reads a list of records with the reader
 # it wrote for the record.
-pub fn listed bs p:int one
+pub fn listed bs p one
   items bs (sized bs p) one []
 
 fn items bs (count n p) one acc
