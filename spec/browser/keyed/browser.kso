@@ -1,0 +1,8 @@
+import "../../../browser"
+import "../../../kata"
+import "./tally"
+import "./views"
+
+derive kata/views
+
+browser/answer_pages [tally/component] views/rendered

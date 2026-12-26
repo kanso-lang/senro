@@ -1,0 +1,3 @@
+# How many times a row was clicked, which only the browser knows.
+pub fn more count
+  count + 1

@@ -683,9 +683,10 @@ fn ids_of k ""
 fn ids_of k grand
   "{grand} {k}"
 
-# A row's link in a list: to the row, named by its first field.
+# A row's link in a list: to the row, named by its first field. Its key keeps
+# it the same row on the page when the list around it changes.
 fn row_link plural under first
-  item = "    a.list-group-item.list-group-item-action.py-3"
+  item = "    a.list-group-item.list-group-item-action.py-3 key=r.id"
   "{item} href=(path_to \"{plural}/show\"{under} r.id) = r.{first}"
 
 fn said_field none

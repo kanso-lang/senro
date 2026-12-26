@@ -25,7 +25,7 @@ if viewer != ""
     button Sign
 ol.entries
   each signatures e ->
-    li
+    li key=e.id
       p.message = e.message
       if e.photo != ""
         img.photo src=(blob_path e.photo) alt="a photo from {e.name}"

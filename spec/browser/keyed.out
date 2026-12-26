@@ -1,0 +1,19 @@
+the same songs: 0 by place, 0 by key
+one added at the top: 41 by place, 1 by key
+one added at the end: 1 by place, 1 by key
+the first taken away: 39 by place, 1 by key
+the last moved to the top: 40 by place, 2 by key
+the first moved to the end: 40 by place, 2 by key
+the third and the ninth exchanged: 4 by place, 4 by key
+the order reversed: 40 by place, 38 by key
+no song kept: 40 by place, 40 by key
+one song twice: 39 by place, 1 by key
+placed, one added above: counted twice s1, typing in s1, "loud" with "ou" picked
+placed, then moved to the top: counted twice s0, typing in s0, "loud" with "ou" picked
+placed, s4 brought by a visit and clicked: 1
+keyed, one added above: counted twice s2, typing in s2, "loud" with "ou" picked
+keyed, then moved to the top: counted twice s2, typing in s2, "loud" with "ou" picked
+keyed, s4 brought by a visit and clicked: 1
+keyed without moveBefore, one added above: counted twice s2, typing in s2, "loud" with "ou" picked
+keyed without moveBefore, then moved to the top: counted twice s2, typing in s2, "loud" with "ou" picked
+keyed without moveBefore, s4 brought by a visit and clicked: 1

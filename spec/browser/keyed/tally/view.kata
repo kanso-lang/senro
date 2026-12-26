@@ -1,0 +1,2 @@
+takes count
+button.more on-click=more = count

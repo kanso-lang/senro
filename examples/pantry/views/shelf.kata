@@ -10,7 +10,7 @@ if length items == 0
   p.empty The shelf is empty.
 ul.items
   each items i ->
-    li id="item-{i.id}"
+    li key=i.id
       == stars["{i.id}"]
       if "{i.id}" == editing
         form.rename method="post" action="/items/{i.id}"
