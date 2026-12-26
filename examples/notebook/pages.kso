@@ -12,59 +12,54 @@ import "std/list"
 # list or make.
 pub fn index req db note_id:int
   number = models/page_number (web/value (web/query req) "page")
-  asked = page/paged db "note_id" note_id number per_page
-  note/find db note_id .> (found -> listed req found asked)
+  asked = (() -> page/paged db "note_id" note_id number per_page)
+  listed req (note/find db note_id) asked
 
 # How many rows a page of the list shows.
 per_page = 25
 
 pub fn show req db note_id:int id:int
-  under db note_id id .> (r -> effect (shown req r))
+  shown req (under db note_id id)
 
 pub fn new req db note_id:int
   path = listed_path note_id
-  within db note_id (effect (form req path "POST" blank {} 200))
+  within db note_id (() -> form req path "POST" blank {} 200)
 
 pub fn create req db note_id:int
   given = put (picked (web/input req)) "note_id" "{note_id}"
-  making = page/create db given
-  made_of = (w -> effect (made req note_id w))
-  within db note_id (making .> made_of)
+  within db note_id (() -> made req note_id (page/create db given))
 
 pub fn edit req db note_id:int id:int
-  under db note_id id .> (r -> effect (editing req note_id id r))
+  editing req note_id id (under db note_id id)
 
 pub fn update req db note_id:int id:int
   given = picked (web/input req)
-  under db note_id id
-    .> (r -> updating db id given r)
-    .> (w -> effect (changed req note_id id w))
+  w = updating db id given (under db note_id id)
+  changed req note_id id w
 
 pub fn destroy _ db note_id:int id:int
-  under db note_id id
-    .> (r -> removing db id r)
-    .> (w -> effect (gone note_id w))
+  gone note_id (removing db id (under db note_id id))
 
 # A page of the note's rows, or a 404 when it is not there.
 fn listed _ f:web/refused _
   f
 
 fn listed req parent asked
-  asked .> (p -> effect (listing req parent p))
+  listing req parent (asked ())
 
-# `then` when the note is there, and a 404 when it is not.
+# What `then` answers when the note is there, or a 404.
 fn within db id then
-  note/find db id .> (found -> held found then)
+  held (note/find db id) then
 
 fn held f:web/refused _
   f
 
 fn held _ then
-  then
+  then ()
 
 # The row with this id under this note, or a 404.
 fn under db note_id id
-  page/find db id .> (r -> effect (owned note_id r))
+  owned note_id (page/find db id)
 
 fn owned _ f:web/refused
   f

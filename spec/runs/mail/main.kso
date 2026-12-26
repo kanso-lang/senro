@@ -36,17 +36,16 @@ long = mail/composed sender "ana@example.com" "hi" (text/pad_start "" 999 "x")
 insecure = "smtp+insecure://ana%40guestbook.test:s3cret@127.0.0.1"
 
 print (sink/shown (mail/text_at sink/plain at "spec"))
-  .> (_ -> print (sink/shown (mail/text_at wide at "spec")))
-  .> (_ -> print (sink/dated sink/plain 951782400000))
-  .> (_ -> print (sink/dated sink/plain 4107542399000))
-  .> (_ -> print (sink/encoding fits))
-  .> (_ -> print (sink/encoding long))
-  .> (_ -> mail/sent_through "" (mail/text_at sink/plain at "spec") sink/plain)
-  .> step/sure
-  .> (_ -> sink/filed sink/plain)
-  .> step/sure
-  .> (_ -> mail/url_for "/resets/a.b.c/edit" .> (u -> print u))
-  .> (_ -> print (mail/refusal injected))
-  .> (_ -> print (mail/refusal nameless))
-  .> (_ -> sink/conversed insecure)
-  .> (_ -> sink/conversed "smtp://127.0.0.1")
+print (sink/shown (mail/text_at wide at "spec"))
+print (sink/dated sink/plain 951782400000)
+print (sink/dated sink/plain 4107542399000)
+print (sink/encoding fits)
+print (sink/encoding long)
+step/sure (mail/sent_through "" (mail/text_at sink/plain at "spec") sink/plain)
+step/sure (sink/filed sink/plain)
+u = mail/url_for "/resets/a.b.c/edit"
+print u
+print (mail/refusal injected)
+print (mail/refusal nameless)
+sink/conversed insecure
+sink/conversed "smtp://127.0.0.1"

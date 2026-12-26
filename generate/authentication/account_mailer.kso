@@ -17,9 +17,9 @@ sender = "noreply@example.com"
 # A link to a new password, bound to the digest the account keeps, so it
 # works once.
 pub fn reset req db id email kept
-  time/now
-    .> (t -> mail/url_for (reset_path req id kept t))
-    .> (link -> mail/delivered_later db (reset_letter email link))
+  t = time/now ()
+  link = mail/url_for (reset_path req id kept t)
+  mail/delivered_later db (reset_letter email link)
 
 # The page the link opens, with the token in its path.
 fn reset_path req id kept t
@@ -41,9 +41,9 @@ fn reset_letter email link
 # A link to confirm the address an account was made with, which
 # `accounts/confirm_token` signs. It lasts a day and works once.
 pub fn confirmation req db id email
-  time/now
-    .> (t -> mail/url_for (confirm_path req id email t))
-    .> (link -> mail/delivered_later db (confirm_letter email link))
+  t = time/now ()
+  link = mail/url_for (confirm_path req id email t)
+  mail/delivered_later db (confirm_letter email link)
 
 fn confirm_path req id email t
   routes/path_to "confirmations/edit" (accounts/confirm_token req id email t)
@@ -63,9 +63,9 @@ fn confirm_letter email link
 # A link to confirm a new address, mailed to that address, which
 # `accounts/reconfirm_token` signs. It lasts a day and works once.
 pub fn reconfirmation req db id asked email
-  time/now
-    .> (t -> mail/url_for (reconfirm_path req id asked email t))
-    .> (link -> mail/delivered_later db (reconfirm_letter asked link))
+  t = time/now ()
+  link = mail/url_for (reconfirm_path req id asked email t)
+  mail/delivered_later db (reconfirm_letter asked link)
 
 fn reconfirm_path req id asked email t
   token = accounts/reconfirm_token req id asked email t
@@ -87,9 +87,9 @@ fn reconfirm_letter asked link
 # `accounts/unlock_token` signs over the moment of the lock. It lasts a day
 # and works once.
 pub fn unlock req db id email stamp
-  time/now
-    .> (t -> mail/url_for (unlock_path req id stamp t))
-    .> (link -> mail/delivered_later db (unlock_letter email link))
+  t = time/now ()
+  link = mail/url_for (unlock_path req id stamp t)
+  mail/delivered_later db (unlock_letter email link)
 
 fn unlock_path req id stamp t
   routes/path_to "unlocks/edit" (accounts/unlock_token req id stamp t)

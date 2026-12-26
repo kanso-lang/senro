@@ -13,10 +13,10 @@ pub fn create req _
   answered (person and web/value f "response" == "person")
 
 fn answered true
-  effect (json "\{\"success\": true, \"error-codes\": []}")
+  json "\{\"success\": true, \"error-codes\": []}"
 
 fn answered false
-  effect (json "\{\"success\": false, \"error-codes\": [\"invalid\"]}")
+  json "\{\"success\": false, \"error-codes\": [\"invalid\"]}"
 
 fn json body
   http/page ["content-type: application/json"] body

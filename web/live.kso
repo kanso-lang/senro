@@ -38,9 +38,15 @@ type seat
 # spec does to see a page let go without waiting half a minute.
 default_beat = 15000
 
-watching = pool/make 1 .> (p -> pool/give p (audience [] []) .> (_ -> effect p))
+fn watching ()
+  p = pool/make 1
+  pool/give p (audience [] [])
+  p
 
-fresh_seat = pool/make 1 .> (mail -> pool/give mail [] .> (_ -> belled mail))
+fn fresh_seat ()
+  mail = pool/make 1
+  pool/give mail []
+  belled mail
 
 stream_head = "HTTP/1.1 200 OK\r\n{event_stream}\r\n{uncached}\r\n\r\n"
 
@@ -49,15 +55,19 @@ event_stream = "content-type: text/event-stream"
 uncached = "cache-control: no-cache"
 
 fn belled mail
-  pool/make 1 .> (bell -> effect (seat mail bell))
+  bell = pool/make 1
+  seat mail bell
 
 # The stream a page holds open. It ends when a write to the page fails, and
 # the page's seat is given up for the next.
 fn live c pages
-  seated pages .> (s -> streamed c pages s)
+  s = seated pages
+  streamed c pages s
 
 fn streamed c pages s
-  net/write c stream_head .> (w -> passed w c s) .> (_ -> vacated pages s)
+  w = net/write c stream_head
+  passed w c s
+  vacated pages s
 
 # `w` is what the last write to the page answered.
 fn passed _:net/failure _ _
@@ -65,27 +75,32 @@ fn passed _:net/failure _ _
 
 fn passed _ c s
   pool/take s.bell
-    .> (_ -> pool/take s.mail)
-    .> (held -> pool/give s.mail [] .> (_ -> net/write c (text/join held "")))
-    .> (w -> passed w c s)
+  held = pool/take s.mail
+  pool/give s.mail []
+  w = net/write c (text/join held "")
+  passed w c s
 
 # A seat that was sat in before may hold a line or two its last page never
 # read. The page that takes it is told of a change that came before it, and
 # fetches itself once more than it needed to.
 fn seated pages
-  pool/take pages .> (a -> placed pages a (list/first a.spare))
+  a = pool/take pages
+  placed pages a (list/first a.spare)
 
 fn placed pages a none
-  fresh_seat .> (s -> sat pages (push a.listening s) a.spare s)
+  s = fresh_seat ()
+  sat pages (push a.listening s) a.spare s
 
 fn placed pages a s
   sat pages (push a.listening s) (list/to_list (list/drop a.spare 1)) s
 
 fn sat pages listening spare s
-  pool/give pages (audience listening spare) .> (_ -> effect s)
+  pool/give pages (audience listening spare)
+  s
 
 fn vacated pages s
-  pool/take pages .> (a -> pool/give pages (emptied a s))
+  a = pool/take pages
+  pool/give pages (emptied a s)
 
 fn emptied a s
   stayed = list/reject a.listening (x -> x.bell.handle == s.bell.handle)
@@ -95,18 +110,21 @@ fn emptied a s
 # so none joins or leaves late for it, and a line is left in each page's
 # mail whether or not the page is reading.
 fn announced pages line
-  pool/take pages
-    .> (a -> pool/give pages a .> (_ -> effect a.listening))
-    .> (seats -> posted_to seats line)
+  a = pool/take pages
+  pool/give pages a
+  seats = a.listening
+  posted_to seats line
 
 fn posted_to seats line
-  list/fold seats (effect 0) (acc s -> acc .> (_ -> posted s line))
+  list/each seats (s -> posted s line)
 
 fn posted s line
-  pool/take s.mail .> (held -> added s held line)
+  held = pool/take s.mail
+  added s held line
 
 fn added s held line
-  pool/give s.mail (push held line) .> (_ -> rung s (length held))
+  pool/give s.mail (push held line)
+  rung s (length held)
 
 # The bell is rung for the first line in an empty mail and no other, so it
 # never holds two marks and ringing it never waits.
@@ -114,50 +132,51 @@ fn rung s 0
   pool/give s.bell true
 
 fn rung _ _
-  effect 0
+  ()
 
 # The server's one listener. When its session is lost it says so, waits a
 # second and listens again on a new one; the pages keep their streams, and
 # miss what changed in between.
 fn relaying connect pages
-  connect
-    .> (db -> heard_through db pages)
-    .> (_ -> time/sleep 1000)
-    .> (_ -> relaying connect pages)
+  db = connect ()
+  heard_through db pages
+  time/sleep 1000
+  relaying connect pages
 
 fn heard_through f:pg/failure _
   relay_lost f
 
 fn heard_through db pages
-  pg/listen db "senro"
-    .> (l -> relayed l pages)
-    .> relay_lost
-    .> (_ -> pg/close db)
+  l = pg/listen db "senro"
+  relay_lost (relayed l pages)
+  pg/close db
 
 fn relayed f:pg/failure _
   f
 
 fn relayed l pages
-  pg/notified l .> (n -> relayed_on n pages)
+  n = pg/notified l
+  relayed_on n pages
 
 fn relayed_on f:pg/failure _
   f
 
 fn relayed_on n pages
   announced pages "data: changed {n.payload}\n\n"
-    .> (_ -> relayed n.listener pages)
+  relayed n.listener pages
 
 fn relay_lost f
   io/write_err "senro: the live listener stopped: {f}\n"
 
 # A comment line to every page, each `beat`.
 fn beating pages
-  os/env "SENRO_LIVE_BEAT" .> (set -> kept_time pages (beat_of set))
+  set = os/env "SENRO_LIVE_BEAT"
+  kept_time pages (beat_of set)
 
 fn kept_time pages every
   time/sleep every
-    .> (_ -> announced pages ": beat\n\n")
-    .> (_ -> kept_time pages every)
+  announced pages ": beat\n\n"
+  kept_time pages every
 
 fn beat_of none
   default_beat

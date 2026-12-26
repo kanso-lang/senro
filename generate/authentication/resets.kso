@@ -35,17 +35,18 @@ pub fn new req _
 # for a person's (`bots`) sends nothing and is asked again.
 pub fn create req db
   f = web/input req
-  bots/verified req f .> (person -> requested req db f person)
+  person = bots/verified req f
+  requested req db f person
 
 fn requested req _ _ false
   asked req 422 { "bot":not_a_person }
 
 fn requested req db f true
   email = text/lowercase (text/trim (web/value f "email"))
-  user/find_by db "email" email
-    .> (u -> sent req db u)
-    .> (m -> mail/told_of "no reset mail" m)
-    .> (_ -> effect (web/redirect (routes/path_to "session/new") on_its_way))
+  u = user/find_by db "email" email
+  m = sent req db u
+  mail/told_of "no reset mail" m
+  web/redirect (routes/path_to "session/new") on_its_way
 
 on_its_way = "If that address has an account, a link is on its way to it."
 
@@ -60,13 +61,14 @@ fn sent req db u
 
 # The `id` a reset's member routes take is the token itself.
 pub fn edit req db id
-  checked req db id .> (good -> offered req id good)
+  good = checked req db id
+  offered req id good
 
 fn offered req token true
-  effect (chosen req token 200)
+  chosen req token 200
 
 fn offered _ _ false
-  effect (web/redirect (routes/path_to "resets/new") expired)
+  web/redirect (routes/path_to "resets/new") expired
 
 fn offered _ _ f:web/refused
   f
@@ -81,31 +83,35 @@ expired = "That link has expired or was used. Ask for another."
 # and ends every sign-in made with the old password, so a password nobody
 # saved never replaces one (senro#180).
 pub fn update req db id
-  checked req db id .> (good -> chose req db id good)
+  good = checked req db id
+  chose req db id good
 
 fn chose _ _ _ false
-  effect (web/redirect (routes/path_to "resets/new") expired)
+  web/redirect (routes/path_to "resets/new") expired
 
 fn chose req db token true
   id = id_text (tokens/id_of token)
   given = web/value (web/input req) "password"
   return saving req db token id given if given != ""
-  user/find db id .> (u -> proposing req token u)
+  u = user/find db id
+  proposing req token u
 
 fn chose _ _ _ f:web/refused
   f
 
 fn proposing _ _ _:web/absent
-  effect (web/redirect (routes/path_to "resets/new") expired)
+  web/redirect (routes/path_to "resets/new") expired
 
 fn proposing _ _ f:web/refused
   f
 
 fn proposing req token u
-  passwords/chosen .> (p -> proposed req token u p)
+  p = passwords/chosen ()
+  proposed req token u p
 
 fn proposed req token u password
-  passwords/digested password .> (d -> effect (shown req token u password d))
+  d = passwords/digested password
+  shown req token u password d
 
 fn shown req token u password d
   heading = "Your new password"
@@ -120,9 +126,9 @@ changed = "Save it in your password manager. It takes over once saved."
 fn saving req db token id given
   pending = blank_if_none (web/session req)["pending"]
   again = routes/path_to "resets/edit" token
-  return effect (web/redirect again unoffered) if not offered? given pending
-  user/update (models/as_app db) id { "digest":pending }
-    .> (w -> web/then w (_ -> saved req))
+  return web/redirect again unoffered if not offered? given pending
+  w = user/update (models/as_app db) id { "digest":pending }
+  web/then w (_ -> saved req)
 
 fn offered? given pending
   passwords/matches? given pending
@@ -144,7 +150,9 @@ fn blank_if_none v
 # Whether `token` is good now for the account it names.
 fn checked req db token
   id = id_text (tokens/id_of token)
-  user/find db id .> (u -> time/now .> (t -> effect (standing req token u t)))
+  u = user/find db id
+  t = time/now ()
+  standing req token u t
 
 fn standing _ _ _:web/absent _
   false
@@ -162,7 +170,8 @@ fn id_text n
   "{n}"
 
 fn asked req code problems
-  bots/site_key .> (k -> effect (asked_with req code problems k))
+  k = bots/site_key ()
+  asked_with req code problems k
 
 fn asked_with req code problems key
   page = views/reset_asked_view (web/notice req) problems key

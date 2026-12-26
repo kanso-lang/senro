@@ -6,7 +6,8 @@ pub without_sign_in = ["create"]
 
 # Lets in a form that Turnstile says a person sent.
 pub fn create req _
-  bots/verified req (web/input req) .> (p -> effect (http/text_page (let_in p)))
+  p = bots/verified req (web/input req)
+  http/text_page (let_in p)
 
 fn let_in true
   "let in"

@@ -6,8 +6,8 @@ import "std/text"
 # path, and the answer's status line is shown. A server that fails on it
 # leaves the connection open, and this read waits until the spec gives up.
 pub fn index _ _
-  step/heard 24414 "nonsense\r\n\r\n"
-    .> (raw -> effect (http/text_page (first_line raw)))
+  raw = step/heard 24414 "nonsense\r\n\r\n"
+  http/text_page (first_line raw)
 
 fn first_line raw
   said (text/split raw "\r\n")[1]

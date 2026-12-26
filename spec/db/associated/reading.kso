@@ -7,46 +7,34 @@ import "./writer"
 import "std/list"
 
 pub fn pages_of db id
-  models/find db note/note_model id
-    .> step/sure
-    .> (n -> page/of_note db n)
-    .> step/sure
-    .> (ps -> said db "note {id}: {list/to_list (list/map ps page/bodied)}")
+  n = step/sure (models/find db note/note_model id)
+  ps = step/sure (page/of_note db n)
+  said db "note {id}: {list/to_list (list/map ps page/bodied)}"
 
 pub fn note_of db id
-  models/find db page/page_model id
-    .> step/sure
-    .> (p -> note/of_page db p)
-    .> step/sure
-    .> (n -> said db "page {id}: {note/titled n}")
+  p = step/sure (models/find db page/page_model id)
+  n = step/sure (note/of_page db p)
+  said db "page {id}: {note/titled n}"
 
 pub fn notes_by db id
-  models/find db writer/writer_model id
-    .> step/sure
-    .> (w -> note/of_author db w)
-    .> step/sure
-    .> (ns -> said db "writer {id}: {list/to_list (list/map ns note/titled)}")
+  w = step/sure (models/find db writer/writer_model id)
+  ns = step/sure (note/of_author db w)
+  said db "writer {id}: {list/to_list (list/map ns note/titled)}"
 
 pub fn author_of db id
-  models/find db note/note_model id
-    .> step/sure
-    .> (n -> writer/author_of_note db n)
-    .> step/sure
-    .> (w -> said db "note {id}: {writer/named w}")
+  n = step/sure (models/find db note/note_model id)
+  w = step/sure (writer/author_of_note db n)
+  said db "note {id}: {writer/named w}"
 
 pub fn cover_of db id
-  models/find db note/note_model id
-    .> step/sure
-    .> (n -> cover/of_note db n)
-    .> step/sure
-    .> (c -> said db "note {id}: {shown c}")
+  n = step/sure (models/find db note/note_model id)
+  c = step/sure (cover/of_note db n)
+  said db "note {id}: {shown c}"
 
 pub fn note_of_cover db id
-  models/find db cover/cover_model id
-    .> step/sure
-    .> (c -> note/of_cover db c)
-    .> step/sure
-    .> (n -> said db "cover {id}: {note/titled n}")
+  c = step/sure (models/find db cover/cover_model id)
+  n = step/sure (note/of_cover db c)
+  said db "cover {id}: {note/titled n}"
 
 fn shown none
   "no cover"
@@ -55,4 +43,5 @@ fn shown c
   cover/shown c
 
 fn said db line
-  print line .> (_ -> effect db)
+  print line
+  db

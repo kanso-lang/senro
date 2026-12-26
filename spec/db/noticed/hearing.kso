@@ -1,8 +1,8 @@
 import "../../../pg"
 import "../../step"
 
-pub connected = pg/connect "127.0.0.1" 54329 "postgres" "postgres" ""
-  .> step/sure
+pub fn connected ()
+  step/sure (pg/connect "127.0.0.1" 54329 "postgres" "postgres" "")
 
 twice = """
   begin;
@@ -12,11 +12,14 @@ twice = """
 """
 
 pub fn both l
-  connected
-    .> (other -> pg/run other twice .> step/sure .> (_ -> pg/close other))
-    .> (_ -> told_one l)
-    .> (n -> told_one n.listener)
-    .> (n -> pg/close n.listener)
+  other = connected ()
+  step/sure (pg/run other twice)
+  pg/close other
+  n = told_one l
+  n2 = told_one n.listener
+  pg/close n2.listener
 
 fn told_one l
-  pg/notified l .> step/sure .> (n -> print n.payload .> (_ -> n))
+  n = step/sure (pg/notified l)
+  print n.payload
+  n

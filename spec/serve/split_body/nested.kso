@@ -10,31 +10,31 @@ import "std/time"
 # a blank line, which is where a request's head ends, so the server must
 # count the body's bytes rather than stop at it.
 pub fn index _ _
-  asked "title=split"
-    .> (one -> asked "a=1\r\n\r\nb=2" .> (two -> effect (both one two)))
+  one = asked "title=split"
+  two = asked "a=1\r\n\r\nb=2"
+  both one two
 
 fn both one two
   http/text_page "nested saw {one}\nnested saw {two}"
 
 fn asked body
-  net/dial "127.0.0.1" 24409 .> step/sure .> (c -> sent c body)
+  c = step/sure (net/dial "127.0.0.1" 24409)
+  sent c body
 
 fn sent c body
-  net/write c (head_for body)
-    .> step/sure
-    .> (_ -> time/sleep 300)
-    .> (_ -> net/write c body)
-    .> step/sure
-    .> (_ -> net/read c)
-    .> step/sure
-    .> (raw -> told c raw)
+  step/sure (net/write c (head_for body))
+  time/sleep 300
+  step/sure (net/write c body)
+  raw = step/sure (net/read c)
+  told c raw
 
 fn head_for body
   size = length (text/bytes body)
   "POST /note HTTP/1.1\r\nhost: localhost\r\ncontent-length: {size}\r\n\r\n"
 
 fn told c raw
-  net/close_conn c .> (_ -> effect (answer_of raw))
+  net/close_conn c
+  answer_of raw
 
 fn answer_of raw
   parts = text/split raw "\r\n\r\n"

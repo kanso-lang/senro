@@ -18,8 +18,7 @@ live = """
     note_id integer references notes(id), label text)
 """
 
-pg/connect "127.0.0.1" 54329 "postgres" "postgres" ""
-  .> (db -> step/ran db [live])
-  .> (db -> models/compared db schema)
-  .> step/sure
-  .> (_ -> print "the database agrees with schema.sql")
+db = pg/connect "127.0.0.1" 54329 "postgres" "postgres" ""
+db2 = step/ran db [live]
+step/sure (models/compared db2 schema)
+print "the database agrees with schema.sql"

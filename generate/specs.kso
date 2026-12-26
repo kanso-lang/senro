@@ -68,7 +68,8 @@ pub fn home senro
     "]"
     ""
     "fn shown v"
-    (chain ["visit/get v \"/\""] [ok])
+    "  page = visit/get v \"/\""
+    (status "page" 200)
   ]
   "{text/join lines "\n"}\n"
 
@@ -165,37 +166,38 @@ fn example name true body
   "\nfn {name} v\n{body}"
 
 fn lists s
-  chain (asking s "visit/get v" "") [ok]
+  lined (asking "page" s "visit/get v" "") [ok]
 
 # The form for a new row answers, and is not taken for a row whose id is
 # "new".
 fn offers s
-  chain (new_asked s s.parent) [ok]
+  lined (new_asked s s.parent) [ok]
 
 fn new_asked s none
-  ["visit/get v \"/{s.plural}/new\""]
+  ["  page = visit/get v \"/{s.plural}/new\""]
 
 fn new_asked s _
-  ["{s.plural}_path v" "(at -> visit/get v \"\{at}/new\")"]
+  ["  at = {s.plural}_path v" "  page = visit/get v \"\{at}/new\""]
 
 fn makes s
   seen = if (length s.texts > 0) (holds "milk") ok
-  chain (asking s "visit/post v" "given/{s.singular}") [followed seen]
+  lined (asking "sent" s "visit/post v" "given/{s.singular}") [followed seen]
 
 fn answers s
-  chain (asking s "visit/post v" "given/{s.singular}") [(status 201)]
+  sending = asking "sent" s "visit/post v" "given/{s.singular}"
+  lined sending [(status "sent" 201)]
 
 fn changes s
-  patch = "(v -> visit/patch v (visit/location v) edited)"
-  steps = [patch followed (holds "bread")]
-  chain (asking s "visit/post v" "given/{s.singular}") steps
+  sending = asking "sent" s "visit/post v" "given/{s.singular}"
+  patch = "  patched = visit/patch sent (visit/location sent) edited"
+  lined sending [patch "  page = visit/followed patched" (holds "bread")]
 
 fn refuses s
-  chain (asking s "visit/post v" "broken") [(status 422)]
+  lined (asking "sent" s "visit/post v" "broken") [(status "sent" 422)]
 
 fn removes s
-  steps = ["(v -> gone v (visit/location v))"]
-  chain (asking s "visit/post v" "given/{s.singular}") steps
+  sending = asking "sent" s "visit/post v" "given/{s.singular}"
+  lined sending ["  gone sent (visit/location sent)"]
 
 # The row at `at` removed, and then asked for.
 gone = text/join gone_lines "\n"
@@ -203,42 +205,37 @@ gone = text/join gone_lines "\n"
 gone_lines = [
   ""
   "fn gone v at"
-  "  visit/remove v at"
-  "    .> (v -> visit/get v at)"
-  "    .> {status 404}"
+  "  left = visit/remove v at"
+  "  page = visit/get left at"
+  (status "page" 404)
 ]
 
-ok = status 200
+ok = status "page" 200
 
-followed = "(v -> visit/followed v)"
+followed = "  page = visit/followed sent"
 
-fn status n
-  "(v -> effect (expect v.status . to (equal {n})))"
+fn status answer n
+  "  expect {answer}.status . to (equal {n})"
 
 fn holds words
-  "(v -> effect (expect v.body . to (contain \"{words}\")))"
+  "  expect page.body . to (contain \"{words}\")"
 
 # The opening of an example: the request `verb` at the resource's path,
-# which a nested resource learns from the parent it first makes.
-fn asking s verb sent
+# which a nested resource learns from the parent it first makes. `answer`
+# names what comes back.
+fn asking answer s verb sent
   tail = if (sent == "") "" " {sent}"
-  opening s verb tail s.parent
+  opening answer s verb tail s.parent
 
-fn opening s verb tail none
-  ["{verb} \"/{s.plural}\"{tail}"]
+fn opening answer s verb tail none
+  ["  {answer} = {verb} \"/{s.plural}\"{tail}"]
 
-fn opening s verb tail _
-  ["{s.plural}_path v" "(at -> {verb} at{tail})"]
+fn opening answer s verb tail _
+  ["  at = {s.plural}_path v" "  {answer} = {verb} at{tail}"]
 
-# An example's body: its steps as one line when they fit, and a step to a
-# line when they do not.
-fn chain start steps
-  all = list/concat start steps
-  one = "  {text/join all " .> "}"
-  return one if length one <= 80
-  rest = list/to_list (list/drop all 1)
-  each = list/to_list (list/map rest (s -> "    .> {s}"))
-  "  {worded (list/first all)}\n{text/join each "\n"}"
+# An example's body, a step to a line.
+fn lined start steps
+  text/join (list/concat start steps) "\n"
 
 # A nested resource's parent, made through its model for an example's rows
 # to sit under, and the path to those rows.
@@ -251,12 +248,12 @@ fn below s parent grand
     "A {name} for an example's {s.plural} to sit under, and the path to"
     "them. One that could not be made leaves no path to them."
   ]
-  path = "(n -> effect ({s.plural}_of n))"
   made = [
     ""
     (scaffold/comment (text/join about " "))
     "fn {s.plural}_path v"
-    (chain (parent_made name grand) [path])
+    (parent_made name grand)
+    "  {s.plural}_of made_{name}"
   ]
   told = [
     ""
@@ -271,11 +268,13 @@ fn below s parent grand
 # A parent made through its model, after its own parent when it is nested
 # too, whose id it takes.
 fn parent_made name ""
-  ["{name}/create v.db given/{name}"]
+  "  made_{name} = {name}/create v.db given/{name}"
 
 fn parent_made name grand
   first = grandparent grand
-  ["{first}/create v.db given/{first}" "(n -> {name}_in v n)"]
+  lined ["  made_{first} = {first}/create v.db given/{first}"] [
+    "  made_{name} = {name}_in v made_{first}"
+  ]
 
 # The step between a parent and its own.
 fn between _ ""

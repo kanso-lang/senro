@@ -41,16 +41,12 @@ made = [users albums]
 # second start must leave alone.
 moved_back = "update albums set owner = 'eve@example.test' where id = 1"
 
-pg/connect "127.0.0.1" 54329 "postgres" "postgres" ""
-  .> (db -> step/ran db [fresh])
-  .> (db -> models/migrated db "shop" made)
-  .> (db -> step/ran db [seeded])
-  .> (db -> models/migrated db "shop" (list/concat made [repointed]))
-  .> step/sure
-  .> (db -> step/rows db owners)
-  .> step/sure
-  .> (db -> step/ran db [moved_back])
-  .> (db -> models/migrated db "shop" (list/concat made [repointed]))
-  .> step/sure
-  .> (db -> step/rows db owners)
-  .> step/sure
+db = pg/connect "127.0.0.1" 54329 "postgres" "postgres" ""
+db2 = step/ran db [fresh]
+db3 = models/migrated db2 "shop" made
+db4 = step/ran db3 [seeded]
+db5 = step/sure (models/migrated db4 "shop" (list/concat made [repointed]))
+db6 = step/sure (step/rows db5 owners)
+db7 = step/ran db6 [moved_back]
+db8 = step/sure (models/migrated db7 "shop" (list/concat made [repointed]))
+step/sure (step/rows db8 owners)

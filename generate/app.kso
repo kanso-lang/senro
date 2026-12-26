@@ -74,7 +74,7 @@ pub fn home name
     ""
     "pub fn index req _"
     "  page = views/home_view \"{name}\""
-    "  effect (views/answer req 200 \"{name}\" page)"
+    "  views/answer req 200 \"{name}\" page"
   ]
   "{text/join lines "\n"}\n"
 

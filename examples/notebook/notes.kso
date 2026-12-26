@@ -7,31 +7,31 @@ import "std/list"
 
 pub fn index req db
   number = models/page_number (web/value (web/query req) "page")
-  note/paged db number per_page .> (p -> effect (listing req p))
+  listing req (note/paged db number per_page)
 
 # How many rows a page of the list shows.
 per_page = 25
 
 pub fn show req db id:int
-  note/find db id .> (r -> effect (shown req r))
+  shown req (note/find db id)
 
 pub fn new req _
   path = routes/path_to "notes/create"
-  effect (form req path "POST" blank {} 200)
+  form req path "POST" blank {} 200
 
 pub fn create req db
   given = sent (web/input req)
-  note/create db given .> (w -> effect (made req w))
+  made req (note/create db given)
 
 pub fn edit req db id:int
-  note/find db id .> (r -> effect (editing req id r))
+  editing req id (note/find db id)
 
 pub fn update req db id:int
   given = picked (web/input req)
-  note/update db id given .> (w -> effect (changed req id w))
+  changed req id (note/update db id given)
 
 pub fn destroy _ db id:int
-  note/destroy db id .> (w -> effect (gone w))
+  gone (note/destroy db id)
 
 fn listing _ f:web/refused
   f

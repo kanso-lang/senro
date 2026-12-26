@@ -8,19 +8,17 @@ import "./like"
 # What a write through the model answered: the problems of a record it
 # refused, or the record it wrote.
 pub fn made db label handle
-  models/created "" db account/account_model { "handle":handle }
-    .> step/asked
-    .> (w -> told label w)
-    .> (_ -> effect db)
+  given = { "handle":handle }
+  w = step/asked (models/created "" db account/account_model given)
+  told label w
+  db
 
 # The account holding `from` is changed to hold `to`.
 pub fn renamed db label from to
-  pg/query db held [from]
-    .> step/asked
-    .> (r -> changed db (first_id r.rows) to)
-    .> step/asked
-    .> (w -> told label w)
-    .> (_ -> effect db)
+  r = step/asked (pg/query db held [from])
+  w = step/asked (changed db (first_id r.rows) to)
+  told label w
+  db
 
 held = "select id from accounts where handle = $1"
 
@@ -29,7 +27,7 @@ fn first_id rows
   rows[1]["id"]
 
 fn changed _ none _
-  effect none
+  none
 
 fn changed db id handle
   models/updated "" db account/account_model id { "handle":handle }
@@ -48,24 +46,22 @@ fn told label w
 
 # A like of `track` by `handle`.
 pub fn liked db label handle track
-  models/created "" db like/like_model { "handle":handle "track":track }
-    .> step/asked
-    .> (w -> told_like label w)
-    .> (_ -> effect db)
+  given = { "handle":handle "track":track }
+  w = step/asked (models/created "" db like/like_model given)
+  told_like label w
+  db
 
 # The like `handle` holds of `track` is changed to be `to`'s.
 pub fn passed db label handle track to
-  pg/query db like_held [handle track]
-    .> step/asked
-    .> (r -> moved db (first_id r.rows) to)
-    .> step/asked
-    .> (w -> told_like label w)
-    .> (_ -> effect db)
+  r = step/asked (pg/query db like_held [handle track])
+  w = step/asked (moved db (first_id r.rows) to)
+  told_like label w
+  db
 
 like_held = "select id from likes where handle = $1 and track = $2"
 
 fn moved _ none _
-  effect none
+  none
 
 fn moved db id to
   models/updated "" db like/like_model id { "handle":to }

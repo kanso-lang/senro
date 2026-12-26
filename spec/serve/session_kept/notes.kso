@@ -6,13 +6,13 @@ import "std/net/http"
 pub fn index req _
   s = web/session req
   page = http/text_page "the notes, noting {shown s["flash"]}"
-  effect (web/kept req page (put s "flash" ""))
+  web/kept req page (put s "flash" "")
 
 # A page that leaves a notice for the list.
 pub fn new req _
   s = web/session req
   page = http/text_page "a blank note"
-  effect (web/kept req page (put s "flash" "a new note"))
+  web/kept req page (put s "flash" "a new note")
 
 fn shown none
   "nothing"

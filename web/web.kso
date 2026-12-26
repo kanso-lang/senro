@@ -103,10 +103,10 @@ pub fn unfit problems record
   invalid problems record
 
 # The next step of an action, handed what the last one answered, or what was
-# refused, handed on. It reads as each step of a chain does:
+# refused, handed on:
 #
-#   user/find db id
-#     .> (u -> web/then u (row -> account_mailer/reset req db row))
+#   u = user/find db id
+#   web/then u (row -> account_mailer/reset req db row)
 pub fn then f:refused _
   f
 
@@ -120,7 +120,7 @@ pub fn then answer next
 # `sessions` that `connect` opened when the server started. Two requests
 # never hold one session at once, because their queries would interleave on
 # its socket; a request that finds every session lent waits for one to come
-# back. An action answers an effect that yields the response.
+# back. An action answers the response.
 #
 # An action its module limits (`rate_limits`, in routes) is called only so
 # often by one client, told apart by its address. The calls each client made
@@ -135,14 +135,16 @@ pub fn then answer next
 # the `session/secret` the table carries, so a deployed app keeps its secret
 # out of the repository.
 pub fn serve at routes connect
-  os/env "SENRO_SECRET" .> (s -> serving at (secreted routes s) connect)
+  s = os/env "SENRO_SECRET"
+  serving at (secreted routes s) connect
 
 fn serving _ none _
   io/write_err "senro: the server was handed no route table\n"
-    .> (_ -> os/exit 1)
+  os/exit 1
 
 fn serving at routes connect
-  os/env "SENRO_ONLY" .> (only -> served (said only) at routes connect)
+  only = os/env "SENRO_ONLY"
+  served (said only) at routes connect
 
 fn secreted routes none
   routes
@@ -167,12 +169,14 @@ fn served "migrate" _ _ _
   io/write "migrated\n"
 
 fn served _ at routes connect
-  pool/make sessions
-    .> (dbs -> filled dbs connect sessions)
-    .> (dbs -> counting .> (calls -> watched at routes dbs connect calls))
+  dbs = pool/make sessions
+  dbs2 = filled dbs connect sessions
+  calls = counting ()
+  watched at routes dbs2 connect calls
 
 fn stopped f
-  io/write_err "senro: {f}\n" .> (_ -> os/exit 1)
+  io/write_err "senro: {f}\n"
+  os/exit 1
 
 fn watched _ _ f:pg/failure _ _
   stopped f
@@ -180,55 +184,63 @@ fn watched _ _ f:pg/failure _ _
 fn watched at routes dbs connect calls
   secret = secret_in routes
   of_pages = (pages d -> site routes dbs connect calls pages secret d)
-  drawn_here .> (d -> watching .> (p -> opening at connect (of_pages p d)))
+  d = drawn_here ()
+  p = watching ()
+  opening at connect (of_pages p d)
 
 # Whether the app's browser module draws its pages, which browser/build.sh
 # records in public/senro/pages for a browser.kso that answers them. Such
 # an app's first load is answered as its shell and the page's data, and the
 # module draws the content (kanso#2521).
-drawn_here = os/exists "public/senro/pages"
+fn drawn_here ()
+  os/exists "public/senro/pages"
 
 # The server's listener for changes and its heartbeat run beside the fiber
 # that accepts connections (live.kso).
 fn opening at connect s
-  relaying connect s.pages
-  beating s.pages
-  listened at s
+  relay = (() -> relaying connect s.pages)
+  beat = (() -> beating s.pages)
+  fiber/together [relay beat (() -> listened at s)]
 
 # The pool of one book a server counts its clients' calls in.
-pub counting = pool/make 1 .> first_book
+pub fn counting ()
+  first_book (pool/make 1)
 
 fn first_book p
-  pool/give p (book {} sweep_past) .> (_ -> effect p)
+  pool/give p (book {} sweep_past)
+  p
 
 sessions = 4
 
 fn filled dbs _ 0
-  effect dbs
+  dbs
 
 fn filled dbs connect n
-  connect .> (db -> filled_with db dbs connect n)
+  db = connect ()
+  filled_with db dbs connect n
 
 fn filled_with f:pg/failure _ _ _
   f
 
 fn filled_with db dbs connect n
-  pool/give dbs db .> (_ -> filled dbs connect (n - 1))
+  pool/give dbs db
+  filled dbs connect (n - 1)
 
 fn listened at s
-  net/listen at
-    .> net/or_exit
-    .> (l -> net/port l .> net/or_exit .> (p -> opened l p s))
+  l = net/or_exit (net/listen at)
+  p = net/or_exit (net/port l)
+  opened l p s
 
 fn opened l p s
-  print "senro on port {p}" .> (_ -> served l s)
+  print "senro on port {p}"
+  served l s
 
 fn served l s
-  net/accept l .> net/or_exit .> (c -> forked l c s)
+  c = net/or_exit (net/accept l)
+  forked l c s
 
 fn forked l c s
-  answered c s
-  served l s
+  fiber/beside (() -> answered c s) (() -> served l s)
 
 # Every connection the server accepts is closed here, once, whatever became
 # of its request: answered, refused, never sent, or cut off by a client that
@@ -243,17 +255,20 @@ fn forked l c s
 # goes on with the rest. An action that crashes is answered with a 500
 # (`answered_by`); this is for what happens around one.
 fn answered c s
-  fiber/contain (_ -> heard_out c s) .> cut_short .> (_ -> net/close_conn c)
+  cut_short (fiber/contain (_ -> heard_out c s))
+  net/close_conn c
 
 fn heard_out c s
-  gathered c (text/bytes "") -1 .> (raw -> taken_up c s raw)
+  raw = gathered c (text/bytes "") -1
+  taken_up c s raw
 
 fn taken_up _ _ f:net/failure
   f
 
 fn taken_up c s raw
-  return effect 0 if length raw == 0
-  request_text raw .> (got -> handed_on c s got)
+  return 0 if length raw == 0
+  got = request_text raw
+  handed_on c s got
 
 fn cut_short f:net/failure
   io/write_err "senro: a connection ended early: {f}\n"
@@ -275,9 +290,10 @@ fn handed_on c _ r:refused_with
   net/write c "{line}\r\nconnection: close\r\n\r\n{phrase}"
 
 fn handed_on c s raw
-  time/now
-    .> (t -> net/peer c .> (from -> heard_from raw t from s))
-    .> (req -> heard c s req)
+  t = time/now ()
+  from = net/peer c
+  req = heard_from raw t from s
+  heard c s req
 
 # A client that has already gone has no address to say, and what is written
 # to it says so.
@@ -394,13 +410,18 @@ fn heard c s req
   return crossed c req method if forged? method req
   action = matched s.routes method (unformatted req.path)
   by = sender req.headers["senro-page"]
-  answer = (db -> answered_by action req db .> (r -> dressed s.routes req r))
+  answer = (db ->
+    r = answered_by action req db
+    dressed s.routes req r
+  )
   respond = (db a -> responded c db req method by a)
-  answering = lent s method answer respond
-  turned = turned_away action req
-    .> (r -> logged_as req method r)
-    .> (r -> effect (secured req r))
-  allowed s.calls action req .> (fine -> let_in fine c answering turned)
+  return past_limit c req method action if not allowed s.calls action req
+  lent s method answer respond
+
+# A call past its action's limit is answered without reaching the action.
+fn past_limit c req method action
+  r = logged_as req method (turned_away action req)
+  sent c (secured req r)
 
 # A request that would change something, sent by a page on another site, as
 # Rails' `protect_from_forgery` refuses one. The session cookie is
@@ -433,7 +454,8 @@ fn foreign? origin host
   length parts != 2 or list/last parts != host
 
 fn crossed c req method
-  logged_as req method cross_site .> (r -> sent c r)
+  r = logged_as req method cross_site
+  sent c r
 
 cross_site = http/respond 403 [] "Forbidden: a request from another site\n"
 
@@ -446,23 +468,19 @@ cross_site = http/respond 403 [] "Forbidden: a request from another site\n"
 # the address `127.0.0.1`. `visit` builds on this.
 pub fn ask routes raw db
   local = (t d -> carried (arrived raw t "127.0.0.1" d) (secret_in routes))
-  drawn_here .> (d -> time/now .> (t -> asked routes (local t d) db))
+  d = drawn_here ()
+  t = time/now ()
+  asked routes (local t d) db
 
 fn asked routes req db
   method = method_of req
-  return effect cross_site if forged? method req
+  return cross_site if forged? method req
   action = matched routes method (unformatted req.path)
   by = sender req.headers["senro-page"]
-  answered_by action req db
-    .> (r -> told db method by r)
-    .> (r -> versioned by r)
-    .> (r -> effect (finished req r))
-
-fn let_in true _ answering _
-  answering
-
-fn let_in false c _ turned
-  turned .> (r -> sent c r)
+  r = answered_by action req db
+  r2 = told db method by r
+  r3 = versioned by r2
+  finished req r3
 
 # What a call past its action's limit is answered: the module's `over_limit`
 # when it writes one, and 429 Too Many Requests when it does not.
@@ -484,23 +502,23 @@ fn over_limit none _
 fn over_limit over req
   over req
 
-too_many = effect (http/respond 429 [] "Too Many Requests\n")
+too_many = http/respond 429 [] "Too Many Requests\n"
 
 fn allowed _ none _
-  effect true
+  true
 
 fn allowed _ (hit _ _ _ none) _
-  effect true
+  true
 
 # A call passes its action's limit for its own client, and then the limit
 # for every client together (`everyone_limits`), when the action has one.
 fn allowed calls (hit _ _ _ l) req
   mine = "{l["key"]} {peer req}"
-  limit_check calls mine l["count"] (or_zero l["within"]) req
-    .> (fine -> together calls l req fine)
+  fine = limit_check calls mine l["count"] (or_zero l["within"]) req
+  together calls l req fine
 
 fn together _ _ _ false
-  effect false
+  false
 
 fn together calls l req true
   all = "{l["key"]} everyone"
@@ -515,29 +533,30 @@ fn or_zero n
   n
 
 fn limit_check _ _ none _ _
-  effect true
+  true
 
 fn limit_check calls at count within req
   windowed calls at count within req
 
 fn windowed _ _ _ none _
-  effect true
+  true
 
 fn windowed calls at count within req
-  taken = pool/take calls
   heard_at = text/to_int (said req.headers["senro-at"])
-  arrival heard_at .> (t -> taken .> (b -> counted calls b at count within t))
+  t = arrival heard_at
+  b = pool/take calls
+  counted calls b at count within t
 
 # When a request arrived: the time the server stamped on it, or now for one
 # built by hand.
 fn arrival none
-  time/now
+  time/now ()
 
 fn arrival t
-  effect t
+  t
 
 fn allowed _ _ _
-  effect true
+  true
 
 # The calls one client made to one action, in the window that ends now. A call
 # the limit allows is counted, and one it does not is not, so a client that
@@ -547,7 +566,8 @@ fn counted calls (book seen next) at count within t
   recent = list/to_list (list/select (made seen[at]) (when -> when > since))
   fine = length recent < count
   noted = put seen at (tally within (tallied recent fine t))
-  pool/give calls (booked noted next t) .> (_ -> effect fine)
+  pool/give calls (booked noted next t)
+  fine
 
 fn made none
   []
@@ -585,7 +605,9 @@ fn pruned acc k (tally within times) t
 
 # How many clients a server's counting pool holds a tally for.
 pub fn remembered calls
-  pool/take calls .> (b -> pool/give calls b .> (_ -> effect (length b.seen)))
+  b = pool/take calls
+  pool/give calls b
+  length b.seen
 
 # Whether `calls` lets in a request under `limit`, a map holding the `key`,
 # `count` and `within` an action's limit is read into, and counts it if so.
@@ -599,13 +621,14 @@ fn tallied recent false _
   recent
 
 fn responded c db req method by answer
-  going = (r lost -> answering c req method by r lost)
-  answer .> (r -> announced db method by .> (lost -> going r lost))
+  lost = announced db method by
+  answering c req method by answer lost
 
 fn answering c req method by r lost
-  versioned by r
-    .> (v -> logged_as req method v)
-    .> (v -> sent c (finished req v) .> (w -> delivered w (reached v lost)))
+  v = versioned by r
+  v2 = logged_as req method v
+  w = sent c (finished req v2)
+  delivered w (reached v2 lost)
 
 # The change a request made is announced before its answer goes, as `told`
 # announces it. An announcement that fails, because the session's connection
@@ -613,10 +636,10 @@ fn answering c req method by r lost
 # owed. The failure is handed on after it, so the session is checked and
 # replaced (`lending`, `spec/serve/reconnected`).
 fn announced _ "GET" _
-  effect none
+  none
 
 fn announced db _ by
-  pg/query db "select pg_notify('senro', $1)" [by] .> lost_by
+  lost_by (pg/query db "select pg_notify('senro', $1)" [by])
 
 fn lost_by f:pg/failure
   f
@@ -646,10 +669,13 @@ fn reached _ lost
 # restarted. When no new connection can be made, the old session goes back,
 # and the next request that fails with it tries again.
 fn lending s work
-  pool/take s.dbs .> (db -> lent_out s db work)
+  db = pool/take s.dbs
+  lent_out s db work
 
 fn lent_out s db work
-  fiber/contain (_ -> work db) .> (r -> returned s db (troubled? r) .> (_ -> r))
+  r = fiber/contain (_ -> work db)
+  returned s db (troubled? r)
+  r
 
 fn troubled? r:http/response
   r.status >= 500
@@ -670,10 +696,13 @@ fn returned s db false
   pool/give s.dbs db
 
 fn returned s db true
-  pg/query db "select 1" [] .> (r -> kept_or_renewed s db r)
+  r = pg/query db "select 1" []
+  kept_or_renewed s db r
 
 fn kept_or_renewed s db _:pg/failure
-  pg/close db .> (_ -> s.connect) .> (fresh -> replaced s db fresh)
+  pg/close db
+  fresh = s.connect ()
+  replaced s db fresh
 
 fn kept_or_renewed s db _
   pool/give s.dbs db
@@ -692,13 +721,15 @@ fn replaced s _ fresh
 # something before its session failed, so it is answered once, and its
 # session replaced after (`lending`).
 fn lent s "GET" answer respond
-  pool/take s.dbs .> (db -> tried s db answer respond)
+  db = pool/take s.dbs
+  tried s db answer respond
 
 fn lent s _ answer respond
   lending s (db -> respond db (answer db))
 
 fn tried s db answer respond
-  answer db .> (r -> judged s db answer respond r)
+  r = answer db
+  judged s db answer respond r
 
 fn calm? r:http/response
   r.status < 500
@@ -707,11 +738,12 @@ fn calm? _
   true
 
 fn judged s db answer respond r
-  return given s db (_ -> respond db (effect r)) if calm? r
-  connected? db .> (up -> recovered s db answer respond r up)
+  return given s db (_ -> respond db r) if calm? r
+  up = connected? db
+  recovered s db answer respond r up
 
 fn connected? db
-  pg/query db "select 1" [] .> up?
+  up? (pg/query db "select 1" [])
 
 fn up? _:pg/failure
   false
@@ -721,18 +753,20 @@ fn up? _
 
 # The session still answers, so the trouble was the request's own.
 fn recovered s db _ respond r true
-  given s db (_ -> respond db (effect r))
+  given s db (_ -> respond db r)
 
 fn recovered s db answer respond r false
-  reopened s db .> (fresh -> anew s db fresh answer respond r)
+  fresh = reopened s db
+  anew s db fresh answer respond r
 
 fn reopened s db
-  pg/close db .> (_ -> s.connect)
+  pg/close db
+  s.connect ()
 
 # No new connection could be made: the first answer goes out, and the old
 # session goes back for the next request to try again, as `replaced` does.
 fn anew s db _:pg/failure _ respond r
-  given s db (_ -> respond db (effect r))
+  given s db (_ -> respond db r)
 
 fn anew s _ fresh answer respond _
   lent_out s fresh (d -> respond d (answer d))
@@ -740,7 +774,9 @@ fn anew s _ fresh answer respond _
 # The session goes back to the pool whether the answer went out, failed on
 # the way or crashed.
 fn given s db reply
-  fiber/contain reply .> (r -> pool/give s.dbs db .> (_ -> r))
+  r = fiber/contain reply
+  pool/give s.dbs db
+  r
 
 # An answer as it leaves the server: without a session it would only set
 # again, with a shown notice forgotten, and with its cookies marked for
@@ -778,9 +814,9 @@ fn secure_line h
 # on at /senro/live has no line, and neither have bytes that were no request.
 fn logged_as req method r
   asked = "{method} {logged_path req.path}"
-  time/now
-    .> (t -> print "{asked} {r.status} in {took req t}ms")
-    .> (_ -> effect r)
+  t = time/now ()
+  print "{asked} {r.status} in {took req t}ms"
+  r
 
 fn took req t
   waited (text/to_int (said req.headers["senro-at"])) t
@@ -858,10 +894,11 @@ pub fn notice req
 # modules, so a page that loaded an older deploy's modules learns of the new
 # one with its next request and loads itself again.
 fn versioned "" r
-  effect r
+  r
 
 fn versioned _ r
-  modules_version .> (v -> effect (headed r "senro-version: {v}"))
+  v = modules_version ()
+  headed r "senro-version: {v}"
 
 fn headed r line
   http/respond r.status (push r.headers line) r.body
@@ -872,11 +909,14 @@ fn headed r line
 # the two modules in the browser's Cache Storage under the first two, so a
 # returning visitor compiles them without asking for them. A page holds the
 # import map it opened with, so a new map reloads it like a new module.
-modules_version = os/modified "public/senro/app.wasm"
-  .> (a -> os/modified "public/senro/runtime.wasm" .> (b -> mapped a b))
+fn modules_version ()
+  a = os/modified "public/senro/app.wasm"
+  b = os/modified "public/senro/runtime.wasm"
+  mapped a b
 
 fn mapped a b
-  os/modified "importmap.json" .> (c -> effect "{stamp a}-{stamp b}-{stamp c}")
+  c = os/modified "importmap.json"
+  "{stamp a}-{stamp b}-{stamp c}"
 
 fn stamp _:os/file_not_found
   "none"
@@ -905,13 +945,15 @@ fn meant _
 # the page that sent the request, from its senro-page header, so that page
 # leaves it alone: the answer it is about to get is already the new page.
 fn told _ "GET" _ r
-  effect r
+  r
 
 fn told db _ by r
-  pg/query db "select pg_notify('senro', $1)" [by] .> (n -> told_of n r)
+  n = pg/query db "select pg_notify('senro', $1)" [by]
+  told_of n r
 
 fn told_of f:pg/failure r
-  io/write_err "senro: a change was not announced: {f}\n" .> (_ -> r)
+  io/write_err "senro: a change was not announced: {f}\n"
+  r
 
 fn told_of _ r
   r
@@ -945,10 +987,10 @@ fn error_row name page
 # 404 page of its own, or JSON, is left alone, and so is a request that did
 # not ask for a page, such as a script's.
 fn dressed routes req r
-  return effect r if not plain? r or not paged? req
+  return r if not plain? r or not paged? req
   return page routes["ERROR 404"] req r if r.status == 404
   return page routes["ERROR 500"] req r if r.status == 500
-  effect r
+  r
 
 fn plain? r
   not list/any? r.headers typed?
@@ -962,10 +1004,11 @@ fn paged? req
   asked or length (text/split accepts "text/html") > 1
 
 fn page none _ r
-  effect r
+  r
 
 fn page row req r
-  fiber/contain (_ -> row["action"] req) .> (drawn -> paged_or r drawn)
+  drawn = fiber/contain (_ -> row["action"] req)
+  paged_or r drawn
 
 # An error page that could not be drawn, as when its layout is broken, leaves
 # the server's plain answer standing.
@@ -973,7 +1016,8 @@ fn paged_or _ drawn:http/response
   drawn
 
 fn paged_or r f
-  told_broken f .> (_ -> r)
+  told_broken f
+  r
 
 fn told_broken f
   io/write_err "senro: an error page could not be drawn: {f}\n"
@@ -985,20 +1029,20 @@ fn told_broken f
 # response is the app's mistake, and is reported the same way. So is a crash,
 # which ends the action and leaves the server running.
 fn answered_by action req db
-  fiber/contain (_ -> routed action req db) .> answer_of
+  answer_of (fiber/contain (_ -> routed action req db))
 
 fn answer_of r:http/response
-  effect r
+  r
 
 fn answer_of denied
-  effect forbidden
+  forbidden
 
 fn answer_of absent
-  effect http/not_found
+  http/not_found
 
 fn answer_of w:invalid
   each = list/to_list (list/map (keys w.problems) (f -> problem_line w f))
-  effect (http/respond 422 [plain] (text/join each ""))
+  http/respond 422 [plain] (text/join each "")
 
 fn answer_of f:objects/unstored
   reported "{f}"
@@ -1020,7 +1064,7 @@ fn problem_line w named
 
 fn reported reason
   io/write_err "senro: a request failed: {reason}\n"
-    .> (_ -> effect (http/respond 500 [] "Internal Server Error\n"))
+  http/respond 500 [] "Internal Server Error\n"
 
 # Every answer says the connection closes after it, since the server closes
 # each connection once it has answered one request. A browser told otherwise
@@ -1030,12 +1074,14 @@ fn sent c r
   wrote c r r.body
 
 fn wrote c r body:string
-  head_of c r (length (text/bytes body)) .> (w -> bodied w c body)
+  w = head_of c r (length (text/bytes body))
+  bodied w c body
 
 # A bytes body, such as a wasm module, goes after its head on its own, since
 # a string holding the head cannot hold the bytes.
 fn wrote c r body
-  head_of c r (length body) .> (w -> bodied w c body)
+  w = head_of c r (length body)
+  bodied w c body
 
 fn bodied f:net/failure _ _
   f
@@ -1245,15 +1291,16 @@ fn limited (hit action kind id _) l
 # served. A path that climbs out of
 # its directory, or a file that is not there, is a 404.
 fn routed none req _
-  return effect http/not_found if req.method != "GET"
-  return page_script if req.path == "/senro.js"
+  return http/not_found if req.method != "GET"
+  return page_script () if req.path == "/senro.js"
   return blob req if text/starts_with? req.path "/senro/blobs/"
-  return effect http/not_found if length (text/split req.path "..") > 1
+  return http/not_found if length (text/split req.path "..") > 1
   return served_module req if text/ends_with? req.path ".wasm"
   return own_script req if text/starts_with? req.path "/javascript/"
   return own_sheet req if text/starts_with? req.path "/stylesheets/"
   return vendored req if text/starts_with? req.path "/vendor/javascript/"
-  os/read_bytes "public{req.path}" .> (got -> served_file req.path got)
+  got = os/read_bytes "public{req.path}"
+  served_file req.path got
 
 # A wasm module is bytes, read as bytes: the app's components compiled for the
 # browser, and the runtime they run on. Each goes out with an ETag made of the
@@ -1274,11 +1321,12 @@ fn own_script req
 
 fn checked req path kind
   had = blank_if_none req.headers["if-none-match"]
-  os/modified path
-    .> (at -> os/read_bytes path .> (got -> stamped had at got kind))
+  at = os/modified path
+  got = os/read_bytes path
+  stamped had at got kind
 
 fn stamped _ _ _:os/file_not_found _
-  effect http/not_found
+  http/not_found
 
 fn stamped _ _ f:os/unreadable _
   reported "{f}"
@@ -1294,8 +1342,8 @@ fn blank_if_none v
 
 fn served_bytes had tag body kind
   fresh = ["etag: {tag}" "cache-control: no-cache"]
-  return effect (http/respond 304 fresh "") if had == tag
-  effect (http/page (push fresh "content-type: {kind}") body)
+  return http/respond 304 fresh "" if had == tag
+  http/page (push fresh "content-type: {kind}") body
 
 # One of the app's own stylesheets. An `@import` of a package's stylesheet
 # by its name, `@import "bootstrap/dist/css/bootstrap.min.css";`, is
@@ -1305,19 +1353,21 @@ fn served_bytes had tag body kind
 fn own_sheet req
   path = ".{req.path}"
   had = blank_if_none req.headers["if-none-match"]
-  os/modified path
-    .> (at -> os/modified "importmap.json" .> (m -> sheet_at path had at m))
+  at = os/modified path
+  m = os/modified "importmap.json"
+  sheet_at path had at m
 
 fn sheet_at _ _ _:os/file_not_found _
-  effect http/not_found
+  http/not_found
 
 fn sheet_at path had at m
-  os/read_file path
-    .> (css -> os/read_file "importmap.json" .> (map -> sheet css map had at m))
+  css = os/read_file path
+  map = os/read_file "importmap.json"
+  sheet css map had at m
 
 # removed between the two reads
 fn sheet _:os/file_not_found _ _ _ _
-  effect http/not_found
+  http/not_found
 
 fn sheet f:os/unreadable _ _ _ _
   reported "{f}"
@@ -1367,14 +1417,15 @@ fn vendored_at url
 # a copy for a year without asking again.
 fn vendored req
   path = ".{req.path}"
-  os/read_bytes path .> (got -> forever req.path got)
+  got = os/read_bytes path
+  forever req.path got
 
 fn forever _ _:os/file_not_found
-  effect http/not_found
+  http/not_found
 
 fn forever path body
   year = "cache-control: public, max-age=31536000, immutable"
-  effect (http/page [year "content-type: {kind_of path}"] body)
+  http/page [year "content-type: {kind_of path}"] body
 
 javascript = "content-type: text/javascript; charset=utf-8"
 
@@ -1382,8 +1433,10 @@ javascript = "content-type: text/javascript; charset=utf-8"
 # when the app has JavaScript of its own, the import map `senro js install`
 # wrote. It is small, and the browser is told to check it before reusing a
 # copy, since a copy from before a deploy would name the old version.
-page_script = modules_version
-  .> (v -> os/read_file "importmap.json" .> (m -> effect (opened_with v m)))
+fn page_script ()
+  v = modules_version ()
+  m = os/read_file "importmap.json"
+  opened_with v m
 
 fn opened_with v m
   heads = [javascript "cache-control: no-cache"]
@@ -1400,10 +1453,10 @@ fn imports m
 # A file under `public/` is read as bytes, since a font or an image is not
 # text, and goes out as the kind its extension names.
 fn served_file _ _:os/file_not_found
-  effect http/not_found
+  http/not_found
 
 fn served_file path body
-  effect (http/page ["content-type: {kind_of path}"] body)
+  http/page ["content-type: {kind_of path}"] body
 
 fn kind_of path
   return "text/css; charset=utf-8" if text/ends_with? path ".css"
@@ -1425,7 +1478,7 @@ fn routed (hit action kind id _) req db
   called action kind id req db
 
 fn routed (moved path) _ _
-  effect (http/respond 308 ["location: {path}"] "")
+  http/respond 308 ["location: {path}"] ""
 
 # An `:id` the action annotates as an int reaches it as one, and a segment
 # that is not a number is not that route.
@@ -1439,7 +1492,7 @@ fn called action _ _ req db
   action req db
 
 fn numbered _ none _ _
-  effect http/not_found
+  http/not_found
 
 fn numbered action n req db
   action req db n
@@ -1455,7 +1508,7 @@ fn numbered action n req db
 # binds, can be reached from a page. A request is answered as the page it
 # names would be, as a provider's is: the page's module must lean on the
 # component's, behind `requiring_sign_in` a page that asks for a sign-in
-# answers only a visitor who has one, and the module's `admits` is asked
+# answers only a visitor who has one, and the module's `admits?` is asked
 # for the page's action. An action that asks for the viewer is handed the
 # one the request's session names.
 pub fn components routes named
@@ -1470,9 +1523,9 @@ fn act_row c pages
 
 # The app's providers: what an action running in the browser asks the server
 # for with `data/ask`, by the name the table gives it. Each is a function of
-# the viewer, a database session and the arguments the action sent, and
-# answers an effect, as any read of the database does. `derive
-# data/providers` writes the table into each module that holds providers:
+# the viewer, a database session and the arguments the action sent.
+# `derive data/providers` writes the table into each module that holds
+# providers:
 #
 #   web/providers routes stock/provided
 #
@@ -1483,7 +1536,7 @@ fn act_row c pages
 # would be. The page must be one whose module leans on a module that asks
 # for each provider called, which the derivation worked out from the app's
 # calls. Behind `requiring_sign_in`, a page that asks for a sign-in answers
-# only a visitor who has signed in, and a module's `admits` is asked once
+# only a visitor who has signed in, and a module's `admits?` is asked once
 # for the request, for the page's action. Whoever may see the page may ask
 # what the page asks, so a provider checks nothing about the viewer that the
 # page has checked already. Its arguments are still the page's to choose,
@@ -1501,21 +1554,22 @@ fn asked_as pages table req db
   asked_of pages table req db (pg/asker db)
 
 fn asked_of pages table req db who
-  return effect forbidden if req.headers["senro-page"] == none
+  return forbidden if req.headers["senro-page"] == none
   page = page_at pages (unformatted (said req.headers["senro-from"]))
-  return effect forbidden if page == none
+  return forbidden if page == none
   heard_from page table (json/decode req.body) who db
 
 fn heard_from _ _ none _ _
-  effect (sent_back none)
+  sent_back none
 
 fn heard_from _ _ _:json/parse_failure _ _
-  effect (sent_back none)
+  sent_back none
 
 fn heard_from page table calls who db
-  return effect (sent_back none) if not well_asked? table calls
-  return effect forbidden if not asked_from? table calls page who
-  page_admits page who db .> (ok -> answered_if ok table calls who db)
+  return sent_back none if not well_asked? table calls
+  return forbidden if not asked_from? table calls page who
+  ok = page_admits page who db
+  answered_if ok table calls who db
 
 # Whether the page a request names may ask for every provider it calls, and
 # whether this visitor may be on it at all.
@@ -1535,22 +1589,22 @@ fn uses? _ _ _
   false
 
 fn page_admits none _ _
-  effect false
+  false
 
 fn page_admits page who db
   admits_as page["admits"] (action_of (said page["name"])) who db
 
 fn admits_as none _ _ _
-  effect true
+  true
 
 fn admits_as asking action who db
   asking action who db
 
 fn answered_if false _ _ _ _
-  effect forbidden
+  forbidden
 
 fn answered_if true table calls who db
-  answers table calls who db .> sent_back
+  sent_back (answers table calls who db)
 
 fn answered_if f:pg/failure _ _ _ _
   f
@@ -1576,12 +1630,12 @@ fn sent_back a
 # order they were asked; none when one names a provider the table lacks or
 # the calls are not a list of such pairs.
 pub fn answers _ none _ _
-  effect none
+  none
 
 pub fn answers table calls who db
-  return effect none if not well_asked? table calls
-  each = (acc c -> acc .> (got -> one table c who db got))
-  list/fold (listed calls) (effect []) each
+  return none if not well_asked? table calls
+  each = (acc c -> one table c who db acc)
+  list/fold (listed calls) [] each
 
 fn well_asked? table calls:[]some
   list/all? calls (c -> known? table c)
@@ -1606,7 +1660,8 @@ fn one _ _ _ _ w:refused
 
 fn one table call who db got
   provider = data/answer_named table call[1]
-  provider who db call[2] .> (a -> heard_back got a)
+  a = provider who db call[2]
+  heard_back got a
 
 fn heard_back _ w:refused
   w
@@ -1625,10 +1680,11 @@ fn acted_as c pages req db
   acted c pages req db (pg/asker db)
 
 fn acted c pages req db who
-  return effect forbidden if req.headers["senro-page"] == none
+  return forbidden if req.headers["senro-page"] == none
   page = page_at pages (unformatted (said req.headers["senro-from"]))
-  return effect forbidden if not acted_from? c page who
-  page_admits page who db .> (ok -> acted_if ok c req db who)
+  return forbidden if not acted_from? c page who
+  ok = page_admits page who db
+  acted_if ok c req db who
 
 # Whether the page a request names draws the component, and whether this
 # visitor may be on it at all.
@@ -1641,11 +1697,11 @@ fn acted_from? c page who
   list/any? c.pages (p -> p == module) and not closed
 
 fn acted_if false _ _ _ _
-  effect forbidden
+  forbidden
 
 fn acted_if true c req db who
   lines = text/split req.body "\n"
-  return effect bad_request if length lines < 2
+  return bad_request if length lines < 2
   sent_value = data/value_of (json/decode (blank_if_none lines[3]))
   state = state_of (wire/from_text lines[2])
   stated c lines[1] state (handed req db who sent_value)
@@ -1664,19 +1720,20 @@ fn state_of bytes
   wire/unpacked bytes
 
 fn stated _ _ none _
-  effect bad_request
+  bad_request
 
 fn stated c action state handing
-  c.act action handing state .> (next -> drawn c next)
+  next = c.act action handing state
+  drawn c next
 
 fn drawn _ none
-  effect http/not_found
+  http/not_found
 
 fn drawn _ w:refused
   w
 
 fn drawn c next
-  effect (http/page [plain] "\n{c.view next}")
+  http/page [plain] "\n{c.view next}"
 
 plain = "content-type: text/plain; charset=utf-8"
 
@@ -1768,7 +1825,7 @@ fn rewalled walled bound_of table
   put walled data_route (guarded again bound_of)
 
 # What a sign-in rests on, for an app whose sign-ins rest on nothing.
-pub unbound = (_ _ -> effect "")
+pub unbound = (_ _ -> "")
 
 fn guarded row bound_of
   return row if row["to"] != none
@@ -1780,20 +1837,21 @@ fn guarded row bound_of
   walled = put row "walled" true
   put walled "action" (gated row["action"] kind nested gate)
 
-# A module's `admits action viewer db` is asked once a request is past the
+# A module's `admits? action viewer db` is asked once a request is past the
 # sign-in, with the session asking as the viewer, and an action it refuses
 # is answered 403 without running. A module that defines none admits
 # whoever the sign-in does.
 fn entering row req db go
   who = viewer req
   asked = pg/asked_by db who
-  page_admits row who asked .> (ok -> entered ok req go)
+  ok = page_admits row who asked
+  entered ok req go
 
 fn entered true req go
   go req
 
 fn entered false _ _
-  effect forbidden
+  forbidden
 
 fn entered f:pg/failure _ _
   f
@@ -1835,17 +1893,19 @@ fn admitted req db open bound_of go
   s = session req
   return go req if who == "" and open
   return turned_back req s if who == ""
-  bound_of db who .> (b -> current req open s b go)
+  b = bound_of db who
+  current req open s b go
 
 fn current _ _ _ f:pg/failure _
   f
 
 fn current req open s bound go
-  seen = (r -> effect (seen_again r req s))
-  return go req .> answer_of .> seen if standing? req s bound
+  seen = (r -> seen_again r req s)
+  return seen (answer_of (go req)) if standing? req s bound
   return turned_back req (forgotten s) if not open
   ended = forgotten s
-  go (reheard req ended) .> answer_of .> (r -> effect (forgetting req r ended))
+  r = answer_of (go (reheard req ended))
+  forgetting req r ended
 
 # Whether the sign-in still rests on what its account holds. One whose
 # account is gone rests on nothing.
@@ -1904,8 +1964,8 @@ fn sets_session? h
 
 fn turned_back req s
   back = redirect "/session/new"
-  return effect (kept req back s) if req.method != "GET"
-  effect (kept req back (put s "return_to" req.path))
+  return kept req back s if req.method != "GET"
+  kept req back (put s "return_to" req.path)
 
 # Where a visitor sent to sign in was going, or `fallback` when nobody sent
 # them. An app's sign-in redirects there once the password matches.

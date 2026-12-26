@@ -155,7 +155,7 @@ instead: `web/components routes [stars/component]`. The click posts the state to
 action a template binds can be reached that way, only by a request carrying
 the page's `senro-page` header, and only from a page whose module leans on
 the component's. The request is answered as that page would be: behind a
-sign-in it needs one, and the page module's `admits` is asked for the
+sign-in it needs one, and the page module's `admits?` is asked for the
 page's action, as a provider's call is answered. A server action may also
 ask for `viewer`, the
 id the session signed in, and it writes through a model

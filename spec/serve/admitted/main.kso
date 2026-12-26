@@ -15,7 +15,7 @@ derive data/providers
 derive kata/views
 derive routes/rest
 
-connected = pg/connect "127.0.0.1" 54329 "postgres" "postgres" ""
+connected = (() -> pg/connect "127.0.0.1" 54329 "postgres" "postgres" "")
 
 acting = web/components routes [tally/component]
 

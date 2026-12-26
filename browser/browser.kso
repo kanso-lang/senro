@@ -22,7 +22,8 @@ type component
 # line. The module prints an empty line, then the component rendered in
 # its next state, which holds that state in turn.
 pub fn answer components
-  os/env "SENRO_EVENT" .> (e -> print (heard components (said e)))
+  e = os/env "SENRO_EVENT"
+  print (heard components (said e))
 
 # A module that renders the app's pages as well, with the `rendered` that
 # `derive kata/views` wrote for its views. A page arrives as an event with
@@ -30,7 +31,8 @@ pub fn answer components
 # a component's state would be. The module prints the page rendered, or
 # nothing when the bytes are not a page of this app's.
 pub fn answer_pages components rendered
-  os/env "SENRO_EVENT" .> (e -> print (paged components rendered (said e)))
+  e = os/env "SENRO_EVENT"
+  print (paged components rendered (said e))
 
 fn paged components rendered event
   parts = text/split event "\n"

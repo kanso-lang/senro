@@ -9,9 +9,9 @@ import "std/text"
 # the bytes and the kind and disposition senro chose, and with a span when a
 # player asks for one.
 pub fn index _ _
-  asked 24425 "POST /photo" upload_heads body
-    .> (r -> followed (text/split (body_of r) "\n"))
-    .> (seen -> effect (http/text_page (text/join seen "\n")))
+  r = asked 24425 "POST /photo" upload_heads body
+  seen = followed (text/split (body_of r) "\n")
+  http/text_page (text/join seen "\n")
 
 boundary = "----senro0123456789"
 
@@ -43,9 +43,11 @@ fn file_head name filename kind
 fn followed stored
   notes = blank stored[1]
   tune = blank stored[2]
-  read_back "notes" notes script_page []
-    .> (a -> read_back "song" tune song [] .> (b -> effect (list/concat a b)))
-    .> (seen -> spanned tune .> (c -> effect (list/concat seen c)))
+  a = read_back "notes" notes script_page []
+  b = read_back "song" tune song []
+  seen = list/concat a b
+  c = spanned tune
+  list/concat seen c
 
 fn spanned tune
   head = list/to_list (list/take song 4)
@@ -53,15 +55,15 @@ fn spanned tune
 
 # A key asked of the app, and the redirect it answers followed to the store.
 fn read_back name key want extra
-  asked 24425 "GET /senro/blobs/{key}" [] (step/bytes [])
-    .> (r -> to_store name key want extra (header_of r "location"))
+  r = asked 24425 "GET /senro/blobs/{key}" [] (step/bytes [])
+  to_store name key want extra (header_of r "location")
 
 fn to_store name key want extra at
   signed = "X-Amz-Algorithm=AWS4-HMAC-SHA256&"
   pointed = text/starts_with? at "http://127.0.0.1:5056/tunes/{key}?{signed}"
   path = blank (text/split at "127.0.0.1:5056")[2]
-  asked 5056 "GET {path}" extra (step/bytes [])
-    .> (r -> effect [(said name pointed r want)])
+  r = asked 5056 "GET {path}" extra (step/bytes [])
+  [(said name pointed r want)]
 
 fn said name pointed r want
   heads = list/select (head_lines r) (l -> kept? l)

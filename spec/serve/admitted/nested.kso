@@ -30,39 +30,42 @@ held = wire/as_text (wire/packed "raised by nobody")
 # ledger. Viewer 1's `noted` is handed the value it posted, line break and
 # all.
 pub fn index _ _
-  asked "POST" "/senro/data" "" "/desk" total
-    .> (a -> asked "POST" "/senro/data" "" "/" total
-    .> (b -> asked "POST" act "" "/desk" raising .> (c -> second [a b c])))
+  a = asked "POST" "/senro/data" "" "/desk" total
+  b = asked "POST" "/senro/data" "" "/" total
+  c = asked "POST" act "" "/desk" raising
+  second [a b c]
 
 fn second got
-  asked "POST" "/session" "" "" "2" .> (s -> as_two got (cookie_of s))
+  s = asked "POST" "/session" "" "" "2"
+  as_two got (cookie_of s)
 
 fn as_two got two
-  asked "GET" "/ledger" two "" ""
-    .> (a -> asked "POST" "/senro/data" two "/ledger" total
-    .> (b -> asked "POST" "/senro/data" two "/desk" total
-    .> (c -> asked "POST" "/senro/data" two "/" total
-    .> (d -> asked "POST" "/senro/data" two "" total
-    .> (e -> acting_as_two (list/concat got [a b c d e]) two)))))
+  a = asked "GET" "/ledger" two "" ""
+  b = asked "POST" "/senro/data" two "/ledger" total
+  c = asked "POST" "/senro/data" two "/desk" total
+  d = asked "POST" "/senro/data" two "/" total
+  e = asked "POST" "/senro/data" two "" total
+  acting_as_two (list/concat got [a b c d e]) two
 
 fn acting_as_two got two
-  asked "POST" act two "/ledger" raising
-    .> (a -> asked "POST" act two "/" raising
-    .> (b -> asked "POST" act two "" raising
-    .> (c -> asked "POST" act two "/desk" raising
-    .> (d -> first (list/concat got [a b c d])))))
+  a = asked "POST" act two "/ledger" raising
+  b = asked "POST" act two "/" raising
+  c = asked "POST" act two "" raising
+  d = asked "POST" act two "/desk" raising
+  first (list/concat got [a b c d])
 
 fn first got
-  asked "POST" "/session" "" "" "1" .> (s -> as_one got (cookie_of s))
+  s = asked "POST" "/session" "" "" "1"
+  as_one got (cookie_of s)
 
 fn as_one got one
   nobody = "[[\"books/nobody\",[]]]"
-  asked "GET" "/ledger" one "" ""
-    .> (a -> asked "POST" "/senro/data" one "/ledger" total
-    .> (b -> asked "POST" "/senro/data" one "/ledger" nobody
-    .> (c -> asked "POST" act one "/ledger" raising
-    .> (d -> asked "POST" act one "/ledger" noting
-    .> (e -> said (list/concat got [a b c d e]))))))
+  a = asked "GET" "/ledger" one "" ""
+  b = asked "POST" "/senro/data" one "/ledger" total
+  c = asked "POST" "/senro/data" one "/ledger" nobody
+  d = asked "POST" act one "/ledger" raising
+  e = asked "POST" act one "/ledger" noting
+  said (list/concat got [a b c d e])
 
 fn asked method path cookie from sending
   head = "{method} {path} HTTP/1.1\r\nhost: localhost{carried cookie from}"
@@ -83,7 +86,7 @@ fn cookie_of raw
 
 fn said answers
   told = text/join (list/to_list (list/map answers heard)) "\n"
-  effect (http/text_page told)
+  http/text_page told
 
 fn heard raw
   "{or_empty (lines raw)[1]}: {body raw}"

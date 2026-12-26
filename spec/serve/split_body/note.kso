@@ -4,4 +4,4 @@ import "std/text"
 # The body as the action read it, each line break written as `|`.
 pub fn create req _
   shown = text/replace req.body "\r\n" "|"
-  effect (http/text_page "heard {shown}")
+  http/text_page "heard {shown}"

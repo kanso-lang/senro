@@ -43,7 +43,8 @@ type undone net/failure objects/unstored os/failure pg/failure unfinished
 #
 # `prepared` makes the table jobs live in when it is missing.
 pub fn prepared db
-  pg/run db ledger .> (r -> after r db)
+  r = pg/run db ledger
+  after r db
 
 # The session a statement ran on, or what kept it from running.
 fn after f:pg/failure _
@@ -68,7 +69,8 @@ ledger = """
 # since the epoch) or after.
 pub fn later db queue name args t
   given = [queue name (json/encode args) "{t}"]
-  pg/query db queued given .> (r -> after r db)
+  r = pg/query db queued given
+  after r db
 
 # A performer's answer when its job is to be tried again, with the reason.
 pub fn try_again why
@@ -82,7 +84,7 @@ queued = """
 # The arguments of the jobs waiting on `queue`, newest first, as a test reads
 # back what the requests it made queued.
 pub fn queued_on db queue
-  pg/query db waiting [queue] .> args_of
+  args_of (pg/query db waiting [queue])
 
 waiting = "select args from senro_jobs where queue = $1 order by id desc"
 
@@ -106,7 +108,8 @@ fn args_of r
 pub default_queue = "default"
 
 pub fn perform_later db name args
-  time/now .> (t -> later db default_queue name args t)
+  t = time/now ()
+  later db default_queue name args t
 
 pub fn perform_at db name args t
   later db default_queue name args t
@@ -191,12 +194,13 @@ pub attempts_allowed = 5
 lease_ms = 5 * 60 * 1000
 
 # Claims one job on `queue` that is due at `t`, and runs it. `table` maps
-# a job's name to a function of the session and the job's arguments that
-# answers an effect. The answer says what happened: `none` when no job was
-# due, or a line naming the job and how it went.
+# a job's name to a function of the session and the job's arguments. The
+# answer says what happened: `none` when no job was due, or a line naming
+# the job and how it went.
 pub fn worked db queue table t
   given = [queue "{t}" "{t + lease_ms}" "{attempts_allowed}"]
-  pg/query db claimed given .> (r -> ran db table t r)
+  r = pg/query db claimed given
+  ran db table t r
 
 claimed = """
   update senro_jobs set run_at = $3::bigint, attempts = attempts + 1
@@ -217,7 +221,7 @@ fn ran db table t r
   run_first db table t (list/first r.rows)
 
 fn run_first _ _ _ none
-  effect none
+  none
 
 fn run_first db table t row
   j = job_of row
@@ -227,7 +231,8 @@ fn run_by db none j t
   failed db j t "no performer is named {j.name}"
 
 fn run_by db perform j t
-  fiber/contain (_ -> perform db j.args) .> (answer -> settled db j t answer)
+  answer = fiber/contain (_ -> perform db j.args)
+  settled db j t answer
 
 fn settled db j t u:unfinished
   failed db j t u.reason
@@ -239,7 +244,8 @@ fn settled db j t c:fiber/crashed
   failed db j t "{c}"
 
 fn settled db j _ _
-  pg/query db finished [j.id] .> (r -> after r "ran {j.name}")
+  r = pg/query db finished [j.id]
+  after r "ran {j.name}"
 
 finished = "delete from senro_jobs where id = $1::bigint"
 
@@ -269,7 +275,8 @@ fn failed db j t reason
   wait = (n * n * n * n + 2) * 1000
   given = [j.id reason "{t + wait}"]
   said = "failed {j.name} on attempt {n}: {reason}"
-  pg/query db kept given .> (r -> after r said)
+  r = pg/query db kept given
+  after r said
 
 kept = """
   update senro_jobs set failure = $2, run_at = $3::bigint
@@ -279,21 +286,24 @@ kept = """
 # Works `queue` for as long as the process runs: a job when one is due, and
 # a second's sleep when none is. Each job's outcome goes to standard error.
 pub fn worker connect db queue table
-  turned connect db queue table .> (d -> worker connect d queue table)
+  d = turned connect db queue table
+  worker connect d queue table
 
 # One turn of a worker: a job when one is due, and a second's sleep when
 # none is. It answers the session the next turn works with, which is a new
 # one when this turn lost its connection.
 pub fn turned connect db queue table
-  time/now
-    .> (t -> worked db queue table t)
-    .> (said -> carried_on connect db said)
+  t = time/now ()
+  said = worked db queue table t
+  carried_on connect db said
 
 fn carried_on connect db f:pg/failure
-  told "the queue could not be read: {f}" .> (_ -> renewed connect db)
+  told "the queue could not be read: {f}"
+  renewed connect db
 
 fn carried_on _ db said
-  told said .> (_ -> db)
+  told said
+  db
 
 # A claim that fails has usually lost its connection, because Postgres
 # restarted or ended it. The worker closes the session and opens another,
@@ -301,14 +311,18 @@ fn carried_on _ db said
 # whose database restarted carries on with the jobs and the mail rather than
 # stopping for as long as the server runs (`spec/db/rejoined`).
 fn renewed connect db
-  pg/close db .> (_ -> time/sleep 1000) .> (_ -> opened connect)
+  pg/close db
+  time/sleep 1000
+  opened connect
 
 # A session, however long it takes to get one.
 fn opened connect
-  connect .> (db -> open_or_again connect db)
+  db = connect ()
+  open_or_again connect db
 
 fn open_or_again connect _:pg/failure
-  time/sleep 1000 .> (_ -> opened connect)
+  time/sleep 1000
+  opened connect
 
 fn open_or_again _ db
   db
@@ -317,26 +331,26 @@ fn open_or_again _ db
 # fiber of its own, on a session `connect` opens. The worker makes the jobs
 # table when it is missing before it starts.
 pub fn beside connect queue table served
-  os/env "SENRO_ONLY"
-    .> (only -> started (text_of only) connect queue table served)
+  only = os/env "SENRO_ONLY"
+  started (text_of only) connect queue table served
 
 # Under `senro migrate` there is nothing to work beside (web/serve).
 fn started "migrate" _ _ _ served
-  served
+  served ()
 
 # A table with no performers has nothing to work, so no worker starts.
 fn started _ connect queue table served
-  return served if length (keys table) == 0
-  working connect queue table
-  served
+  return served () if length (keys table) == 0
+  fiber/beside (() -> working connect queue table) served
 
 fn working connect queue table
-  opened connect .> prepared .> (db -> begun connect queue table db)
+  db = prepared (opened connect)
+  begun connect queue table db
 
 fn begun connect queue table f:pg/failure
   told "the queue could not be made: {f}"
-    .> (_ -> time/sleep 1000)
-    .> (_ -> working connect queue table)
+  time/sleep 1000
+  working connect queue table
 
 fn begun connect queue table db
   worker connect db queue table

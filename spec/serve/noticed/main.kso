@@ -6,6 +6,6 @@ import "./notes"
 
 derive routes/rest
 
-connected = pg/connect "127.0.0.1" 54329 "postgres" "postgres" ""
+connected = (() -> pg/connect "127.0.0.1" 54329 "postgres" "postgres" "")
 
 web/serve 24415 routes connected

@@ -26,11 +26,9 @@ versions = """
   from senro_migrations where app = 'zoo'
 """
 
-pg/connect "127.0.0.1" 54329 "postgres" "postgres" ""
-  .> (db -> step/ran db [fresh])
-  .> (db -> models/migrated db "zoo" migrations/all)
-  .> step/sure
-  .> (db -> models/migrated db "zoo" migrations/all)
-  .> step/sure
-  .> (db -> step/rows db columns)
-  .> (db -> step/rows db versions)
+db = pg/connect "127.0.0.1" 54329 "postgres" "postgres" ""
+db2 = step/ran db [fresh]
+db3 = step/sure (models/migrated db2 "zoo" migrations/all)
+db4 = step/sure (models/migrated db3 "zoo" migrations/all)
+db5 = step/rows db4 columns
+step/rows db5 versions

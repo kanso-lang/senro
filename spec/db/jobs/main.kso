@@ -22,22 +22,16 @@ left = """
   from senro_jobs order by id
 """
 
-pg/connect "127.0.0.1" 54329 "postgres" "postgres" ""
-  .> (db -> step/ran db [fresh])
-  .> (db -> jobs/prepared db)
-  .> step/sure
-  .> (db -> jobs/later db "default" "greet" { "name":"Ada" } work/t)
-  .> step/sure
-  .> (db -> jobs/later db "default" "broken" {} work/t)
-  .> step/sure
-  .> (db -> jobs/later db "default" "missing" {} work/t)
-  .> step/sure
-  .> (db -> jobs/later db "default" "greet" { "name":"Bo" } (work/t + 60000))
-  .> step/sure
-  .> (db -> jobs/later db "mail" "greet" { "name":"Cy" } work/t)
-  .> step/sure
-  .> (db -> jobs/later db "crashing" "crash" {} work/t)
-  .> step/sure
-  .> (db -> work/stepped db work/times)
-  .> (db -> work/step db "crashing" work/t)
-  .> (db -> step/rows db left)
+db = pg/connect "127.0.0.1" 54329 "postgres" "postgres" ""
+db2 = step/ran db [fresh]
+db3 = step/sure (jobs/prepared db2)
+db4 = step/sure (jobs/later db3 "default" "greet" { "name":"Ada" } work/t)
+db5 = step/sure (jobs/later db4 "default" "broken" {} work/t)
+db6 = step/sure (jobs/later db5 "default" "missing" {} work/t)
+bo = { "name":"Bo" }
+db7 = step/sure (jobs/later db6 "default" "greet" bo (work/t + 60000))
+db8 = step/sure (jobs/later db7 "mail" "greet" { "name":"Cy" } work/t)
+db9 = step/sure (jobs/later db8 "crashing" "crash" {} work/t)
+db10 = work/stepped db9 work/times
+db11 = work/step db10 "crashing" work/t
+step/rows db11 left

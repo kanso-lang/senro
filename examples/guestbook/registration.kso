@@ -17,7 +17,7 @@ type signup
 pub without_sign_in = ["create" "new"]
 
 pub fn new req _
-  effect (opened req "" "" {} 200)
+  opened req "" "" {} 200
 
 # An account needs a name and an address nobody holds. Nobody chooses a
 # password: the guestbook chooses one and shows it once (kanso#2515). Both
@@ -27,13 +27,15 @@ pub fn create req db
   f = web/input req
   name = text/trim (web/value f "name")
   email = text/lowercase (text/trim (web/value f "email"))
-  account/find_by db "name" name .> (n -> named req db (signup name email) n)
+  n = account/find_by db "name" name
+  named req db (signup name email) n
 
 fn named _ _ _ f:web/refused
   f
 
 fn named req db asked by_name
-  account/find_by db "email" asked.email .> (m -> joined req db asked by_name m)
+  m = account/find_by db "email" asked.email
+  joined req db asked by_name m
 
 fn joined _ _ _ _ f:web/refused
   f
@@ -48,14 +50,15 @@ fn joined req db asked by_name by_email
     (models/email_address "email" email)
     (models/rule "email" (by_email != none) taken)
   ]
-  return effect (opened req name email found 422) if models/problems? found
+  return opened req name email found 422 if models/problems? found
   fields = { "email":email "name":name }
-  passwords/chosen
-    .> (p -> passwords/digested p .> (d -> kept req db fields d p))
+  p = passwords/chosen ()
+  d = passwords/digested p
+  kept req db fields d p
 
 fn kept req db fields digest password
-  account/create db (put fields "digest" digest)
-    .> (w -> made req db w password)
+  w = account/create db (put fields "digest" digest)
+  made req db w password
 
 # A new account is not signed in: its holder confirms the address first,
 # through the link the mail carries, as Devise's `confirmable` asks. The
@@ -63,9 +66,9 @@ fn kept req db fields digest password
 # it is shown. A mail that cannot be queued is logged, as the worker logs
 # one it cannot send, and the account can ask again by signing in.
 fn made req db kept:account/account password
-  account_mailer/confirmation req db kept.id kept.email
-    .> (m -> mail/told_of "no confirmation mail" m)
-    .> (_ -> effect (shown req kept.name password))
+  m = account_mailer/confirmation req db kept.id kept.email
+  mail/told_of "no confirmation mail" m
+  shown req kept.name password
 
 fn made _ _ w _
   w

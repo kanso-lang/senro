@@ -333,12 +333,12 @@ fn row r limited open asked
   base = opened placed open.by[r.origin]
   admitted (bounded base limited.by[r.origin]) asked[module_of r.origin]
 
-# A module that defines `admits action viewer db` says who may reach each of
+# A module that defines `admits? action viewer db` says who may reach each of
 # its actions, and every row of the module carries the function. An app that
 # wraps its table in `web/requiring_sign_in` asks it before the action runs,
 # and again for the page a provider's request names (`web/providers`).
 fn admitting_in acc m
-  found = list/to_list (list/select m.functions (f -> f.name == "admits"))
+  found = list/to_list (list/select m.functions (f -> f.name == "admits?"))
   return acc if length found == 0
   put acc m.name found[1].reference
 
@@ -651,7 +651,7 @@ fn strays m calls
 
 fn policy? name
   modeled = ["create?" "update?" "destroy?" "visible?" "problems" "over_limit"]
-  name == "admits" or list/any? modeled (p -> p == name)
+  name == "admits?" or list/any? modeled (p -> p == name)
 
 # A singular resource has no `index`: there is one of it.
 fn indexed m

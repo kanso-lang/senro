@@ -4,4 +4,4 @@ import "./counted"
 # Prints how many sessions Postgres holds for other clients:
 #
 #   kanso run spec/live/sessions
-counted/held .> step/sure .> print
+print (step/sure (counted/held ()))

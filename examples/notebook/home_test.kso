@@ -11,4 +11,5 @@ test_home = describe "the home page" [
 ]
 
 fn shown v
-  visit/get v "/" .> (v -> effect (expect v.status . to (equal 200)))
+  page = visit/get v "/"
+  expect page.status . to (equal 200)

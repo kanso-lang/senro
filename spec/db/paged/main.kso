@@ -29,12 +29,12 @@ asked = ["2" "" "x" "0" "-3" "2.5"]
 
 numbers = list/to_list (list/map asked (a -> "{models/page_number a}"))
 
-pg/connect "127.0.0.1" 54329 "postgres" "postgres" ""
-  .> (db -> step/ran db [fresh])
-  .> (db -> models/migrated db "paged" all)
-  .> (db -> step/ran db [written])
-  .> (db -> told/told db listed [] 1)
-  .> (db -> told/told db listed [] 3)
-  .> (db -> told/told db listed [] 4)
-  .> (db -> told/told db after ["1"] 2)
-  .> (_ -> print "asked {text/join asked ","}: {text/join numbers " "}")
+db = pg/connect "127.0.0.1" 54329 "postgres" "postgres" ""
+db2 = step/ran db [fresh]
+db3 = models/migrated db2 "paged" all
+db4 = step/ran db3 [written]
+db5 = told/told db4 listed [] 1
+db6 = told/told db5 listed [] 3
+db7 = told/told db6 listed [] 4
+told/told db7 after ["1"] 2
+print "asked {text/join asked ","}: {text/join numbers " "}"

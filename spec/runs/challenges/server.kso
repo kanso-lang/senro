@@ -1,5 +1,6 @@
 import "../../../pg"
 import "../../step"
+import "std/fiber"
 import "std/list"
 import "std/net"
 import "std/text"
@@ -7,18 +8,19 @@ import "std/text"
 # A server that asks for SCRAM-SHA-256 and then sends the challenge it is
 # given, and what `pg/connect` makes of it.
 pub fn sent challenge
-  net/listen 0 .> net/or_exit .> (l -> asked_at l challenge)
+  l = net/or_exit (net/listen 0)
+  asked_at l challenge
 
 fn asked_at l challenge
-  net/port l .> net/or_exit .> (p -> paired l p challenge)
+  p = net/or_exit (net/port l)
+  paired l p challenge
 
 fn paired l p challenge
-  serve l challenge
-  joined p
+  fiber/beside (() -> serve l challenge) (() -> joined p)
 
 fn joined p
-  pg/connect "127.0.0.1" p "u" "d" "secret"
-    .> (answer -> print (outcome answer))
+  answer = pg/connect "127.0.0.1" p "u" "d" "secret"
+  print (outcome answer)
 
 fn outcome f:pg/failure
   "{f}"
@@ -27,19 +29,16 @@ fn outcome _
   "signed in"
 
 fn serve l challenge
-  net/accept l
-    .> net/or_exit
-    .> (c -> net/read c .> net/or_exit .> (_ -> asks c challenge))
-    .> (_ -> net/close_listener l)
+  c = net/or_exit (net/accept l)
+  net/or_exit (net/read c)
+  asks c challenge
+  net/close_listener l
 
 fn asks c challenge
-  net/write c (asking 10 "SCRAM-SHA-256")
-    .> net/or_exit
-    .> (_ -> net/read c)
-    .> net/or_exit
-    .> (_ -> net/write c (asking 11 challenge))
-    .> net/or_exit
-    .> (_ -> net/close_conn c)
+  net/or_exit (net/write c (asking 10 "SCRAM-SHA-256"))
+  net/or_exit (net/read c)
+  net/or_exit (net/write c (asking 11 challenge))
+  net/close_conn c
 
 # An authentication request: its kind, its length, a method, and the rest.
 fn asking method rest

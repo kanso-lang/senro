@@ -28,13 +28,13 @@ numbered = { "body":"mine" "id":"77" "owner":"bob" }
 emptied = { "body":"" }
 edited = { "body":"edited" }
 
-pg/connect "127.0.0.1" 54329 "postgres" "postgres" ""
-  .> (db -> step/ran db [fresh made])
-  .> (db -> writing/tried "ada" db fine)
-  .> (db -> writing/tried "ada" db blank)
-  .> (db -> writing/tried "ada" db long)
-  .> (db -> writing/tried "" db nobody)
-  .> (db -> writing/tried "bob" db forged)
-  .> (db -> writing/tried "bob" db numbered)
-  .> (db -> writing/changed "ada" db 1 emptied)
-  .> (db -> writing/changed "ada" db 1 edited)
+db = pg/connect "127.0.0.1" 54329 "postgres" "postgres" ""
+db2 = step/ran db [fresh made]
+db3 = writing/tried "ada" db2 fine
+db4 = writing/tried "ada" db3 blank
+db5 = writing/tried "ada" db4 long
+db6 = writing/tried "" db5 nobody
+db7 = writing/tried "bob" db6 forged
+db8 = writing/tried "bob" db7 numbered
+db9 = writing/changed "ada" db8 1 emptied
+writing/changed "ada" db9 1 edited

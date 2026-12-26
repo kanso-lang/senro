@@ -20,11 +20,12 @@ knocks = [
 ]
 
 pub fn index _ _
-  list/fold knocks (effect []) (acc k -> acc .> (got -> more got k))
-    .> (got -> said got)
+  got = list/fold knocks [] (acc k -> more acc k)
+  said got
 
 fn more got k
-  knocked k .> (raw -> effect (push got "{shown k}: {heard raw}"))
+  raw = knocked k
+  push got "{shown k}: {heard raw}"
 
 fn knocked k
   parts = text/split k "|"
@@ -42,7 +43,7 @@ fn shown k
   if (extra == "") (list/first parts) "{list/first parts} with {extra}"
 
 fn said answers
-  effect (http/text_page (text/join answers "\n"))
+  http/text_page (text/join answers "\n")
 
 fn heard raw
   "{status raw}: {body raw}"

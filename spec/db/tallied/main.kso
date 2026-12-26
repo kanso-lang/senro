@@ -27,10 +27,8 @@ written = """
   insert into plays (track_id) values (1), (1), (1), (2)
 """
 
-pg/connect "127.0.0.1" 54329 "postgres" "postgres" ""
-  .> (db -> step/ran db [fresh])
-  .> (db -> models/migrated db "tallied" migrations/all)
-  .> (db -> step/ran db [written])
-  .> counting/counted
-  .> (db -> models/count_of db like/like_model "name; drop table likes" 1)
-  .> step/told
+db = pg/connect "127.0.0.1" 54329 "postgres" "postgres" ""
+db2 = step/ran db [fresh]
+db3 = models/migrated db2 "tallied" migrations/all
+db4 = counting/counted (step/ran db3 [written])
+step/told (models/count_of db4 like/like_model "name; drop table likes" 1)

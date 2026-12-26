@@ -17,33 +17,36 @@ test_notes = describe "notes" [
 ]
 
 fn listed v
-  visit/get v "/notes" .> (v -> effect (expect v.status . to (equal 200)))
+  page = visit/get v "/notes"
+  expect page.status . to (equal 200)
 
 fn offered v
-  visit/get v "/notes/new" .> (v -> effect (expect v.status . to (equal 200)))
+  page = visit/get v "/notes/new"
+  expect page.status . to (equal 200)
 
 fn made v
-  visit/post v "/notes" given/note
-    .> (v -> visit/followed v)
-    .> (v -> effect (expect v.body . to (contain "milk")))
+  sent = visit/post v "/notes" given/note
+  page = visit/followed sent
+  expect page.body . to (contain "milk")
 
 fn changed v
-  visit/post v "/notes" given/note
-    .> (v -> visit/patch v (visit/location v) edited)
-    .> (v -> visit/followed v)
-    .> (v -> effect (expect v.body . to (contain "bread")))
+  sent = visit/post v "/notes" given/note
+  patched = visit/patch sent (visit/location sent) edited
+  page = visit/followed patched
+  expect page.body . to (contain "bread")
 
 fn refused v
-  visit/post v "/notes" broken
-    .> (v -> effect (expect v.status . to (equal 422)))
+  sent = visit/post v "/notes" broken
+  expect sent.status . to (equal 422)
 
 fn removed v
-  visit/post v "/notes" given/note .> (v -> gone v (visit/location v))
+  sent = visit/post v "/notes" given/note
+  gone sent (visit/location sent)
 
 fn gone v at
-  visit/remove v at
-    .> (v -> visit/get v at)
-    .> (v -> effect (expect v.status . to (equal 404)))
+  left = visit/remove v at
+  page = visit/get left at
+  expect page.status . to (equal 404)
 
 edited = put given/note "title" "bread"
 

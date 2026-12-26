@@ -6,8 +6,8 @@ import "std/text"
 # server while this one waits. A server that answers one connection at a time
 # never gets to the second.
 pub fn index _ _
-  step/heard 24401 asking
-    .> (raw -> effect (http/text_page "nested saw {body raw}"))
+  raw = step/heard 24401 asking
+  http/text_page "nested saw {body raw}"
 
 asking = "GET /plain HTTP/1.1\r\nhost: localhost\r\n\r\n"
 

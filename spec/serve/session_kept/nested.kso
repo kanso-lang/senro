@@ -8,15 +8,18 @@ import "std/text"
 # changes, so the answer sets nothing. A page that leaves a notice sets a
 # session, and so does the list that clears it.
 pub fn index _ _
-  asked "POST" "/session" "" ""
-    .> (a -> asked "GET" "/notes" (cookie_of a) "" .> (b -> listed a b))
+  a = asked "POST" "/session" "" ""
+  b = asked "GET" "/notes" (cookie_of a) ""
+  listed a b
 
 fn listed a b
-  asked "GET" "/notes" (cookie_of b) "" .> (c -> noted a b c)
+  c = asked "GET" "/notes" (cookie_of b) ""
+  noted a b c
 
 fn noted a b c
-  asked "GET" "/notes/new" (cookie_of b) ""
-    .> (d -> asked "GET" "/notes" (cookie_of d) "" .> (e -> said [a b c d e]))
+  d = asked "GET" "/notes/new" (cookie_of b) ""
+  e = asked "GET" "/notes" (cookie_of d) ""
+  said [a b c d e]
 
 fn asked method path cookie form
   head = "{method} {path} HTTP/1.1\r\nhost: localhost{carried cookie}"
@@ -41,7 +44,7 @@ fn set_lines raw
 
 fn said answers
   told = text/join (list/to_list (list/map answers heard)) "\n"
-  effect (http/text_page told)
+  http/text_page told
 
 fn heard raw
   status = (lines raw)[1]

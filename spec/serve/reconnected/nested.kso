@@ -10,26 +10,30 @@ import "std/text"
 # is answered 200 by a server that reads again on a new connection when a
 # GET found its session gone.
 pub fn index _ _
-  asked "/ending"
-    .> (ended -> posted .> (p -> reads 8 [] .> (got -> said ended p got)))
+  ended = asked "/ending"
+  p = posted ()
+  got = reads 8 []
+  said ended p got
 
 # A POST changes something, so the server announces it on Postgres after
 # the action has answered. The first one after the ending lands on a dead
 # session: its action answers, and its announcement fails.
-posted = step/heard 24431 post_request .> code
+fn posted ()
+  code (step/heard 24431 post_request)
 
 post_request = "POST /reading HTTP/1.1\r\nhost: localhost\r\n{empty}"
 
 empty = "content-length: 0\r\n\r\n"
 
 fn reads 0 got
-  effect got
+  got
 
 fn reads n got
-  asked "/reading" .> (raw -> reads (n - 1) (push got (code raw)))
+  raw = asked "/reading"
+  reads (n - 1) (push got (code raw))
 
 fn asked path
-  step/heard 24431 "GET {path} HTTP/1.1\r\nhost: localhost\r\n\r\n" .> whole
+  whole (step/heard 24431 "GET {path} HTTP/1.1\r\nhost: localhost\r\n\r\n")
 
 # A server that closed the connection without a word answered "".
 fn whole none
@@ -41,7 +45,7 @@ fn whole raw
 fn said ended p got
   all = text/join (list/to_list got) " "
   told = "{body ended}; a POST after: {p}; the reads: {all}"
-  effect (http/text_page told)
+  http/text_page told
 
 # The status code of a raw response, or "none" for no response at all.
 fn code none

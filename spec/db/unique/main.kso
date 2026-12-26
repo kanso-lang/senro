@@ -26,20 +26,19 @@ counted = """
     (select count(*) from likes)::text as likes
 """
 
-pg/connect "127.0.0.1" 54329 "postgres" "postgres" ""
-  .> (db -> step/ran db [fresh])
-  .> (db -> models/migrated db "unique" migrations/all)
-  .> step/sure
-  .> (db -> signing/made db "ada" "ada")
-  .> (db -> signing/made db "a second ada" "ada")
-  .> (db -> signing/made db "bob" "bob")
-  .> (db -> signing/renamed db "bob as ada" "bob" "ada")
-  .> (db -> signing/renamed db "bob as bob" "bob" "bob")
-  .> (db -> signing/liked db "ada likes rain" "ada" "rain")
-  .> (db -> signing/liked db "ada likes rain again" "ada" "rain")
-  .> (db -> signing/liked db "ada likes snow" "ada" "snow")
-  .> (db -> signing/liked db "bob likes rain" "bob" "rain")
-  .> (db -> signing/passed db "bob's rain to ada" "bob" "rain" "ada")
-  .> (db -> signing/liked db "bob likes hail" "bob" "hail")
-  .> (db -> signing/passed db "bob's hail to ada" "bob" "hail" "ada")
-  .> (db -> step/rows db counted)
+db = pg/connect "127.0.0.1" 54329 "postgres" "postgres" ""
+db2 = step/ran db [fresh]
+db3 = step/sure (models/migrated db2 "unique" migrations/all)
+db4 = signing/made db3 "ada" "ada"
+db5 = signing/made db4 "a second ada" "ada"
+db6 = signing/made db5 "bob" "bob"
+db7 = signing/renamed db6 "bob as ada" "bob" "ada"
+db8 = signing/renamed db7 "bob as bob" "bob" "bob"
+db9 = signing/liked db8 "ada likes rain" "ada" "rain"
+db10 = signing/liked db9 "ada likes rain again" "ada" "rain"
+db11 = signing/liked db10 "ada likes snow" "ada" "snow"
+db12 = signing/liked db11 "bob likes rain" "bob" "rain"
+db13 = signing/passed db12 "bob's rain to ada" "bob" "rain" "ada"
+db14 = signing/liked db13 "bob likes hail" "bob" "hail"
+db15 = signing/passed db14 "bob's hail to ada" "bob" "hail" "ada"
+step/rows db15 counted

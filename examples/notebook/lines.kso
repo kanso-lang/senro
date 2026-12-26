@@ -12,59 +12,54 @@ import "std/list"
 # list or make.
 pub fn index req db page_id:int
   number = models/page_number (web/value (web/query req) "page")
-  asked = line/paged db "page_id" page_id number per_page
-  page/find db page_id .> (found -> listed req found asked)
+  asked = (() -> line/paged db "page_id" page_id number per_page)
+  listed req (page/find db page_id) asked
 
 # How many rows a page of the list shows.
 per_page = 25
 
 pub fn show req db page_id:int id:int
-  under db page_id id .> (r -> effect (shown req r))
+  shown req (under db page_id id)
 
 pub fn new req db page_id:int
   path = listed_path page_id
-  within db page_id (effect (form req path "POST" blank {} 200))
+  within db page_id (() -> form req path "POST" blank {} 200)
 
 pub fn create req db page_id:int
   given = put (picked (web/input req)) "page_id" "{page_id}"
-  making = line/create db given
-  made_of = (w -> effect (made req page_id w))
-  within db page_id (making .> made_of)
+  within db page_id (() -> made req page_id (line/create db given))
 
 pub fn edit req db page_id:int id:int
-  under db page_id id .> (r -> effect (editing req page_id id r))
+  editing req page_id id (under db page_id id)
 
 pub fn update req db page_id:int id:int
   given = picked (web/input req)
-  under db page_id id
-    .> (r -> updating db id given r)
-    .> (w -> effect (changed req page_id id w))
+  w = updating db id given (under db page_id id)
+  changed req page_id id w
 
 pub fn destroy _ db page_id:int id:int
-  under db page_id id
-    .> (r -> removing db id r)
-    .> (w -> effect (gone page_id w))
+  gone page_id (removing db id (under db page_id id))
 
 # A page of the page's rows, or a 404 when it is not there.
 fn listed _ f:web/refused _
   f
 
 fn listed req parent asked
-  asked .> (p -> effect (listing req parent p))
+  listing req parent (asked ())
 
-# `then` when the page is there, and a 404 when it is not.
+# What `then` answers when the page is there, or a 404.
 fn within db id then
-  page/find db id .> (found -> held found then)
+  held (page/find db id) then
 
 fn held f:web/refused _
   f
 
 fn held _ then
-  then
+  then ()
 
 # The row with this id under this page, or a 404.
 fn under db page_id id
-  line/find db id .> (r -> effect (owned page_id r))
+  owned page_id (line/find db id)
 
 fn owned _ f:web/refused
   f

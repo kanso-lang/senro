@@ -7,6 +7,6 @@ import "../../step"
 asked = "select ssl from pg_stat_ssl where pid = pg_backend_pid()"
 said = (r -> print "the session is encrypted: {r.rows}")
 
-pg/connect_tls "localhost" 54329 "postgres" "postgres" ""
-  .> step/sure
-  .> (db -> pg/run db asked .> said .> (_ -> pg/close db))
+db = step/sure (pg/connect_tls "localhost" 54329 "postgres" "postgres" "")
+said (pg/run db asked)
+pg/close db

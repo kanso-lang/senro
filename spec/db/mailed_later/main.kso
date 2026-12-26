@@ -13,11 +13,10 @@ fresh = """
   set search_path to senro_mail_spec
 """
 
-pg/connect "127.0.0.1" 54329 "postgres" "postgres" ""
-  .> step/sure
-  .> (db -> pg/run db fresh .> step/sure .> (_ -> jobs/prepared db))
-  .> step/sure
-  .> (db -> mail/delivered_later db letters/letter .> step/sure .> (_ -> db))
-  .> (db -> letters/refused db)
-  .> step/sure
-  .> (r -> letters/told r.rows)
+db = step/sure (pg/connect "127.0.0.1" 54329 "postgres" "postgres" "")
+step/sure (pg/run db fresh)
+db2 = step/sure (jobs/prepared db)
+step/sure (mail/delivered_later db2 letters/letter)
+db3 = db2
+r = step/sure (letters/refused db3)
+letters/told r.rows

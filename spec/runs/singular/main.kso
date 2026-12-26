@@ -7,8 +7,8 @@ import "std/list"
 derive routes/rest
 
 print (list/sort (keys routes))
-  .> (_ -> print (routes/path_to "profile/show"))
-  .> (_ -> print (routes/path_to "profile/edit"))
-  .> (_ -> print (routes/path_to "posts/show" 4))
-  .> (_ -> print (profile/show "" ""))
-  .> (_ -> print (web/matched routes "GET" "/profile/edit" != none))
+print (routes/path_to "profile/show")
+print (routes/path_to "profile/edit")
+print (routes/path_to "posts/show" 4)
+print (profile/show "" "")
+print (web/matched routes "GET" "/profile/edit" != none)

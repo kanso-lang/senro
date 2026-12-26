@@ -12,9 +12,9 @@ earlier = """
 """
 
 pub fn moved none
-  effect none
+  none
 
 pub fn moved name
-  pg/connect "127.0.0.1" 54329 "postgres" "postgres" ""
-    .> step/sure
-    .> (db -> pg/query db earlier [name] .> step/sure .> (_ -> pg/close db))
+  db = step/sure (pg/connect "127.0.0.1" 54329 "postgres" "postgres" "")
+  step/sure (pg/query db earlier [name])
+  pg/close db

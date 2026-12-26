@@ -14,7 +14,8 @@ import "std/list"
 # singular resource, /account, found by the viewer the session names, so
 # nobody reaches another's.
 pub fn show req db
-  user/find db (web/viewer req) .> (u -> opened req db u "")
+  u = user/find db (web/viewer req)
+  opened req db u ""
 
 # A new password, which the app chooses (kanso#2515). Asking for one shows
 # it in a form a password manager offers to save, and keeps only its digest
@@ -23,7 +24,8 @@ pub fn show req db
 # digest and signs in again with it, since a new password ends every sign-in
 # made with the old (senro#180).
 pub fn update req db
-  user/find db (web/viewer req) .> (u -> renewing req db u)
+  u = user/find db (web/viewer req)
+  renewing req db u
 
 fn renewing _ _ f:web/refused
   f
@@ -31,10 +33,12 @@ fn renewing _ _ f:web/refused
 fn renewing req db u
   given = web/value (web/input req) "password"
   return saving req db u given if given != ""
-  passwords/chosen .> (p -> offered req u p)
+  p = passwords/chosen ()
+  offered req u p
 
 fn offered req u password
-  passwords/digested password .> (d -> effect (shown req u password d))
+  d = passwords/digested password
+  shown req u password d
 
 fn shown req u password d
   heading = "Your new password"
@@ -49,9 +53,9 @@ renewed_told = "Save it in your password manager. It takes over once saved."
 # The password the form sent, set when it is the one the app offered.
 fn saving req db u given
   pending = blank_if_none (web/session req)["pending"]
-  return effect (unsaved req) if not passwords/matches? given pending
-  user/update (models/as_app db) "{u.id}" { "digest":pending }
-    .> (w -> web/then w (_ -> saved req u pending))
+  return unsaved req if not passwords/matches? given pending
+  w = user/update (models/as_app db) "{u.id}" { "digest":pending }
+  web/then w (_ -> saved req u pending)
 
 fn saved req u digest
   back = web/redirect "/account" "Your new password is saved."
@@ -73,13 +77,15 @@ fn opened _ _ f:web/refused _
   f
 
 fn opened req db u told
-  credential/paged db "user_id" u.id 1 key_most .> (p -> with_keys req u p told)
+  p = credential/paged db "user_id" u.id 1 key_most
+  with_keys req u p told
 
 fn with_keys _ _ f:web/refused _
   f
 
 fn with_keys req u p told
-  passkeys/challenge .> (c -> effect (page req u p.rows c told))
+  c = passkeys/challenge ()
+  page req u p.rows c told
 
 # More passkeys than anyone holds, so one page reads them all.
 key_most = 100

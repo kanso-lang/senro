@@ -47,7 +47,8 @@ blank_line = text/bytes "\r\n\r\n"
 # stops sending. `wanted` is the whole request's length once its head is in,
 # and -1 until then.
 fn gathered c had wanted
-  net/read_bytes c .> (more -> gathered_after c had wanted more)
+  more = net/read_bytes c
+  gathered_after c had wanted more
 
 fn gathered_after _ _ _ f:net/failure
   f
@@ -63,7 +64,8 @@ fn gathered_after c had wanted more
 # A client that sends `Expect: 100-continue` waits to hear that the server
 # will take its body before it sends it, as curl does for a large upload.
 fn continued c raw want
-  net/write c "HTTP/1.1 100 Continue\r\n\r\n" .> (w -> gathered_on w c raw want)
+  w = net/write c "HTTP/1.1 100 Continue\r\n\r\n"
+  gathered_on w c raw want
 
 fn gathered_on f:net/failure _ _ _
   f
@@ -156,7 +158,7 @@ fn request_text raw
   text_at raw (found raw blank_line 1)
 
 fn text_at raw none
-  effect (utf8_or_refused raw)
+  utf8_or_refused raw
 
 fn text_at raw at
   head = text/slice raw 1 (at - 1)
@@ -164,25 +166,26 @@ fn text_at raw at
   from_head (utf8_or_refused head) body
 
 fn from_head r:refused_with _
-  effect r
+  r
 
 fn from_head h body
   too_big = length_promised (header_in h "content-length") > body_limit
-  return effect (refused_with 413 "Content Too Large") if too_big
+  return refused_with 413 "Content Too Large" if too_big
   from_parts h body (boundary_of (header_in h "content-type"))
 
 fn from_parts h body none
-  effect (joined h (utf8_or_refused body))
+  joined h (utf8_or_refused body)
 
 fn from_parts h body boundary
   fields = parts_of body boundary
-  stored_all fields .> (pairs -> formed h pairs)
+  pairs = stored_all fields
+  formed h pairs
 
 # A file that could not be kept is the server's trouble, so the request is
 # answered 500 and the reason goes to standard error.
 fn formed _ f:refused
   io/write_err "senro: an upload failed: {f}\n"
-    .> (_ -> refused_with 500 "Internal Server Error")
+  refused_with 500 "Internal Server Error"
 
 fn formed h pairs
   joined h (encoded_form pairs)
@@ -302,13 +305,14 @@ fn param acc kv
 # Each part as a name and the value the action reads: a text field's text,
 # a chosen file's key once it is stored, and "" for a file input left empty.
 fn stored_all parts
-  list/fold parts (effect []) (acc p -> acc .> (got -> added got p))
+  list/fold parts [] (acc p -> added acc p)
 
 fn added f:refused _
   f
 
 fn added got p
-  stored_part p .> (pair -> paired got pair)
+  pair = stored_part p
+  paired got pair
 
 fn paired _ f:refused
   f
@@ -320,15 +324,15 @@ fn stored_part p
   stored_as p p.filename
 
 fn stored_as p none
-  effect [(field_name p.name) (text_or_blank p.content)]
+  [(field_name p.name) (text_or_blank p.content)]
 
 fn stored_as p ""
-  effect [(field_name p.name) ""]
+  [(field_name p.name) ""]
 
 fn stored_as p filename
-  os/random_bytes 16
-    .> (r -> written (hexed r) p filename)
-    .> (key -> keyed_field p key)
+  r = os/random_bytes 16
+  key = written (hexed r) p filename
+  keyed_field p key
 
 fn keyed_field _ f:refused
   f
@@ -343,46 +347,51 @@ fn field_name n
   n
 
 fn written key p filename
-  storage .> (place -> written_in place key p filename)
+  place = storage ()
+  written_in place key p filename
 
 fn written_in dir:string key p filename
   about = "{p.kind}\n{filename}"
-  os/make_dir dir
-    .> (w -> then w (_ -> os/write_file "{dir}/{key}" p.content))
-    .> (w -> then w (_ -> os/write_file "{dir}/{key}.meta" about))
-    .> (w -> then w (_ -> key))
+  w = os/make_dir dir
+  w2 = then w (_ -> os/write_file "{dir}/{key}" p.content)
+  w3 = then w2 (_ -> os/write_file "{dir}/{key}.meta" about)
+  then w3 (_ -> key)
 
 # In a store, the kind and the name travel as the headers the store answers
 # a download with.
 fn written_in store key p filename
   heads = blob_headers (text_or_blank_of p.kind) filename
-  objects/upload store key heads p.content .> (w -> then w (_ -> key))
+  w = objects/upload store key heads p.content
+  then w (_ -> key)
 
 # Where files are kept: the directory SENRO_STORAGE names, or storage/
 # beside the app. `s3://<bucket>` names a bucket in an S3-compatible store
 # such as Cloudflare R2: SENRO_S3_ENDPOINT says where to ask it,
 # SENRO_S3_REGION its region (`auto` when unset, as R2 takes it), and
 # AWS_ACCESS_KEY_ID and AWS_SECRET_ACCESS_KEY the key to ask with.
-storage = os/env "SENRO_STORAGE" .> kept_in
+fn storage ()
+  kept_in (os/env "SENRO_STORAGE")
 
 fn kept_in none
-  effect "storage"
+  "storage"
 
 fn kept_in d
-  return effect d if not text/starts_with? d "s3://"
+  return d if not text/starts_with? d "s3://"
   bucket = text_or_blank_of (text/slice d 6 (length d))
-  os/env "SENRO_S3_ENDPOINT" .> (e -> regioned bucket (text_or_blank_of e))
+  e = os/env "SENRO_S3_ENDPOINT"
+  regioned bucket (text_or_blank_of e)
 
 fn regioned bucket at
-  os/env "SENRO_S3_REGION" .> (r -> keyed bucket at (region_of r))
+  r = os/env "SENRO_S3_REGION"
+  keyed bucket at (region_of r)
 
 fn keyed bucket at region
-  os/env "AWS_ACCESS_KEY_ID"
-    .> (i -> keyed_store bucket at region (text_or_blank_of i))
+  i = os/env "AWS_ACCESS_KEY_ID"
+  keyed_store bucket at region (text_or_blank_of i)
 
 fn keyed_store bucket at region id
-  os/env "AWS_SECRET_ACCESS_KEY"
-    .> (k -> effect (objects/store at region bucket id (text_or_blank_of k)))
+  k = os/env "AWS_SECRET_ACCESS_KEY"
+  objects/store at region bucket id (text_or_blank_of k)
 
 # A bucket whose region the environment does not name is in "auto", which
 # is what R2 calls the only one it has.
@@ -439,18 +448,20 @@ fn starts? hay needle i
 # answered with that span, as a player asks for the part it seeks to.
 fn blob req
   key = text_or_blank_of (text/slice req.path 14 (length req.path))
-  return effect http/not_found if not key? key
+  return http/not_found if not key? key
   asked = text_or_blank_of req.headers["range"]
-  storage .> (place -> blob_meta place key asked)
+  place = storage ()
+  blob_meta place key asked
 
 # A file in a store is answered with a redirect to a URL that reads it for
 # five minutes, so the store sends the bytes and answers a Range itself.
 fn blob_meta dir:string key asked
-  os/read_file "{dir}/{key}.meta" .> (m -> blob_read dir key m asked)
+  m = os/read_file "{dir}/{key}.meta"
+  blob_read dir key m asked
 
 fn blob_meta store key _
-  objects/readable store key 300
-    .> (url -> effect (http/respond 302 ["location: {url}"] ""))
+  url = objects/readable store key 300
+  http/respond 302 ["location: {url}"] ""
 
 fn key? k
   length k == 32 and list/all? (text/chars k) (c -> hex_digit? c)
@@ -459,16 +470,17 @@ fn hex_digit? c
   length (text/split "0123456789abcdef" c) == 2
 
 fn blob_read _ _ _:os/file_not_found _
-  effect http/not_found
+  http/not_found
 
 fn blob_read _ _ f:os/failure _
   f
 
 fn blob_read dir key meta asked
-  os/read_bytes "{dir}/{key}" .> (bs -> blob_answer meta bs asked)
+  bs = os/read_bytes "{dir}/{key}"
+  blob_answer meta bs asked
 
 fn blob_answer _ _:os/file_not_found _
-  effect http/not_found
+  http/not_found
 
 fn blob_answer _ f:os/failure _
   f
@@ -484,10 +496,10 @@ fn blob_answer meta bs asked
 # that is not one span in bytes, two spans among them, is answered with the
 # whole file, which HTTP allows.
 fn ranged none headers bs
-  effect (http/page headers bs)
+  http/page headers bs
 
 fn ranged r:beyond _ _
-  effect (http/respond 416 ["content-range: bytes */{r.size}"] "")
+  http/respond 416 ["content-range: bytes */{r.size}"] ""
 
 fn ranged r:span headers bs
   piece = text/slice bs (r.first + 1) (r.last + 1)
@@ -495,10 +507,10 @@ fn ranged r:span headers bs
   sliced (push headers whole) piece
 
 fn sliced _ none
-  effect http/not_found
+  http/not_found
 
 fn sliced headers piece
-  effect (http/respond 206 headers piece)
+  http/respond 206 headers piece
 
 # `bytes=a-b`, `bytes=a-` or `bytes=-n`, against a file of `size` bytes.
 fn span_of asked size

@@ -502,7 +502,7 @@ ran=$(
     unset KANSO_NOW
     mkdir generators
     printf 'import "std/io"\nimport "std/os"\n\n' > generators/greeting.kso
-    printf 'os/args .> (a -> io/write "greeting: {a}\\n")\n' \
+    printf 'io/write "greeting: {os/args ()}\\n"\n' \
       >> generators/greeting.kso
     "$senro" generate
     "$senro" g greeting one two

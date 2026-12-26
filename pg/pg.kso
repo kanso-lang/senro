@@ -50,17 +50,21 @@ wide = 1000000000000000000
 # development images do. Any other password is sent by SCRAM-SHA-256, which
 # never puts the password itself on the wire.
 pub fn connect host at user database password
-  net/dial host at .> (c -> started c user database password)
+  c = net/dial host at
+  started c user database password
 
 # A session with the Postgres the environment names, as libpq reads it:
 # PGHOST, PGPORT, PGUSER, PGDATABASE and PGPASSWORD, each with libpq's
 # default when it is unset or empty, and PGOPTIONS, which every session
 # sends. An app that connects this way runs
 # against whatever database its host sets, with nothing to edit.
-pub from_env = os/env "PGHOST" .> (h -> port_from (or_default h "127.0.0.1"))
+pub fn from_env ()
+  h = os/env "PGHOST"
+  port_from (or_default h "127.0.0.1")
 
 fn port_from host
-  os/env "PGPORT" .> (p -> user_from host (port_of (number_of p)))
+  p = os/env "PGPORT"
+  user_from host (port_of (number_of p))
 
 fn number_of none
   none
@@ -75,13 +79,16 @@ fn port_of n
   n
 
 fn user_from host at
-  os/env "PGUSER" .> (u -> database_from host at (or_default u "postgres"))
+  u = os/env "PGUSER"
+  database_from host at (or_default u "postgres")
 
 fn database_from host at user
-  os/env "PGDATABASE" .> (d -> password_from host at user (or_default d user))
+  d = os/env "PGDATABASE"
+  password_from host at user (or_default d user)
 
 fn password_from host at user database
-  os/env "PGPASSWORD" .> (w -> connect host at user database (or_default w ""))
+  w = os/env "PGPASSWORD"
+  connect host at user database (or_default w "")
 
 fn or_default none fallback
   fallback
@@ -98,15 +105,17 @@ fn or_default v _
 # socket. The server's certificate is checked for `host` against the
 # machine's trusted roots.
 pub fn connect_tls host at user database password
-  net/dial host at
-    .> (c -> asked c host)
-    .> (c -> started c user database password)
+  c = net/dial host at
+  c2 = asked c host
+  started c2 user database password
 
 fn asked f:net/failure _
   f
 
 fn asked c host
-  net/write c to_start_tls .> (w -> read_once w c) .> (b -> agreed c host b)
+  w = net/write c to_start_tls
+  b = read_once w c
+  agreed c host b
 
 fn read_once f:net/failure _
   f
@@ -124,7 +133,7 @@ fn agreed c host b
 # A statement and its values, which travel apart from the SQL, so nothing a
 # user typed is ever read as SQL.
 pub fn query s sql params
-  exchanged s.conn (to_ask sql params) .> read_answer
+  read_answer (exchanged s.conn (to_ask sql params))
 
 # A model's row by its id, read whole: the answer's rows hold it, or none
 # when no row has that id. `columns` are the model's fields, which the models
@@ -181,7 +190,7 @@ pub fn delete_by_id s table id
 # A statement with no values, sent whole. Schema changes and anything else
 # that takes no parameters can go this way, several statements at once.
 pub fn run s sql
-  exchanged s.conn (to_run sql) .> read_answer
+  read_answer (exchanged s.conn (to_run sql))
 
 fn read_answer l:lost
   l
@@ -196,15 +205,15 @@ fn read_answer r
 pub fn ensure s name
   unnamed = rejected "42602" "cannot make a database named `{name}`"
   return unnamed if not plain_name? name
-  query s "select 1 from pg_database where datname = $1" [name]
-    .> (r -> made_unless s name r)
+  r = query s "select 1 from pg_database where datname = $1" [name]
+  made_unless s name r
 
 fn made_unless _ _ f:failure
   f
 
 fn made_unless s name r
   return false if length r.rows == 1
-  run s "create database {name}" .> made
+  made (run s "create database {name}")
 
 fn made f:failure
   f
@@ -225,7 +234,8 @@ fn plain? c
 pub fn listen s channel
   unnamed = rejected "42602" "cannot listen on a channel named `{channel}`"
   return unnamed if not plain_name? channel
-  exchanged s.conn (to_listen channel) .> (r -> eared s.conn r)
+  r = exchanged s.conn (to_listen channel)
+  eared s.conn r
 
 fn eared _ l:lost
   l
@@ -245,11 +255,12 @@ pub fn notified l
   told l.conn l.ear l.ear.payloads[1]
 
 fn told c e none
-  net/read_bytes c .> (bs -> overheard bs c e)
+  bs = net/read_bytes c
+  overheard bs c e
 
 fn told c e payload
   behind = ear (list/to_list (list/drop e.payloads 1)) e.unread
-  effect (notice payload (listener c behind))
+  notice payload (listener c behind)
 
 fn overheard f:net/failure _ _
   lost (gone f)
@@ -261,7 +272,7 @@ fn told_next c e:ear
   told c e e.payloads[1]
 
 fn told_next _ f
-  effect f
+  f
 
 # The session, asking on behalf of `who`: the id of whoever is signed in, or
 # "" for a visitor. Postgres is told nothing of it. senro's web layer names
@@ -280,7 +291,8 @@ pub fn as_app s
 
 # Saying goodbye to a session already lost is as good as having said it.
 pub fn close s
-  net/write s.conn to_close .> (w -> parted w s.conn)
+  w = net/write s.conn to_close
+  parted w s.conn
 
 fn parted _:net/failure c
   net/close_conn c
@@ -301,22 +313,25 @@ fn started l:lost _ _ _
   l
 
 fn started c user database password
-  os/env "PGOPTIONS" .> (o -> began c user database password (or_default o ""))
+  o = os/env "PGOPTIONS"
+  began c user database password (or_default o "")
 
 fn began c user database password options
-  math/random wide
-    .> (a -> math/random wide .> (b -> "{a}{b}"))
-    .> (n -> stepped c (to_sign_in user database password options n))
+  a = math/random wide
+  b = math/random wide
+  n = "{a}{b}"
+  stepped c (to_sign_in user database password options n)
 
 # A sign-in, a step at a time.
 fn stepped c s:say
-  exchanged c s .> (r -> stepped_on c r)
+  r = exchanged c s
+  stepped_on c r
 
 fn stepped c _:session_open
-  effect (session c "")
+  session c ""
 
 fn stepped _ f
-  effect f
+  f
 
 fn stepped_on _ l:lost
   l
@@ -327,13 +342,15 @@ fn stepped_on c r
 # What `s` says is written, and what arrives is handed to its talk until the
 # reply is whole. What never left has no reply.
 fn exchanged c s
-  net/write c s.bytes .> (w -> replied w c s.next)
+  w = net/write c s.bytes
+  replied w c s.next
 
 fn replied f:net/failure _ _
   lost (gone f)
 
 fn replied _ c t
-  net/read_bytes c .> (bs -> arrived bs c t)
+  bs = net/read_bytes c
+  arrived bs c t
 
 fn arrived f:net/failure _ _
   lost (gone f)

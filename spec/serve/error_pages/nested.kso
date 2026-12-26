@@ -9,11 +9,12 @@ import "std/text"
 # matches, asked for by a client that wants no page, gets the plain answer.
 pub fn index _ _
   pages = ["/about" "/nowhere" "/missing" "/broken" "plain /nowhere"]
-  list/fold pages (effect []) (acc p -> acc .> (got -> told got p))
-    .> (got -> effect (http/text_page (text/join got "\n")))
+  got = list/fold pages [] (acc p -> told acc p)
+  http/text_page (text/join got "\n")
 
 fn told got path
-  asked path .> (raw -> effect (push got "{path}: {summary raw}"))
+  raw = asked path
+  push got "{path}: {summary raw}"
 
 fn asked path
   step/heard 24432 (request path)

@@ -18,7 +18,6 @@ live = """
 # The app says why it will not start and exits 1, the way an app's own
 # start-up would, so the golden holds the differences and not the line in
 # senro's library where the err was made.
-pg/connect "127.0.0.1" 54329 "postgres" "postgres" ""
-  .> step/sure
-  .> (db -> pg/run db live .> step/sure .> (_ -> models/compared db schema))
-  .> step/told
+db = step/sure (pg/connect "127.0.0.1" 54329 "postgres" "postgres" "")
+step/sure (pg/run db live)
+step/told (models/compared db schema)

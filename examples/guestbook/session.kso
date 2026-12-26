@@ -42,7 +42,7 @@ pub locked_minutes = 60
 
 # What a sign-in rests on: the digest the account keeps now. A new password
 # changes it, so a password reset signs out every session made before it.
-pub signed_against = (db name -> account/find_by db "name" name .> kept_of)
+pub signed_against = (db name -> kept_of (account/find_by db "name" name))
 
 fn kept_of none
   web/absent
@@ -56,7 +56,7 @@ fn kept_of a
 # Signing in and out. The session is the signed cookie `web` keeps, and
 # signing in writes the account's name into it as the viewer.
 pub fn new req _
-  effect (opened req "" {} 200)
+  opened req "" {} 200
 
 # A name with no account is checked against nothing at the same cost, so a
 # refusal takes as long whether or not the name exists, and the answer is
@@ -66,15 +66,17 @@ pub fn create req db
   name = text/trim (web/value f "name")
   password = web/value f "password"
   remember = web/value f "remember" == "yes"
-  account/find_by db "name" name
-    .> (found -> held found)
-    .> (a -> web/then a (h -> timed req db name h password remember))
+  found = account/find_by db "name" name
+  a = held found
+  web/then a (h -> timed req db name h password remember)
 
 fn timed req db name a password remember
-  time/now .> (t -> entered req db name a password remember t)
+  t = time/now ()
+  entered req db name a password remember t
 
 fn held none
-  passwords/stand_in .> (d -> effect (holder "" d "" "" "" "" false))
+  d = passwords/stand_in ()
+  holder "" d "" "" "" "" false
 
 fn held f:web/refused
   f
@@ -83,7 +85,7 @@ fn held a
   at = a.current_sign_in_at
   from = a.current_sign_in_ip
   ready = said a.confirmed != ""
-  effect (holder "{a.id}" a.digest a.email a.locked at from ready)
+  holder "{a.id}" a.digest a.email a.locked at from ready
 
 fn said none
   ""
@@ -96,8 +98,8 @@ fn said s
 # password that locks it mails the link that unlocks it.
 fn entered req db name a password remember t
   model = account/account_model
-  accounts/attempt req db model a password locks_after locked_minutes t
-    .> (v -> answered req db name a remember v)
+  v = accounts/attempt req db model a password locks_after locked_minutes t
+  answered req db name a remember v
 
 fn answered _ _ _ _ _ f:web/refused
   f
@@ -107,20 +109,20 @@ fn answered req db name a remember v
   return unconfirmed req db name a if v.outcome == "inactive"
   return shut req name if v.outcome == "locked"
   return refused req name if v.stamp == ""
-  account_mailer/unlock req db a.id a.email v.stamp
-    .> (m -> mail/told_of "no unlock mail" m)
-    .> (_ -> refused req name)
+  m = account_mailer/unlock req db a.id a.email v.stamp
+  mail/told_of "no unlock mail" m
+  refused req name
 
 fn shut req name
   told = "This account is locked. Follow the link we mailed to unlock it."
-  effect (opened req name { "password":told } 403)
+  opened req name { "password":told } 403
 
 fn signed req name a remember
   s = web/session req
   back = web/return_to req (routes/path_to "home/index")
   signing = kept_if (delete s "return_to") remember
   home = web/redirect back "Signed in as {name}."
-  effect (web/signed_in req home signing name a.digest)
+  web/signed_in req home signing name a.digest
 
 # A visitor who ticked "Keep me signed in" keeps the sign-in after the
 # browser closes.
@@ -135,23 +137,23 @@ fn kept_if s false
 # password learns that the account exists.
 fn unconfirmed req db name a
   first = "Confirm your address first. We have sent the link again."
-  account_mailer/confirmation req db a.id a.email
-    .> (m -> mail/told_of "no confirmation mail" m)
-    .> (_ -> effect (opened req name { "password":first } 403))
+  m = account_mailer/confirmation req db a.id a.email
+  mail/told_of "no confirmation mail" m
+  opened req name { "password":first } 403
 
 fn refused req name
   wrong = { "password":"That name and password do not match." }
-  effect (opened req name wrong 422)
+  opened req name wrong 422
 
 pub fn over_limit req
   wait = { "password":"Too many tries. Try again in a few minutes." }
-  effect (opened req "" wait 429)
+  opened req "" wait 429
 
 # Signing out keeps the rest of the session and forgets the sign-in.
 pub fn destroy req _
   s = web/signed_out (web/session req)
   r = web/redirect (routes/path_to "home/index") "Signed out."
-  effect (web/kept req r s)
+  web/kept req r s
 
 fn opened req name problems code
   to = routes/path_to "session/create"

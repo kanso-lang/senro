@@ -4,7 +4,8 @@ import "std/text"
 
 # Asks for a path no route matches, as a browser asks for a page.
 pub fn index _ _
-  step/heard 24433 ask .> (raw -> effect (said raw))
+  raw = step/heard 24433 ask
+  said raw
 
 ask = "GET /nowhere HTTP/1.1\r\nhost: localhost\r\naccept: text/html\r\n\r\n"
 

@@ -8,11 +8,12 @@ others = """
   where backend_type = 'client backend' and pid <> pg_backend_pid()
 """
 
-pub held = pg/connect "127.0.0.1" 54329 "postgres" "postgres" ""
-  .> step/sure
-  .> (db -> pg/query db others [] .> (r -> pg/close db .> (_ -> effect r)))
-  .> step/sure
-  .> (r -> effect (first_cell r))
+pub fn held ()
+  db = step/sure (pg/connect "127.0.0.1" 54329 "postgres" "postgres" "")
+  r = pg/query db others []
+  pg/close db
+  r2 = step/sure r
+  first_cell r2
 
 fn first_cell r
   cell (list/first r.rows)

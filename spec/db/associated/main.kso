@@ -33,14 +33,14 @@ seeded = """
 
 made = models/made schema
 
-pg/connect "127.0.0.1" 54329 "postgres" "postgres" ""
-  .> (db -> step/ran db [fresh made])
-  .> (db -> step/ran db [seeded])
-  .> (db -> reading/pages_of db 1)
-  .> (db -> reading/pages_of db 2)
-  .> (db -> reading/note_of db 2)
-  .> (db -> reading/notes_by db 1)
-  .> (db -> reading/author_of db 2)
-  .> (db -> reading/cover_of db 2)
-  .> (db -> reading/cover_of db 1)
-  .> (db -> reading/note_of_cover db 1)
+db = pg/connect "127.0.0.1" 54329 "postgres" "postgres" ""
+db2 = step/ran db [fresh made]
+db3 = step/ran db2 [seeded]
+db4 = reading/pages_of db3 1
+db5 = reading/pages_of db4 2
+db6 = reading/note_of db5 2
+db7 = reading/notes_by db6 1
+db8 = reading/author_of db7 2
+db9 = reading/cover_of db8 2
+db10 = reading/cover_of db9 1
+reading/note_of_cover db10 1

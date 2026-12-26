@@ -1,5 +1,7 @@
 import "../../pg"
 
+made = "create temporary table notes (id serial, body text, seen bool)"
+
 added = "insert into notes (body, seen) values ($1, $2)"
 
 fn shown f:pg/failure
@@ -12,14 +14,9 @@ pub fn walked f:pg/failure
   print "{f}"
 
 pub fn walked s
-  pg/run s "create temporary table notes (id serial, body text, seen bool)"
-    .> shown
-    .> (_ -> pg/query s added ["it's; drop table notes" true])
-    .> shown
-    .> (_ -> pg/query s added [pg/null false])
-    .> shown
-    .> (_ -> pg/query s "select id, body, seen from notes where id > $1" [0])
-    .> shown
-    .> (_ -> pg/query s "select * from missing" [])
-    .> shown
-    .> (_ -> pg/close s)
+  shown (pg/run s made)
+  shown (pg/query s added ["it's; drop table notes" true])
+  shown (pg/query s added [pg/null false])
+  shown (pg/query s "select id, body, seen from notes where id > $1" [0])
+  shown (pg/query s "select * from missing" [])
+  pg/close s

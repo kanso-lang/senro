@@ -6,7 +6,7 @@ pub without_sign_in = ["create" "new"]
 pub secret = "the spec's secret"
 
 pub fn new _ _
-  effect (http/text_page "sign in here")
+  http/text_page "sign in here"
 
 # Anyone who asks is signed in as whoever the form names, resting on what
 # it names.
@@ -14,4 +14,4 @@ pub fn create req _
   f = web/input req
   s = web/session req
   back = web/redirect "/notes"
-  effect (web/signed_in req back s (web/value f "who") (web/value f "bound"))
+  web/signed_in req back s (web/value f "who") (web/value f "bound")

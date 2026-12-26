@@ -10,9 +10,11 @@ import "std/text"
 # second, knocking once, is let in and named. Without the proxy's address
 # both are 127.0.0.1 and the second is turned away.
 pub fn index _ _
-  third = (a b -> knocked one .> (c -> effect [a b c]))
-  ones = knocked one .> (a -> knocked one .> (b -> third a b))
-  ones .> (xs -> knocked "203.0.113.2" .> (d -> said (push xs d)))
+  a = knocked one
+  b = knocked one
+  c = knocked one
+  d = knocked "203.0.113.2"
+  said [a b c d]
 
 one = "203.0.113.1"
 
@@ -23,7 +25,7 @@ fn knocked who
 
 fn said answers
   lines = text/join (list/to_list (list/map answers heard)) "\n"
-  effect (http/text_page lines)
+  http/text_page lines
 
 fn heard raw
   "{status raw}: {body raw}"

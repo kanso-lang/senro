@@ -48,14 +48,14 @@ fn written true name plural action
   lines = [
     "pub fn {action} req _{id_of action}"
     "  page = views/{plural}_{action}_view \"{titled plural action}\""
-    "  effect (views/answer req 200 \"{name}\" page)"
+    "  views/answer req 200 \"{name}\" page"
   ]
   text/join lines "\n"
 
 fn written false _ plural action
   lines = [
     "pub fn {action} _ _{id_of action}"
-    "  effect (web/redirect \"{sent_to plural action}\")"
+    "  web/redirect \"{sent_to plural action}\""
   ]
   text/join lines "\n"
 

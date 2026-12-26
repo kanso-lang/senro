@@ -53,25 +53,18 @@ versions = """
 
 heading = "select string_agg(heading, ' ') as names from notes"
 
-pg/connect "127.0.0.1" 54329 "postgres" "postgres" ""
-  .> (db -> step/ran db [fresh])
-  .> (db -> models/migrated db "notebook" [notes bodied])
-  .> step/sure
-  .> (db -> models/migrated db "notebook" [notes bodied renamed])
-  .> step/sure
-  .> (db -> models/migrated db "shelf" [shelved])
-  .> step/sure
-  .> (db -> models/migrated db "notebook" [notes bodied renamed])
-  .> step/sure
-  .> (db -> step/rows db columns)
-  .> (db -> step/rows db versions)
-  .> (db -> step/rows db heading)
-  .> (db -> models/migrated db "notebook" [notes respelled renamed])
-  .> step/sure
-  .> (db -> models/compared db kept)
-  .> step/sure
-  .> (db -> print "an edit that keeps the schema: it serves" .> (_ -> db))
-  .> (db -> models/migrated db "notebook" [notes edited renamed])
-  .> step/sure
-  .> (db -> models/compared db typed)
-  .> step/told
+db = pg/connect "127.0.0.1" 54329 "postgres" "postgres" ""
+db2 = step/ran db [fresh]
+db3 = step/sure (models/migrated db2 "notebook" [notes bodied])
+db4 = step/sure (models/migrated db3 "notebook" [notes bodied renamed])
+db5 = step/sure (models/migrated db4 "shelf" [shelved])
+db6 = step/sure (models/migrated db5 "notebook" [notes bodied renamed])
+db7 = step/rows db6 columns
+db8 = step/rows db7 versions
+db9 = step/rows db8 heading
+db10 = step/sure (models/migrated db9 "notebook" [notes respelled renamed])
+db11 = step/sure (models/compared db10 kept)
+print "an edit that keeps the schema: it serves"
+db12 = db11
+db13 = step/sure (models/migrated db12 "notebook" [notes edited renamed])
+step/told (models/compared db13 typed)

@@ -14,23 +14,23 @@ clients = 160
 # server that kept a connection for each client that left has none to give
 # by then, and answers nobody.
 pub fn index _ _
-  left (c -> effect c) clients
-    .> (_ -> left (c -> net/write c "GET /plain HTT") clients)
-    .> (_ -> asked "/plain")
-    .> (raw -> effect (http/text_page "after they left: {status raw}"))
+  left (c -> c) clients
+  left (c -> net/write c "GET /plain HTT") clients
+  raw = asked "/plain"
+  http/text_page "after they left: {status raw}"
 
 fn left _ 0
-  effect 0
+  0
 
 # The pause lets the server take the connection before the next client
 # comes: this client runs in the server's own process, and one that never
 # waited would fill the queue of connections not yet accepted.
 fn left said n
-  net/dial "127.0.0.1" 24419
-    .> step/sure
-    .> (c -> said c .> (_ -> net/close_conn c))
-    .> (_ -> time/sleep 1)
-    .> (_ -> left said (n - 1))
+  c = step/sure (net/dial "127.0.0.1" 24419)
+  said c
+  net/close_conn c
+  time/sleep 1
+  left said (n - 1)
 
 fn asked path
   step/heard 24419 "GET {path} HTTP/1.1\r\nhost: localhost\r\n\r\n"

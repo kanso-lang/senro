@@ -6,16 +6,17 @@ import "std/text"
 # reads the query as it reads a form. A request without one reads none, and
 # a `senro-query` header a client sends is not taken for one.
 pub fn index _ _
-  asked "/search?q=two%20words&page=3" ""
-    .> (one -> asked "/search" "" .> (two -> forged one two))
+  one = asked "/search?q=two%20words&page=3" ""
+  two = asked "/search" ""
+  forged one two
 
 fn forged one two
-  asked "/search" "senro-query: q=forged\r\n"
-    .> (three -> effect (http/text_page "{one}\n{two}\n{three}"))
+  three = asked "/search" "senro-query: q=forged\r\n"
+  http/text_page "{one}\n{two}\n{three}"
 
 fn asked path extra
-  step/heard 24411 "GET {path} HTTP/1.1\r\nhost: localhost\r\n{extra}\r\n"
-    .> (raw -> effect (answer_of raw))
+  raw = step/heard 24411 "GET {path} HTTP/1.1\r\nhost: localhost\r\n{extra}\r\n"
+  answer_of raw
 
 fn answer_of raw
   parts = text/split raw "\r\n\r\n"

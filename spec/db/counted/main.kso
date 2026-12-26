@@ -19,19 +19,27 @@ fresh = """
   set search_path to senro_spec
 """
 
-pg/connect "127.0.0.1" 54329 "postgres" "postgres" ""
-  .> (db -> step/ran db [fresh])
-  .> (db -> models/migrated db "counted" migrations/all)
-  .> step/sure
-  .> (db -> counting/tried db "a visitor makes eve" .> (_ -> db))
-  .> (db -> counting/opened db .> (_ -> db))
-  .> (db -> counting/missed db "a visitor counts" .> (_ -> db))
-  .> (db -> counting/missed (pg/asked_by db "bob") "bob counts" .> (_ -> db))
-  .> (db -> counting/missed (pg/asked_by db "ada") "ada counts" .> (_ -> db))
-  .> (db -> counting/missed (models/as_app db) "the app counts" .> (_ -> db))
-  .> (db -> counting/cleared db "a visitor clears" .> (_ -> db))
-  .> (db -> counting/cleared (models/as_app db) "the app clears" .> (_ -> db))
-  .> (db -> counting/untouched (models/as_app db) "no change" .> (_ -> db))
-  .> (db -> counting/raced db 8 .> (_ -> db))
-  .> (db -> counting/missed_in db "name; drop table accounts")
-  .> step/told
+db = pg/connect "127.0.0.1" 54329 "postgres" "postgres" ""
+db2 = step/ran db [fresh]
+db3 = step/sure (models/migrated db2 "counted" migrations/all)
+counting/tried db3 "a visitor makes eve"
+db4 = db3
+counting/opened db4
+db5 = db4
+counting/missed db5 "a visitor counts"
+db6 = db5
+counting/missed (pg/asked_by db6 "bob") "bob counts"
+db7 = db6
+counting/missed (pg/asked_by db7 "ada") "ada counts"
+db8 = db7
+counting/missed (models/as_app db8) "the app counts"
+db9 = db8
+counting/cleared db9 "a visitor clears"
+db10 = db9
+counting/cleared (models/as_app db10) "the app clears"
+db11 = db10
+counting/untouched (models/as_app db11) "no change"
+db12 = db11
+counting/raced db12 8
+db13 = db12
+step/told (counting/missed_in db13 "name; drop table accounts")

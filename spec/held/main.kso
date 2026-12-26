@@ -5,4 +5,5 @@ import "std/os"
 # writes it in: SENRO_STATE in, the state's bytes in base64 out. Text that is
 # not JSON is printed as it came, so a spec can hand a component a state
 # that is no state.
-os/env "SENRO_STATE" .> (s -> print (held/spelt s))
+s = os/env "SENRO_STATE"
+print (held/spelt s)

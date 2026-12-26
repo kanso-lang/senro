@@ -20,10 +20,10 @@ day = 86400000
 late = made + day + 1
 
 print token
-  .> (_ -> print "{tokens/id_of token}")
-  .> (_ -> print (tokens/valid? "confirm" key token ana made))
-  .> (_ -> print (tokens/valid? "reset" key token ana made))
-  .> (_ -> print (tokens/valid? "confirm" other token ana made))
-  .> (_ -> print (tokens/valid? "confirm" key token "ana@x.org" made))
-  .> (_ -> print (tokens/valid? "confirm" key token ana (made + day)))
-  .> (_ -> print (tokens/valid? "confirm" key token ana late))
+print "{tokens/id_of token}"
+print (tokens/valid? "confirm" key token ana made)
+print (tokens/valid? "reset" key token ana made)
+print (tokens/valid? "confirm" other token ana made)
+print (tokens/valid? "confirm" key token "ana@x.org" made)
+print (tokens/valid? "confirm" key token ana (made + day))
+print (tokens/valid? "confirm" key token ana late)
