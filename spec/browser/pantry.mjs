@@ -274,23 +274,16 @@ console.log(`data from a page that is not there: ${await ask(`[["item/short",[1]
 
 // A second visitor, in a browser context of its own, has the shelf open. A
 // change the first makes reaches the second's page with no click there.
-// The page is ready for that once its module has drawn the shelf and its
-// stream of changes is open. The server has the page's seat by then.
+// The page's module draws the shelf after the page has loaded, so the list is
+// waited for. The pause after it is for the page's stream of changes to open.
 const other = await (await browser.newContext()).newPage();
-await other.addInitScript(() => {
-  window.EventSource = class extends EventSource {
-    constructor(...given) {
-      super(...given);
-      this.addEventListener("open", () => { window.listening = true; });
-    }
-  };
-});
 await other.goto(`http://127.0.0.1:${port}/`);
 await other.evaluate(() => { window.senroMark = "kept"; });
 await other.waitForFunction(
-  () => window.listening && document.querySelectorAll(".items li .count").length > 1,
-  null, { timeout: 10000 },
+  () => document.querySelectorAll(".items li .count").length > 1,
+  null, { timeout: 5000 },
 );
+await other.waitForTimeout(300);
 await row(1).locator("button.plus").click();
 await other.waitForFunction(
   () => document.querySelectorAll(".items li .count")[1].textContent == "1",
