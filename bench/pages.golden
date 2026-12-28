@@ -28,10 +28,10 @@
 # the runtime for wasm32, so they are taken from CI.
 page_bytes=9636
 state_bytes=36
-server_records_instructions=309623
-server_data_instructions=1040566
-server_html_instructions=2841539
-server_shell_instructions=1329144
-browser_start_instructions=11066
-browser_page_instructions=3960814
-browser_act_instructions=105780
+server_records_instructions=309764
+server_data_instructions=1040711
+server_html_instructions=2841680
+server_shell_instructions=1329289
+browser_start_instructions=11086
+browser_page_instructions=3960949
+browser_act_instructions=105830
