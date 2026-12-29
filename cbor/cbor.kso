@@ -159,7 +159,7 @@ fn keyed none _ _ _
 fn keyed k bs count acc
   valued k.value (item bs k.at) bs count acc
 
-# A null key is refused: WebAuthn's maps are keyed by integers and text.
+# WebAuthn's maps are keyed by integers and text; any other key is refused.
 fn valued none none _ _ _
   none
 
@@ -170,5 +170,15 @@ fn valued _ none _ _ _
   none
 
 fn valued key v bs count acc
+  insert_pair key v bs count acc
+
+fn insert_pair key:int v bs count acc
   return none if acc[key] != none
   mapped bs v.at (count - 1) (put acc key v.value)
+
+fn insert_pair key:string v bs count acc
+  return none if acc[key] != none
+  mapped bs v.at (count - 1) (put acc key v.value)
+
+fn insert_pair _ _ _ _ _
+  none
