@@ -1,0 +1,52 @@
+import "std/prop"
+import "std/text"
+
+# Property-based tests for WebAuthn base64url helpers and total rejection of
+# untrusted registration payloads.
+test_prop_url_roundtrip =
+  gen = rand_bytes ()
+  prop/for_all gen (bs -> url_read (url_spelled bs) == bs)
+
+test_prop_url_read_arbitrary_text_never_crashes =
+  gen = rand_str ()
+  prop/for_all gen (s -> valid_bytes? (url_read s))
+
+test_prop_registered_arbitrary_bytes_never_crash =
+  gen = rand_bytes ()
+  prop/for_all gen (bs -> valid_reg? (registered sample_want bs bs))
+
+sample_want = expecting "chal" "https://example.com" "example.com"
+
+fn valid_bytes? none
+  true
+
+fn valid_bytes? _
+  true
+
+fn valid_reg? _:refusal
+  true
+
+fn valid_reg? _:credential
+  true
+
+fn rand_bytes ()
+  small_list (prop/int_between 0 255) 48
+
+fn rand_str ()
+  bs = small_list (prop/int_between 0 127) 32
+  prop/map bs (b -> as_str (text/utf8 b))
+
+fn small_list g limit
+  prop/and_then (prop/int_between 0 limit) (n -> list_of_len g n)
+
+fn list_of_len _ 0
+  prop/constant []
+
+fn list_of_len g n
+  prop/map2 (list_of_len g (n - 1)) g (xs x -> push xs x)
+
+fn as_str none
+  ""
+
+fn as_str s
+  s

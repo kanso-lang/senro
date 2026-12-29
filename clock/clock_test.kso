@@ -1,0 +1,52 @@
+import "std/prop"
+
+type span
+  early
+  gap
+
+fn leap? y
+  (y % 4 == 0 and y % 100 != 0) or y % 400 == 0
+
+fn days_in_month y 2
+  if (leap? y) 29 28
+
+fn days_in_month _ 4
+  30
+
+fn days_in_month _ 6
+  30
+
+fn days_in_month _ 9
+  30
+
+fn days_in_month _ 11
+  30
+
+fn days_in_month _ _
+  31
+
+fn span_gen ()
+  t = prop/int_between 0 4102444800000
+  g = prop/int_between 1000 864000000
+  prop/map2 t g span
+
+test_prop_civil_valid_calendar =
+  gen = prop/int_between 0 100000
+  prop/for_all gen (days ->
+    d = civil days
+    m_ok = 1 <= d.month and d.month <= 12
+    d_ok = 1 <= d.day and d.day <= days_in_month d.year d.month
+    d.year >= 1970 and m_ok and d_ok
+  )
+
+test_prop_stamp_monotonic_and_14_digits =
+  gen = span_gen ()
+  prop/for_all gen (s ->
+    a = stamp s.early
+    b = stamp (s.early + s.gap)
+    length a == 14 and length b == 14 and a < b
+  )
+
+test_prop_utc_minute_monotonic =
+  gen = span_gen ()
+  prop/for_all gen (s -> utc_minute s.early <= utc_minute (s.early + s.gap))

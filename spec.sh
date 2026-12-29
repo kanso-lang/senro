@@ -1098,6 +1098,16 @@ else
   bad "bench/pages"
 fi
 
+note "== module property tests pass"
+for d in cbor clock passkeys wire; do
+  if out=$("$KANSO" test "$d" 2>&1); then
+    note "ok: $d tests"
+  else
+    bad "$d tests"
+    echo "$out"
+  fi
+done
+
 if [ "$fail" -ne 0 ]; then
   echo "senro specs: failures above"
   exit 1
