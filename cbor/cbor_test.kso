@@ -1,0 +1,66 @@
+import "std/bits"
+import "std/prop"
+import "std/text"
+
+fn encode_head major n
+  base = bits/shl major 5
+  return [(base + n)] if n < 24
+  return [(base + 24) n] if n < 256
+  return [(base + 25) (bits/shr n 8) (n & 255)] if n < 65536
+  [
+    (base + 26)
+    (bits/shr n 24 & 255)
+    (bits/shr n 16 & 255)
+    (bits/shr n 8 & 255)
+    (n & 255)
+  ]
+
+fn uint_gen ()
+  prop/one_of [
+    (prop/int_between 0 23)
+    (prop/int_between 24 255)
+    (prop/int_between 256 65535)
+    (prop/int_between 65536 10000000)
+  ]
+
+fn word_gen ()
+  prop/one_of [
+    (prop/constant "")
+    (prop/map (prop/int_between 0 999) (n -> "key-{n}"))
+    (prop/constant "passkey-attestation-payload-exceeding-24-bytes")
+  ]
+
+fn append_to none _
+  text/bytes ""
+
+fn append_to bs ys
+  text/append bs ys
+
+fn concat_bytes xs ys
+  append_to (text/to_bytes xs) ys
+
+fn survives? none
+  true
+
+fn survives? _
+  true
+
+test_prop_cbor_arbitrary_bytes_never_crash =
+  gen = prop/list_of (prop/int_between 0 255)
+  prop/for_all gen (bs -> survives? (decoded bs))
+
+test_prop_cbor_negint_round_trip =
+  gen = uint_gen ()
+  prop/for_all gen (n -> decoded (encode_head 1 n) == -1 - n)
+
+test_prop_cbor_text_round_trip =
+  gen = word_gen ()
+  prop/for_all gen (s ->
+    raw = text/bytes s
+    enc = concat_bytes (encode_head 3 (length raw)) raw
+    decoded enc == s
+  )
+
+test_prop_cbor_uint_round_trip =
+  gen = uint_gen ()
+  prop/for_all gen (n -> decoded (encode_head 0 n) == n)

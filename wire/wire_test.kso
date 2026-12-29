@@ -1,0 +1,77 @@
+import "std/prop"
+import "std/text"
+
+fn int_gen ()
+  prop/one_of [
+    (prop/int_between -1000000 -1)
+    (prop/int_between 0 127)
+    (prop/int_between 128 10000000)
+  ]
+
+fn str_gen ()
+  prop/one_of [
+    (prop/constant "")
+    (prop/map (prop/int_between 0 500) (n -> "row-{n}"))
+    (prop/map (prop/int_between 1 20) (n -> repeat_word "abcdef01" n ""))
+  ]
+
+fn repeat_word _ 0 acc
+  acc
+
+fn repeat_word w n acc
+  repeat_word w (n - 1) "{acc}{w}"
+
+fn scalar_gen ()
+  prop/one_of [
+    (int_gen ())
+    (str_gen ())
+    (prop/constant true)
+    (prop/constant false)
+  ]
+
+fn make_row n s xs
+  { "id":n "items":xs "name":s "ok":true }
+
+fn nested_gen ()
+  prop/map3 (int_gen ()) (str_gen ()) (prop/list_of (scalar_gen ())) make_row
+
+fn survives? none
+  true
+
+fn survives? _
+  true
+
+fn take_bytes bs i stop acc
+  return acc if i > stop or i < 1 or i > length bs
+  take_bytes bs (i + 1) stop (text/append acc bs[i])
+
+fn truncated? bs
+  return true if length bs == 0
+  cut = take_bytes bs 1 (length bs - 1) (text/bytes "")
+  unpacked cut == none
+
+fn unpack_safe? none
+  true
+
+fn unpack_safe? bs
+  survives? (unpacked bs)
+
+test_prop_arbitrary_bytes_never_crash =
+  gen = prop/list_of (prop/int_between 0 255)
+  prop/for_all gen (bs -> unpack_safe? (text/to_bytes bs))
+
+test_prop_int_round_trip =
+  gen = int_gen ()
+  prop/for_all gen (n -> unpacked (packed n) == n)
+
+test_prop_nested_round_trip =
+  gen = nested_gen ()
+  prop/for_all gen (v -> unpacked (packed v) == v)
+
+test_prop_string_round_trip =
+  gen = str_gen ()
+  prop/for_all gen (s -> unpacked (packed s) == s)
+
+test_prop_truncated_wire_rejected =
+  gen = nested_gen ()
+  prop/for_all gen (v -> truncated? (packed v))
