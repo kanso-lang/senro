@@ -42,8 +42,7 @@ fn to_string u:unsent
 # either way. An action asks this when its visitor is told the same thing
 # whether or not a letter went, as one that mails a reset link does.
 pub fn told_of what f:failure
-  io/write_err "{what}: {f}\n"
-  ""
+  io/write_err "{what}: {f}\n" >> ""
 
 pub fn told_of _ _
   ""
@@ -265,8 +264,7 @@ pub fn sent_through none t m
   sent_through "" t m
 
 pub fn sent_through "" t _
-  io/write_err (text/replace t "\r\n" "\n")
-  t
+  io/write_err (text/replace t "\r\n" "\n") >> t
 
 pub fn sent_through way t m
   return filed (after way 5) t if text/starts_with? way "dir:"
@@ -349,8 +347,7 @@ fn conversed c srv t m
 
 # A conversation that went wrong leaves the connection open.
 fn hung_up c u:unsent
-  net/close_conn c
-  u
+  net/close_conn c >> u
 
 fn hung_up _ answer
   answer

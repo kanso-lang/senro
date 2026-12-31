@@ -8,8 +8,7 @@ pub fn connect ()
   placed (step/sure db)
 
 fn placed db
-  step/sure (pg/run db "set search_path to senro_rejoined_spec")
-  db
+  step/sure (pg/run db "set search_path to senro_rejoined_spec") >> db
 
 ended = """
   select count(pg_terminate_backend(pid)) from pg_stat_activity
@@ -17,8 +16,7 @@ ended = """
 """
 
 fn queued w n
-  step/sure (jobs/perform_later w "note" { "n":n })
-  w
+  step/sure (jobs/perform_later w "note" { "n":n }) >> w
 
 fn turns _ db 0
   db
@@ -45,11 +43,10 @@ fn said n _
 
 # The steps, with `w` the spec's own session and `db` the worker's.
 pub fn worked w db p
-  queued w "1"
-  d = turns p db 1
-  heard w 1
-  step/ran w [ended]
-  d2 = d
-  queued w "2"
-  turns p d2 2
-  heard w 2
+  q1 = queued w "1"
+  d = q1 >> turns p db 1
+  h1 = d >> heard w 1
+  e = h1 >> step/ran w [ended]
+  q2 = e >> queued w "2"
+  t2 = q2 >> turns p d 2
+  t2 >> heard w 2

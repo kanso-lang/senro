@@ -139,8 +139,7 @@ pub fn serve at routes connect
   serving at (secreted routes s) connect
 
 fn serving _ none _
-  io/write_err "senro: the server was handed no route table\n"
-  os/exit 1
+  io/write_err "senro: the server was handed no route table\n" >> os/exit 1
 
 fn serving at routes connect
   only = os/env "SENRO_ONLY"
@@ -175,8 +174,7 @@ fn served _ at routes connect
   watched at routes dbs2 connect calls
 
 fn stopped f
-  io/write_err "senro: {f}\n"
-  os/exit 1
+  io/write_err "senro: {f}\n" >> os/exit 1
 
 fn watched _ _ f:pg/failure _ _
   stopped f
@@ -198,17 +196,16 @@ fn drawn_here ()
 # The server's listener for changes and its heartbeat run beside the fiber
 # that accepts connections (live.kso).
 fn opening at connect s
-  relay = (() -> relaying connect s.pages)
-  beat = (() -> beating s.pages)
-  fiber/together [relay beat (() -> listened at s)]
+  relaying connect s.pages
+  beating s.pages
+  listened at s
 
 # The pool of one book a server counts its clients' calls in.
 pub fn counting ()
   first_book (pool/make 1)
 
 fn first_book p
-  pool/give p (book {} sweep_past)
-  p
+  pool/give p (book {} sweep_past) >> p
 
 sessions = 4
 
@@ -223,8 +220,7 @@ fn filled_with f:pg/failure _ _ _
   f
 
 fn filled_with db dbs connect n
-  pool/give dbs db
-  filled dbs connect (n - 1)
+  pool/give dbs db >> filled dbs connect (n - 1)
 
 fn listened at s
   l = net/or_exit (net/listen at)
@@ -232,15 +228,15 @@ fn listened at s
   opened l p s
 
 fn opened l p s
-  print "senro on port {p}"
-  served l s
+  print "senro on port {p}" >> served l s
 
 fn served l s
   c = net/or_exit (net/accept l)
   forked l c s
 
 fn forked l c s
-  fiber/beside (() -> answered c s) (() -> served l s)
+  answered c s
+  served l s
 
 # Every connection the server accepts is closed here, once, whatever became
 # of its request: answered, refused, never sent, or cut off by a client that
@@ -255,8 +251,7 @@ fn forked l c s
 # goes on with the rest. An action that crashes is answered with a 500
 # (`answered_by`); this is for what happens around one.
 fn answered c s
-  cut_short (fiber/contain (_ -> heard_out c s))
-  net/close_conn c
+  cut_short (fiber/contain (_ -> heard_out c s)) >> net/close_conn c
 
 fn heard_out c s
   raw = gathered c (text/bytes "") -1
@@ -566,8 +561,7 @@ fn counted calls (book seen next) at count within t
   recent = list/to_list (list/select (made seen[at]) (when -> when > since))
   fine = length recent < count
   noted = put seen at (tally within (tallied recent fine t))
-  pool/give calls (booked noted next t)
-  fine
+  pool/give calls (booked noted next t) >> fine
 
 fn made none
   []
@@ -606,8 +600,7 @@ fn pruned acc k (tally within times) t
 # How many clients a server's counting pool holds a tally for.
 pub fn remembered calls
   b = pool/take calls
-  pool/give calls b
-  length b.seen
+  pool/give calls b >> length b.seen
 
 # Whether `calls` lets in a request under `limit`, a map holding the `key`,
 # `count` and `within` an action's limit is read into, and counts it if so.
@@ -674,8 +667,7 @@ fn lending s work
 
 fn lent_out s db work
   r = fiber/contain (_ -> work db)
-  returned s db (troubled? r)
-  r
+  returned s db (troubled? r) >> r
 
 fn troubled? r:http/response
   r.status >= 500
@@ -700,8 +692,7 @@ fn returned s db true
   kept_or_renewed s db r
 
 fn kept_or_renewed s db _:pg/failure
-  pg/close db
-  fresh = s.connect ()
+  fresh = pg/close db >> s.connect ()
   replaced s db fresh
 
 fn kept_or_renewed s db _
@@ -760,8 +751,7 @@ fn recovered s db answer respond r false
   anew s db fresh answer respond r
 
 fn reopened s db
-  pg/close db
-  s.connect ()
+  pg/close db >> s.connect ()
 
 # No new connection could be made: the first answer goes out, and the old
 # session goes back for the next request to try again, as `replaced` does.
@@ -775,8 +765,7 @@ fn anew s _ fresh answer respond _
 # the way or crashed.
 fn given s db reply
   r = fiber/contain reply
-  pool/give s.dbs db
-  r
+  r >> pool/give s.dbs db >> r
 
 # An answer as it leaves the server: without a session it would only set
 # again, with a shown notice forgotten, and with its cookies marked for
@@ -815,8 +804,7 @@ fn secure_line h
 fn logged_as req method r
   asked = "{method} {logged_path req.path}"
   t = time/now ()
-  print "{asked} {r.status} in {took req t}ms"
-  r
+  print "{asked} {r.status} in {took req t}ms" >> r
 
 fn took req t
   waited (text/to_int (said req.headers["senro-at"])) t
@@ -952,8 +940,7 @@ fn told db _ by r
   told_of n r
 
 fn told_of f:pg/failure r
-  io/write_err "senro: a change was not announced: {f}\n"
-  r
+  io/write_err "senro: a change was not announced: {f}\n" >> r
 
 fn told_of _ r
   r
@@ -1016,8 +1003,7 @@ fn paged_or _ drawn:http/response
   drawn
 
 fn paged_or r f
-  told_broken f
-  r
+  told_broken f >> r
 
 fn told_broken f
   io/write_err "senro: an error page could not be drawn: {f}\n"
@@ -1063,8 +1049,8 @@ fn problem_line w named
   "{named}: {w.problems[named]}\n"
 
 fn reported reason
-  io/write_err "senro: a request failed: {reason}\n"
-  http/respond 500 [] "Internal Server Error\n"
+  w = io/write_err "senro: a request failed: {reason}\n"
+  w >> http/respond 500 [] "Internal Server Error\n"
 
 # Every answer says the connection closes after it, since the server closes
 # each connection once it has answered one request. A browser told otherwise

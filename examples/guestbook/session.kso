@@ -110,8 +110,7 @@ fn answered req db name a remember v
   return shut req name if v.outcome == "locked"
   return refused req name if v.stamp == ""
   m = account_mailer/unlock req db a.id a.email v.stamp
-  mail/told_of "no unlock mail" m
-  refused req name
+  mail/told_of "no unlock mail" m >> refused req name
 
 fn shut req name
   told = "This account is locked. Follow the link we mailed to unlock it."
@@ -138,8 +137,8 @@ fn kept_if s false
 fn unconfirmed req db name a
   first = "Confirm your address first. We have sent the link again."
   m = account_mailer/confirmation req db a.id a.email
-  mail/told_of "no confirmation mail" m
-  opened req name { "password":first } 403
+  reply = opened req name { "password":first } 403
+  mail/told_of "no confirmation mail" m >> reply
 
 fn refused req name
   wrong = { "password":"That name and password do not match." }

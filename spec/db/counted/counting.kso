@@ -4,7 +4,6 @@ import "../../../web"
 import "../../step"
 import "./account"
 import "./tally"
-import "std/fiber"
 
 # The app makes an account for itself: no policy lets a viewer make one.
 pub fn opened db
@@ -48,12 +47,12 @@ fn said a
 # so no two see the same count.
 pub fn raced db n
   return settled db 0 if n == 0
-  fiber/beside counted_once (() -> raced db (n - 1))
+  counted_once ()
+  raced db (n - 1)
 
 fn counted_once ()
   c = step/asked (pg/connect "127.0.0.1" 54329 "postgres" "postgres" "")
-  step/asked (pg/run c "set search_path to senro_spec")
-  one_more c
+  step/asked (pg/run c "set search_path to senro_spec") >> one_more c
 
 fn one_more c
   a = step/sure (account/increment (models/as_app c) 1 "failures")

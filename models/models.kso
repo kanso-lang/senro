@@ -1580,8 +1580,7 @@ fn stepped db app m was
   return db if was == m.sql
   changed = "{app}'s migration {m.version} has changed since it ran"
   told = "{changed}, and is not run again:\n  ran: {was}\n  now: {m.sql}"
-  io/write_err "senro: {told}\n"
-  db
+  io/write_err "senro: {told}\n" >> db
 
 record = """
   insert into senro_migrations (app, version, change)

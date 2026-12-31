@@ -59,12 +59,10 @@ pub fn ran db statements
 # The rows `statement` answers, printed; the session is handed on.
 pub fn rows db statement
   r = sure (pg/query db statement [])
-  print r.rows
-  db
+  print r.rows >> db
 
 fn run_on db s
-  sure (pg/run db s)
-  db
+  sure (pg/run db s) >> db
 
 # What a server on `port` of this machine answers `request` with, on a
 # connection of its own.
@@ -73,10 +71,9 @@ pub fn heard port request
   answered c request
 
 fn answered c request
-  sure (net/write c request)
-  raw = sure (net/read c)
-  net/close_conn c
-  raw
+  w = sure (net/write c request)
+  raw = w >> sure (net/read c)
+  raw >> net/close_conn c >> raw
 
 # The whole answer to a request written in parts a moment apart, as a
 # browser sends a head and then its body, read as bytes until the server
@@ -86,16 +83,14 @@ pub fn heard_whole port parts
   parted c parts
 
 fn parted c parts
-  list/each parts (p -> written c p)
-  rest c
+  list/each parts (p -> written c p) >> rest c
 
 # What is left to read on `c`, as bytes, until the server closes it.
 pub fn rest c
   gathered c (bytes [])
 
 fn written c part
-  sure (net/write c part)
-  time/sleep 300
+  sure (net/write c part) >> time/sleep 300
 
 fn gathered c had
   more = sure (net/read_bytes c)
@@ -106,8 +101,7 @@ fn gathered_more c had more
   gathered c (list/concat had more)
 
 fn ended c had
-  net/close_conn c
-  had
+  net/close_conn c >> had
 
 # The bytes these codes are, for a spec that writes its codes out: each is
 # from 0 to 255, so there are always bytes.
@@ -121,5 +115,4 @@ fn present bs
   bs
 
 fn stopped why
-  io/write "stopped: {why}\n"
-  os/exit 1
+  io/write "stopped: {why}\n" >> os/exit 1

@@ -65,10 +65,9 @@ fn rolled_back _ _ _ f:pg/failure
 
 fn rolled_back routes db steps _
   answer = steps (visit routes db {} 0 [] "")
-  r = pg/run db "rollback"
+  r = answer >> pg/run db "rollback"
   answer2 = undone r answer
-  pg/close db
-  answer2
+  answer2 >> pg/close db >> answer2
 
 fn undone f:pg/failure _
   f

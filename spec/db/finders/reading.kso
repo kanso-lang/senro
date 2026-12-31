@@ -30,9 +30,7 @@ fn bodies cs
 
 pub fn unread db
   field = "author_id"
-  step/told (models/where "" db comment/comment_model field 1)
-  db
+  step/told (models/where "" db comment/comment_model field 1) >> db
 
 fn said db line
-  print line
-  db
+  print line >> db

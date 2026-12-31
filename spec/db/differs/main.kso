@@ -19,5 +19,4 @@ live = """
 # start-up would, so the golden holds the differences and not the line in
 # senro's library where the err was made.
 db = step/sure (pg/connect "127.0.0.1" 54329 "postgres" "postgres" "")
-step/sure (pg/run db live)
-step/told (models/compared db schema)
+step/sure (pg/run db live) >> step/told (models/compared db schema)

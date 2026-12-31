@@ -131,8 +131,10 @@ usage_lines = [
 ]
 
 fn refused why
-  io/write_err "generate: {why}\n"
-  os/exit 2
+  io/write_err "generate: {why}\n" >> os/exit 2
+
+fn in_order steps
+  list/each steps (s -> s ())
 
 # What an app's `main.kso` holds. Every generator but `new` adds to an app
 # that is there, so one that is not stops the command.
@@ -235,8 +237,7 @@ fn laid app home senro
   name = last_of app
   installed = if (senro == by_name) "  run  kanso install {app}\n" ""
   told = "{installed}  run  cd {app} && npm install && senro js install\n"
-  made_app app (home_of home app senro) senro name
-  io/write told
+  made_app app (home_of home app senro) senro name >> io/write told
 
 # Where senro's own files are, which `new` and `authentication` copy from:
 # SENRO_HOME, as the `senro` command sets it, or else the path the app
@@ -248,24 +249,26 @@ fn home_of home _ _
   home
 
 fn made_app app home senro name
-  dir_made app
-  dir_made "{app}/views"
-  written "{app}/main.kso" (app/entry senro name)
-  written "{app}/home.kso" (app/home name)
-  written "{app}/browser.kso" (app/browser senro)
-  written "{app}/home_test.kso" (specs/home senro)
-  dir_made "{app}/migrations"
-  written "{app}/migrations/.keep" ""
-  written "{app}/views/layout.kata" (app/layout name)
-  written "{app}/views/home.kata" app/home_view
-  written "{app}/views/not_found.html" app/not_found_page
-  written "{app}/views/server_error.html" app/server_error_page
-  written "{app}/.gitignore" "/node_modules/\n/public/senro/\n"
-  written "{app}/package.json" (app/packages name)
-  dir_made "{app}/javascript"
-  written "{app}/javascript/application.js" app/script
-  dir_made "{app}/stylesheets"
-  list/each app/sheets (f -> sheet_copied app home f)
+  in_order [
+    (() -> dir_made app)
+    (() -> dir_made "{app}/views")
+    (() -> written "{app}/main.kso" (app/entry senro name))
+    (() -> written "{app}/home.kso" (app/home name))
+    (() -> written "{app}/browser.kso" (app/browser senro))
+    (() -> written "{app}/home_test.kso" (specs/home senro))
+    (() -> dir_made "{app}/migrations")
+    (() -> written "{app}/migrations/.keep" "")
+    (() -> written "{app}/views/layout.kata" (app/layout name))
+    (() -> written "{app}/views/home.kata" app/home_view)
+    (() -> written "{app}/views/not_found.html" app/not_found_page)
+    (() -> written "{app}/views/server_error.html" app/server_error_page)
+    (() -> written "{app}/.gitignore" "/node_modules/\n/public/senro/\n")
+    (() -> written "{app}/package.json" (app/packages name))
+    (() -> dir_made "{app}/javascript")
+    (() -> written "{app}/javascript/application.js" app/script)
+    (() -> dir_made "{app}/stylesheets")
+    (() -> list/each app/sheets (f -> sheet_copied app home f))
+  ]
 
 fn sheet_copied app home f
   t = os/read_file "{home}/{app/sheets_source}/{f}"
@@ -306,10 +309,12 @@ fn acted app plural actions main name
   shown = list/to_list (list/select actions controller/shows?)
   views = "{app}/views"
   there = os/is_dir views
-  made_dir there views
-  written "{app}/{plural}.kso" (module_of senro name plural actions)
-  list/each shown (viewed views plural)
-  changed "{app}/main.kso" (said entry)
+  in_order [
+    (() -> made_dir there views)
+    (() -> written "{app}/{plural}.kso" (module_of senro name plural actions))
+    (() -> list/each shown (viewed views plural))
+    (() -> changed "{app}/main.kso" (said entry))
+  ]
 
 fn module_of senro name plural actions
   controller/module senro name plural actions
@@ -337,8 +342,7 @@ fn written _ f:os/failure
 
 fn written path content
   tidy = tidied path content
-  done_or_stop (os/write_file path tidy)
-  io/write "  create {path}\n"
+  done_or_stop (os/write_file path tidy) >> io/write "  create {path}\n"
 
 # A kanso file's opening imports in the order the formatter asks for. Each
 # generator writes senro's imports before the app's own, which is that
@@ -432,16 +436,18 @@ fn wrote app singular fields grand main names
   spec = specs/pages senro singular fields grand
   views = "{app}/views"
   there = os/is_dir views
-  made_dir there views
-  written "{app}/{singular}.kso" model
-  written "{app}/{plural}.kso" module
-  written "{views}/{plural}_index.kata" index
-  written "{views}/{plural}_show.kata" shown
-  written "{views}/{plural}_form.kata" form
-  written "{app}/{plural}_test.kso" spec
-  given_in app (specs/given singular fields)
-  shaped app names made (migration/create senro plural fields)
-  changed "{app}/main.kso" (said entry)
+  in_order [
+    (() -> made_dir there views)
+    (() -> written "{app}/{singular}.kso" model)
+    (() -> written "{app}/{plural}.kso" module)
+    (() -> written "{views}/{plural}_index.kata" index)
+    (() -> written "{views}/{plural}_show.kata" shown)
+    (() -> written "{views}/{plural}_form.kata" form)
+    (() -> written "{app}/{plural}_test.kso" spec)
+    (() -> given_in app (specs/given singular fields))
+    (() -> shaped app names made (migration/create senro plural fields))
+    (() -> changed "{app}/main.kso" (said entry))
+  ]
 
 # A model's map joins the app's `given` module, which the first makes.
 fn given_in app map
@@ -498,9 +504,12 @@ fn model_wrote app singular fields main names
   bare = "{app}/main.kso imports nothing of its own"
   return refused bare if entry == none
   return refused "{app}/migrations/{held} is there already" if held != ""
-  written "{app}/{singular}.kso" (scaffold/model senro singular fields)
-  shaped app names made (migration/create senro plural fields)
-  changed "{app}/main.kso" (said entry)
+  model = scaffold/model senro singular fields
+  in_order [
+    (() -> written "{app}/{singular}.kso" model)
+    (() -> shaped app names made (migration/create senro plural fields))
+    (() -> changed "{app}/main.kso" (said entry))
+  ]
 
 # `resource` writes the model as `model` does, and an API over it in
 # place of the pages `scaffold` writes.
@@ -533,14 +542,17 @@ fn resource_wrote app singular fields main names
   bare = "{app}/main.kso imports nothing of its own"
   return refused bare if entry == none
   return refused "{app}/migrations/{held} is there already" if held != ""
+  model = scaffold/model senro singular fields
   api = resource/module senro singular fields
   spec = specs/api senro singular fields
-  written "{app}/{singular}.kso" (scaffold/model senro singular fields)
-  written "{app}/{plural}.kso" api
-  written "{app}/{plural}_test.kso" spec
-  given_in app (specs/given singular fields)
-  shaped app names made (migration/create senro plural fields)
-  changed "{app}/main.kso" (said entry)
+  in_order [
+    (() -> written "{app}/{singular}.kso" model)
+    (() -> written "{app}/{plural}.kso" api)
+    (() -> written "{app}/{plural}_test.kso" spec)
+    (() -> given_in app (specs/given singular fields))
+    (() -> shaped app names made (migration/create senro plural fields))
+    (() -> changed "{app}/main.kso" (said entry))
+  ]
 
 fn mailed true app name _
   refused "{app}/{mailer/file name} is there already"
@@ -570,8 +582,8 @@ fn job_in app name main
   bare = "{app}/main.kso imports nothing of its own"
   return refused "{lacks}; `new` writes one" if not finds
   return refused bare if entry == none
-  written "{app}/{job/file name}" (job/module name)
-  changed "{app}/main.kso" (said entry)
+  w = written "{app}/{job/file name}" (job/module name)
+  w >> changed "{app}/main.kso" (said entry)
 
 # The names in an app's `migrations/`, which is where each generator
 # writes a migration. An app that keeps its migrations in one file,
@@ -602,8 +614,8 @@ fn stamped app _ _ w:migration/too_wide
 fn stamped app names name content
   dir = "{app}/migrations"
   there = os/is_dir dir
-  made_dir there dir
-  now = time/now ()
+  d = made_dir there dir
+  now = d >> time/now ()
   written (stamped_path dir now names name) content
 
 fn stamped_path dir now names name
@@ -633,8 +645,7 @@ fn made_dir false path
 
 fn changed path content
   tidy = tidied path content
-  done_or_stop (os/write_file path tidy)
-  io/write "  change {path}\n"
+  done_or_stop (os/write_file path tidy) >> io/write "  change {path}\n"
 
 fn said none
   ""
@@ -678,11 +689,11 @@ fn signing app main names
   there = "{app}/migrations/{passkeys_held} is there already"
   return refused there if passkeys_held != ""
   b = os/random_bytes 32
-  copied app senro (auth/secret_of b)
-  shaped app names "create_users" (users_made senro)
-  now = migrations_in app
-  shaped app now "create_credentials" (credentials_made senro)
-  changed "{app}/main.kso" (said entry)
+  c1 = copied app senro (auth/secret_of b)
+  c2 = c1 >> shaped app names "create_users" (users_made senro)
+  now = c2 >> migrations_in app
+  c3 = shaped app now "create_credentials" (credentials_made senro)
+  c3 >> changed "{app}/main.kso" (said entry)
 
 fn users_made senro
   fields = scaffold/fields_of auth/fields
@@ -697,8 +708,8 @@ fn credentials_made senro
 fn copied app senro secret
   views = "{app}/views"
   there = os/is_dir views
-  made_dir there views
-  h = os/env "SENRO_HOME"
+  d = made_dir there views
+  h = d >> os/env "SENRO_HOME"
   list/each auth/copied (later app h senro secret)
 
 fn later app none senro secret

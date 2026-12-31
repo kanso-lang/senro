@@ -26,10 +26,8 @@ all = "select id, owner, body from notes order by id"
 
 db = pg/connect "127.0.0.1" 54329 "postgres" "postgres" ""
 db2 = step/ran db [fresh made]
-step/sure (pg/run db2 written)
-r = step/sure (pg/query db2 all [])
-listing/said "ada" r.rows
-r2 = r
-listing/said "bob" r2.rows
-r3 = r2
-listing/said "" r3.rows
+w = step/sure (pg/run db2 written)
+r = w >> step/sure (pg/query db2 all [])
+a = listing/said "ada" r.rows
+b = a >> listing/said "bob" r.rows
+b >> listing/said "" r.rows

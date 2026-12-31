@@ -67,8 +67,7 @@ fn kept req db fields digest password
 # one it cannot send, and the account can ask again by signing in.
 fn made req db kept:account/account password
   m = account_mailer/confirmation req db kept.id kept.email
-  mail/told_of "no confirmation mail" m
-  shown req kept.name password
+  mail/told_of "no confirmation mail" m >> shown req kept.name password
 
 fn made _ _ w _
   w

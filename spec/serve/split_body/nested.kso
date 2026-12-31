@@ -22,10 +22,9 @@ fn asked body
   sent c body
 
 fn sent c body
-  step/sure (net/write c (head_for body))
-  time/sleep 300
-  step/sure (net/write c body)
-  raw = step/sure (net/read c)
+  w1 = step/sure (net/write c (head_for body))
+  w2 = w1 >> time/sleep 300 >> step/sure (net/write c body)
+  raw = w2 >> step/sure (net/read c)
   told c raw
 
 fn head_for body
@@ -33,8 +32,7 @@ fn head_for body
   "POST /note HTTP/1.1\r\nhost: localhost\r\ncontent-length: {size}\r\n\r\n"
 
 fn told c raw
-  net/close_conn c
-  answer_of raw
+  raw >> net/close_conn c >> answer_of raw
 
 fn answer_of raw
   parts = text/split raw "\r\n\r\n"

@@ -45,8 +45,8 @@ fn requested req db f true
   email = text/lowercase (text/trim (web/value f "email"))
   u = user/find_by db "email" email
   m = sent req db u
-  mail/told_of "no reset mail" m
-  web/redirect (routes/path_to "session/new") on_its_way
+  back = web/redirect (routes/path_to "session/new") on_its_way
+  mail/told_of "no reset mail" m >> back
 
 on_its_way = "If that address has an account, a link is on its way to it."
 

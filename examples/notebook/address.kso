@@ -38,8 +38,7 @@ fn checked req db u email taken
 
 fn reconfirming req db u email
   m = account_mailer/reconfirmation req db "{u.id}" email u.email
-  mail/told_of "no reconfirmation mail" m
-  back (mailed_to email)
+  mail/told_of "no reconfirmation mail" m >> back (mailed_to email)
 
 fn back none
   back ""

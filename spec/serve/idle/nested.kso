@@ -18,19 +18,16 @@ pub fn index _ _
   paused a b
 
 fn paused a b
-  time/sleep 1500
-  c = asked "GET" "/notes" (cookie_of a) ""
+  c = time/sleep 1500 >> asked "GET" "/notes" (cookie_of a) ""
   longer a b c
 
 fn longer a b c
-  time/sleep 2000
-  d = asked "GET" "/notes" (jar (cookie_of a) c) ""
+  d = time/sleep 2000 >> asked "GET" "/notes" (jar (cookie_of a) c) ""
   quiet a b c d
 
 fn quiet a b c d
   held = jar (jar (cookie_of a) c) d
-  time/sleep 4000
-  e = asked "GET" "/notes" held ""
+  e = time/sleep 4000 >> asked "GET" "/notes" held ""
   said [a b c d e]
 
 # The cookie a browser sends after the answer `raw`: the one it set, or the

@@ -115,8 +115,7 @@ fn answered req db email a v
   return shut req email if v.outcome == "locked"
   return refused req email if v.stamp == ""
   m = account_mailer/unlock req db a.id a.email v.stamp
-  mail/told_of "no unlock mail" m
-  refused req email
+  mail/told_of "no unlock mail" m >> refused req email
 
 fn shut req email
   told = "This account is locked. Follow the link we mailed to unlock it."
@@ -124,8 +123,8 @@ fn shut req email
 
 fn unconfirmed req db email a
   first = "Confirm your address first. We have sent the link again."
-  unconfirmed_job/mailed req db a.id a.email
-  opened req email (put {} (field_of req) first) 403
+  reply = opened req email (put {} (field_of req) first) 403
+  unconfirmed_job/mailed req db a.id a.email >> reply
 
 # Where a problem with a sign-in shows: under the password, or, on the
 # passkey form, under its button.

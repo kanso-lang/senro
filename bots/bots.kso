@@ -74,8 +74,7 @@ fn posted c host path body
   head = "{text/join lines "\r\n"}\r\n\r\n"
   w = net/write c "{head}{body}"
   raw = answer_on w c
-  net/close_conn c
-  judged raw
+  raw >> net/close_conn c >> judged raw
 
 fn answer_on f:net/failure _
   f
@@ -92,8 +91,7 @@ fn judged raw
 # A visitor nobody could vouch for is not let in, and the reason goes to
 # standard error for whoever runs the app.
 fn unasked f
-  io/write_err "senro: the bot check could not be asked: {f}\n"
-  false
+  io/write_err "senro: the bot check could not be asked: {f}\n" >> false
 
 fn succeeded? raw
   squeezed = text/replace raw " " ""

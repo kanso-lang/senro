@@ -9,19 +9,18 @@ fn told label n
 
 pub fn counted db
   n = play/count_of db "track_id" 1
-  told "rain's plays" n
-  m = play/counts_by db "track_id"
-  told "plays by track" m
-  n2 = like/count_of db "track_id" 1
-  told "rain's likes, to a visitor" n2
-  n3 = like/count_of (pg/asked_by db "eve") "track_id" 1
-  told "rain's likes, to eve" n3
-  n4 = like/count_of (models/as_app db) "track_id" 1
-  told "rain's likes, to the app" n4
-  m2 = like/counts_by db "track_id"
-  told "likes by track, to a visitor" m2
-  m3 = like/counts_by (pg/asked_by db "eve") "track_id"
-  told "likes by track, to eve" m3
-  n5 = like/count_of db "track_id" 3
-  told "hail's likes" n5
-  db
+  p1 = told "rain's plays" n
+  m = p1 >> play/counts_by db "track_id"
+  p2 = told "plays by track" m
+  n2 = p2 >> like/count_of db "track_id" 1
+  p3 = told "rain's likes, to a visitor" n2
+  n3 = p3 >> like/count_of (pg/asked_by db "eve") "track_id" 1
+  p4 = told "rain's likes, to eve" n3
+  n4 = p4 >> like/count_of (models/as_app db) "track_id" 1
+  p5 = told "rain's likes, to the app" n4
+  m2 = p5 >> like/counts_by db "track_id"
+  p6 = told "likes by track, to a visitor" m2
+  m3 = p6 >> like/counts_by (pg/asked_by db "eve") "track_id"
+  p7 = told "likes by track, to eve" m3
+  n5 = p7 >> like/count_of db "track_id" 3
+  told "hail's likes" n5 >> db
