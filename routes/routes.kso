@@ -449,14 +449,14 @@ fn limit_named acc m name said constant
   shape = "`{said}` is not a count per a window, such as \"10 per 3 minutes\""
   return limit_refused acc origin shape if length words != 4
   return limit_refused acc origin shape if words[2] != "per"
-  count = text/to_int words[1]
+  quota = text/to_int words[1]
   span = text/to_int words[3]
   ms = unit_ms words[4]
-  return limit_refused acc origin shape if count == none or span == none
+  return limit_refused acc origin shape if quota == none or span == none
   return limit_refused acc origin shape if ms == 0
-  return limit_refused acc origin shape if count < 1 or span < 1
+  return limit_refused acc origin shape if quota < 1 or span < 1
   key = "{m.name}/{name}"
-  limit = { "count":count "key":key "within":(span * ms) }
+  limit = { "count":quota "key":key "within":(span * ms) }
   over = list/to_list (list/select m.functions (f -> f.name == "over_limit"))
   return limits (put acc.by key limit) acc.refused if length over == 0
   turned = put limit "over" over[1].reference

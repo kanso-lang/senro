@@ -58,13 +58,13 @@ fn subject_of singular fields
 pub fn home senro
   lines = [
     "import \"{senro}/visit\""
-    "import \"std/expect\""
-    "import \"std/spec\""
+    "import e \"std/expect\""
+    "import s \"std/spec\""
     ""
     (scaffold/comment (text/join home_words " "))
-    "test_home = describe \"the home page\" ["
-    "  around (visit/within routes connected)"
-    "  it \"is shown\" shown"
+    "test_home = s/describe \"the home page\" ["
+    "  s/around (visit/within routes connected)"
+    "  s/it \"is shown\" shown"
     "]"
     ""
     "fn shown v"
@@ -120,14 +120,14 @@ fn whole senro s about its examples maps grand
     "import \"{senro}/visit\""
     (if (s.parent == none) "" "import \"{senro}/web\"")
     "import \"./given\""
-    "import \"std/expect\""
-    "import \"std/spec\""
+    "import e \"std/expect\""
+    "import s \"std/spec\""
   ]
   head = [
     ""
     (scaffold/comment (text/join about " "))
-    "test_{s.plural} = describe \"{s.plural}\" ["
-    "  around (visit/within routes connected)"
+    "test_{s.plural} = s/describe \"{s.plural}\" ["
+    "  s/around (visit/within routes connected)"
   ]
   described = list/concat (list/concat head its) ["]"]
   parts = list/concat (list/concat (kept imports) described) (kept examples)
@@ -136,20 +136,20 @@ fn whole senro s about its examples maps grand
 
 fn page_lines s
   lines = [
-    "  it \"are listed\" listed"
-    "  it \"are begun from a form for a new one\" offered"
-    "  it \"are made from the form and shown\" made"
-    (if (length s.texts > 0) "  it \"are changed from the form\" changed" "")
-    (if (length s.numbers > 0) "  it \"{breaking}\" refused" "")
-    "  it \"are gone once removed\" removed"
+    "  s/it \"are listed\" listed"
+    "  s/it \"are begun from a form for a new one\" offered"
+    "  s/it \"are made from the form and shown\" made"
+    (if (length s.texts > 0) "  s/it \"are changed from the form\" changed" "")
+    (if (length s.numbers > 0) "  s/it \"{breaking}\" refused" "")
+    "  s/it \"are gone once removed\" removed"
   ]
   kept lines
 
 fn api_lines s
   lines = [
-    "  it \"are listed\" listed"
-    "  it \"are made from what is posted\" made"
-    (if (length s.numbers > 0) "  it \"{breaking}\" refused" "")
+    "  s/it \"are listed\" listed"
+    "  s/it \"are made from what is posted\" made"
+    (if (length s.numbers > 0) "  s/it \"{breaking}\" refused" "")
   ]
   kept lines
 
@@ -215,10 +215,10 @@ ok = status "page" 200
 followed = "  page = visit/followed sent"
 
 fn status answer n
-  "  expect {answer}.status . to (equal {n})"
+  "  e/expect {answer}.status . e/to (e/equal {n})"
 
 fn holds words
-  "  expect page.body . to (contain \"{words}\")"
+  "  e/expect page.body . e/to (e/contain \"{words}\")"
 
 # The opening of an example: the request `verb` at the resource's path,
 # which a nested resource learns from the parent it first makes. `answer`

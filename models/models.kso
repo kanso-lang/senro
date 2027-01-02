@@ -1213,17 +1213,17 @@ pub fn created viewer db model fields
   return web/unfit broken was if problems? broken
   cols = column_list model["columns"]
   r = inserted db model cols given
-  kept db model given was r
+  kept_row db model given was r
 
 fn inserted db model cols given
   table = table_of model["table"]
   return pg/insert db table cols given if model["unique"] == none
   pg/insert_unless_taken db table cols given
 
-fn kept _ _ _ _ f:pg/failure
+fn kept_row _ _ _ _ f:pg/failure
   f
 
-fn kept db model given was r
+fn kept_row db model given was r
   return stored model r.rows[1] if length r.rows > 0
   t = taken db model given given ""
   refused_for t was

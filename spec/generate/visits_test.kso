@@ -1,6 +1,6 @@
 import "../../visit"
 import "./given"
-import "std/expect"
+import e "std/expect"
 
 # A visit's writes are gone when it is over. spec.sh copies this file into
 # the app the generators wrote and runs it there. It makes a note on one
@@ -16,4 +16,4 @@ fn sought path
 
 fn missing v path
   v2 = visit/get v path
-  expect v2.status . to (equal 404)
+  e/expect v2.status . e/to (e/equal 404)

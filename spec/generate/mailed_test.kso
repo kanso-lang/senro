@@ -1,6 +1,6 @@
 import "../../visit"
 import "../../web"
-import "std/expect"
+import e "std/expect"
 import "std/list"
 
 # A visit reads the mail its requests queued. spec.sh copies this file into
@@ -19,11 +19,11 @@ fn newest v sent
   opened v (list/first sent)
 
 fn opened _ none
-  expect "the reset queued no mail" . to (equal seen)
+  e/expect "the reset queued no mail" . e/to (e/equal seen)
 
 fn opened v letter
   v2 = visit/get v (visit/link_in letter)
-  expect "{letter.subject}: {v2.status}" . to (equal seen)
+  e/expect "{letter.subject}: {v2.status}" . e/to (e/equal seen)
 
 seen = "Reset your password: 200"
 

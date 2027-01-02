@@ -86,16 +86,16 @@ fn with_key req db email c
   w = user/create db (fields_of email "")
   key_kept req db w c
 
-fn key_kept req db made:user/user c
+fn key_kept req db u:user/user c
   key = {
     "counter":"{c.counter}"
     "key_id":c.id
-    "user_id":"{made.id}"
+    "user_id":"{u.id}"
     "x":(passkeys/url_spelled c.x)
     "y":(passkeys/url_spelled c.y)
   }
   w = credential/create (models/as_app db) key
-  m = web/then w (_ -> confirming req db made)
+  m = web/then w (_ -> confirming req db u)
   web/then m (_ -> made_with_key req)
 
 fn key_kept _ _ w _
@@ -127,24 +127,24 @@ fn fields_of email digest
 # it has followed it, as Devise's confirmable asks. The page that answers
 # shows the password the app chose, in a form a password manager offers to
 # save.
-fn made req db made:user/user password d
-  m = confirming req db made
-  web/then m (_ -> shown req made password d)
+fn made req db u:user/user password d
+  m = confirming req db u
+  web/then m (_ -> shown req u password d)
 
 fn made _ _ w _ _
   w
 
 # An account nobody confirms is removed a day after the last link to
 # confirm it (`unconfirmed_job`).
-fn confirming req db made
-  unconfirmed_job/mailed req db "{made.id}" made.email
+fn confirming req db u
+  unconfirmed_job/mailed req db "{u.id}" u.email
 
-fn shown req made password d
+fn shown req u password d
   heading = "Your account is made"
   to = routes/path_to "registration/update"
-  page = views/password_shown_view heading made.email password sent to "PATCH"
+  page = views/password_shown_view heading u.email password sent to "PATCH"
   answer = views/answer req 200 heading page
-  pending = put (put (web/session req) "pending" d) "pending_id" "{made.id}"
+  pending = put (put (web/session req) "pending" d) "pending_id" "{u.id}"
   web/kept req answer pending
 
 sent = """

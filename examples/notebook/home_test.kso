@@ -1,15 +1,15 @@
 import "../../visit"
-import "std/expect"
-import "std/spec"
+import e "std/expect"
+import s "std/spec"
 
 # The app, asked for a page as a browser asks. `senro test` runs the specs
 # in files named like this one against the test database, and each example
 # runs in a transaction that is rolled back.
-test_home = describe "the home page" [
-  around (visit/within routes connected)
-  it "is shown" shown
+test_home = s/describe "the home page" [
+  s/around (visit/within routes connected)
+  s/it "is shown" shown
 ]
 
 fn shown v
   page = visit/get v "/"
-  expect page.status . to (equal 200)
+  e/expect page.status . e/to (e/equal 200)

@@ -5,9 +5,9 @@ import "../../web"
 import "./credential"
 import "./unconfirmed_job"
 import "./user"
-import "std/expect"
+import e "std/expect"
 import "std/list"
-import "std/spec"
+import s "std/spec"
 import "std/text"
 
 # A visit just after making an account: the address, and the password the
@@ -24,28 +24,28 @@ type newcomer
 # the account, follows the link mailed to confirm its address, and signs in.
 # The app chooses each password, so an example reads it from the page that
 # made the account and saves it as that page's form does.
-test_signing_in = describe "signing in" [
-  around (visit/within signed connected)
-  it "is asked of a stranger" turned_back
-  it "waits for the address to be confirmed" held_back
-  it "takes no password the visitor did not save" unkept
-  it "is not begun by a program that fills every field" trapped
-  it "is begun again at an address nobody confirmed for a day" lapsed
-  it "is begun again there when that account held a passkey" lapsed_keyed
-  it "keeps an account a day from the link sent last" kept_longer
-  context "with an account" [
-    before joined
-    it "opens the app" opened
-    it "is over once the visitor signs out" over
-    it "takes the address and password again" returned
-    it "refuses a wrong password" refused
-    it "is kept once its first day is out" kept
+test_signing_in = s/describe "signing in" [
+  s/around (visit/within signed connected)
+  s/it "is asked of a stranger" turned_back
+  s/it "waits for the address to be confirmed" held_back
+  s/it "takes no password the visitor did not save" unkept
+  s/it "is not begun by a program that fills every field" trapped
+  s/it "is begun again at an address nobody confirmed for a day" lapsed
+  s/it "is begun again there when that account held a passkey" lapsed_keyed
+  s/it "keeps an account a day from the link sent last" kept_longer
+  s/context "with an account" [
+    s/before joined
+    s/it "opens the app" opened
+    s/it "is over once the visitor signs out" over
+    s/it "takes the address and password again" returned
+    s/it "refuses a wrong password" refused
+    s/it "is kept once its first day is out" kept
   ]
 ]
 
 fn turned_back v
   v2 = visit/get v "/"
-  expect (visit/location v2) . to (equal door)
+  e/expect (visit/location v2) . e/to (e/equal door)
 
 # The sign-up form's hidden field, filled as a program fills every field:
 # no account is made, so nothing is mailed.
@@ -55,21 +55,21 @@ fn trapped v
   web/then letters unwritten
 
 fn unwritten letters
-  expect (length letters) . to (equal 0)
+  e/expect (length letters) . e/to (e/equal 0)
 
 # An account nobody confirms is removed by the job its sign-up queued for a
 # day later, and the address can make an account again.
 fn lapsed v
   m = signed_up v address
   status = begun_again m.visit
-  expect status . to (equal 200)
+  e/expect status . e/to (e/equal 200)
 
 # Its passkeys go with it: it held one, and the address is free again.
 fn lapsed_keyed v
   m = signed_up v address
   u = user/find_by m.visit.db "email" address
   told = keyed m.visit u
-  expect told . to (equal [1 200])
+  e/expect told . e/to (e/equal [1 200])
 
 fn keyed _ none
   "no account holds the address"
@@ -100,7 +100,7 @@ fn kept_longer v
   m = signed_up v address
   v2 = visit/post m.visit "/session" (account_of m)
   s = split_ways v2
-  expect s . to (equal ["kept" "gone"])
+  e/expect s . e/to (e/equal ["kept" "gone"])
 
 fn split_ways v
   q = jobs/queued_on v.db jobs/default_queue
@@ -133,7 +133,7 @@ fn standing _
 # A confirmed account outlasts that job: its address is still held.
 fn kept v
   status = begun_again v
-  expect status . to (equal 422)
+  e/expect status . e/to (e/equal 422)
 
 # The jobs the visit queued, each run as the worker runs it once its day is
 # out.
@@ -150,7 +150,7 @@ fn ran v queued
 fn held_back v
   m = signed_up v address
   v2 = visit/post m.visit "/session" (account_of m)
-  expect v2.status . to (equal 403)
+  e/expect v2.status . e/to (e/equal 403)
 
 fn joined v
   signed_in (signed_up v address)
@@ -173,7 +173,7 @@ fn saved m
 fn unkept v
   m = unsaved v address
   v2 = signed_in m
-  expect v2.status . to (equal 422)
+  e/expect v2.status . e/to (e/equal 422)
 
 fn signed_in m
   letters = visit/mailed m.visit
@@ -205,12 +205,12 @@ fn confirmed v letter
 
 fn opened v
   v2 = visit/get v "/"
-  expect v2.status . to (equal 200)
+  e/expect v2.status . e/to (e/equal 200)
 
 fn over v
   v2 = visit/remove v "/session"
   v3 = visit/get v2 "/"
-  expect (visit/location v3) . to (equal door)
+  e/expect (visit/location v3) . e/to (e/equal door)
 
 # A second account, made, confirmed and signed in, then signed out and in
 # again with the password its page showed.
@@ -220,7 +220,7 @@ fn returned v
   v3 = signed_in m
   v4 = out_and_in v3 m
   v5 = visit/get v4 "/"
-  expect v5.status . to (equal 200)
+  e/expect v5.status . e/to (e/equal 200)
 
 fn out_and_in v m
   again = { "email":m.email "password":m.password }
@@ -230,7 +230,7 @@ fn out_and_in v m
 fn refused v
   v2 = visit/remove v "/session"
   v3 = visit/post v2 "/session" mistaken
-  expect v3.status . to (equal 422)
+  e/expect v3.status . e/to (e/equal 422)
 
 address = "ada@example.test"
 

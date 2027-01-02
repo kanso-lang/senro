@@ -1,28 +1,28 @@
 import "../../visit"
 import "./given"
-import "std/expect"
-import "std/spec"
+import e "std/expect"
+import s "std/spec"
 
 # The readings' API, asked as a program asks it. `senro test` runs these
 # against the test database, and each example runs in a transaction that is
 # rolled back, so none of them sees what another wrote.
-test_readings = describe "readings" [
-  around (visit/within routes connected)
-  it "are listed" listed
-  it "are made from what is posted" made
-  it "are not made from a field that breaks its rule" refused
+test_readings = s/describe "readings" [
+  s/around (visit/within routes connected)
+  s/it "are listed" listed
+  s/it "are made from what is posted" made
+  s/it "are not made from a field that breaks its rule" refused
 ]
 
 fn listed v
   page = visit/get v "/readings"
-  expect page.status . to (equal 200)
+  e/expect page.status . e/to (e/equal 200)
 
 fn made v
   sent = visit/post v "/readings" given/reading
-  expect sent.status . to (equal 201)
+  e/expect sent.status . e/to (e/equal 201)
 
 fn refused v
   sent = visit/post v "/readings" broken
-  expect sent.status . to (equal 422)
+  e/expect sent.status . e/to (e/equal 422)
 
 broken = put given/reading "minutes" "many"
