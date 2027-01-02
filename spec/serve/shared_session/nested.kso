@@ -8,7 +8,7 @@ import "std/text"
 # back.
 pub fn index _ _
   first = pid ()
-  second = pid ()
+  second = first >> pid ()
   compared first second
 
 fn compared first second

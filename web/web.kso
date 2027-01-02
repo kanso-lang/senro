@@ -614,12 +614,12 @@ fn tallied recent false _
   recent
 
 fn responded c db req method by answer
-  lost = announced db method by
+  lost = answer >> announced db method by
   answering c req method by answer lost
 
 fn answering c req method by r lost
   v = versioned by r
-  v2 = logged_as req method v
+  v2 = lost >> logged_as req method v
   w = sent c (finished req v2)
   delivered w (reached v2 lost)
 
@@ -716,7 +716,11 @@ fn lent s "GET" answer respond
   tried s db answer respond
 
 fn lent s _ answer respond
-  lending s (db -> respond db (answer db))
+  lending s (db -> answered_then db answer respond)
+
+fn answered_then db answer respond
+  a = answer db
+  a >> respond db a
 
 fn tried s db answer respond
   r = answer db
@@ -759,7 +763,7 @@ fn anew s db _:pg/failure _ respond r
   given s db (_ -> respond db r)
 
 fn anew s _ fresh answer respond _
-  lent_out s fresh (d -> respond d (answer d))
+  lent_out s fresh (d -> answered_then d answer respond)
 
 # The session goes back to the pool whether the answer went out, failed on
 # the way or crashed.
@@ -936,7 +940,7 @@ fn told _ "GET" _ r
   r
 
 fn told db _ by r
-  n = pg/query db "select pg_notify('senro', $1)" [by]
+  n = r >> pg/query db "select pg_notify('senro', $1)" [by]
   told_of n r
 
 fn told_of f:pg/failure r

@@ -64,7 +64,6 @@ db8 = step/rows db7 versions
 db9 = step/rows db8 heading
 db10 = step/sure (models/migrated db9 "notebook" [notes respelled renamed])
 db11 = step/sure (models/compared db10 kept)
-print "an edit that keeps the schema: it serves"
-db12 = db11
+db12 = db11 >> print "an edit that keeps the schema: it serves" >> db11
 db13 = step/sure (models/migrated db12 "notebook" [notes edited renamed])
 step/told (models/compared db13 typed)
