@@ -303,9 +303,9 @@ fn with_actions app plural actions main
 
 fn acted app plural actions main name
   senro = senro_in main (up_from app)
-  entry = app/entry_with main plural
+  next_main = app/entry_with main plural
   bare = "{app}/main.kso imports nothing of its own"
-  return refused bare if entry == none
+  return refused bare if next_main == none
   shown = list/to_list (list/select actions controller/shows?)
   views = "{app}/views"
   there = os/is_dir views
@@ -313,7 +313,7 @@ fn acted app plural actions main name
     (() -> made_dir there views)
     (() -> written "{app}/{plural}.kso" (module_of senro name plural actions))
     (() -> list/each shown (viewed views plural))
-    (() -> changed "{app}/main.kso" (said entry))
+    (() -> changed "{app}/main.kso" (said next_main))
   ]
 
 fn module_of senro name plural actions
@@ -422,11 +422,11 @@ fn grand_from app parent
 fn wrote app singular fields grand main names
   plural = names/plural singular
   senro = senro_in main (up_from app)
-  entry = with_resource (app/entry_with main singular) plural
+  next_main = with_resource (app/entry_with main singular) plural
   made = "create_{plural}"
   held = migration/holding names made
   bare = "{app}/main.kso imports nothing of its own"
-  return refused bare if entry == none
+  return refused bare if next_main == none
   return refused "{app}/migrations/{held} is there already" if held != ""
   model = scaffold/model senro singular fields
   module = scaffold/resource senro singular fields grand
@@ -446,7 +446,7 @@ fn wrote app singular fields grand main names
     (() -> written "{app}/{plural}_test.kso" spec)
     (() -> given_in app (specs/given singular fields))
     (() -> shaped app names made (migration/create senro plural fields))
-    (() -> changed "{app}/main.kso" (said entry))
+    (() -> changed "{app}/main.kso" (said next_main))
   ]
 
 # A model's map joins the app's `given` module, which the first makes.
@@ -469,8 +469,8 @@ fn given_with path held map
 fn with_resource none _
   none
 
-fn with_resource entry plural
-  app/entry_with entry plural
+fn with_resource next_main plural
+  app/entry_with next_main plural
 
 fn unnamed? letter
   scaffold/resource_named letter != ""
@@ -498,17 +498,17 @@ fn model_in app singular fields main
 fn model_wrote app singular fields main names
   plural = names/plural singular
   senro = senro_in main (up_from app)
-  entry = app/entry_with main singular
+  next_main = app/entry_with main singular
   made = "create_{plural}"
   held = migration/holding names made
   bare = "{app}/main.kso imports nothing of its own"
-  return refused bare if entry == none
+  return refused bare if next_main == none
   return refused "{app}/migrations/{held} is there already" if held != ""
   model = scaffold/model senro singular fields
   in_order [
     (() -> written "{app}/{singular}.kso" model)
     (() -> shaped app names made (migration/create senro plural fields))
-    (() -> changed "{app}/main.kso" (said entry))
+    (() -> changed "{app}/main.kso" (said next_main))
   ]
 
 # `resource` writes the model as `model` does, and an API over it in
@@ -536,11 +536,11 @@ fn resource_in app singular fields main
 fn resource_wrote app singular fields main names
   plural = names/plural singular
   senro = senro_in main (up_from app)
-  entry = with_resource (app/entry_with main singular) plural
+  next_main = with_resource (app/entry_with main singular) plural
   made = "create_{plural}"
   held = migration/holding names made
   bare = "{app}/main.kso imports nothing of its own"
-  return refused bare if entry == none
+  return refused bare if next_main == none
   return refused "{app}/migrations/{held} is there already" if held != ""
   model = scaffold/model senro singular fields
   api = resource/module senro singular fields
@@ -551,7 +551,7 @@ fn resource_wrote app singular fields main names
     (() -> written "{app}/{plural}_test.kso" spec)
     (() -> given_in app (specs/given singular fields))
     (() -> shaped app names made (migration/create senro plural fields))
-    (() -> changed "{app}/main.kso" (said entry))
+    (() -> changed "{app}/main.kso" (said next_main))
   ]
 
 fn mailed true app name _
@@ -576,14 +576,14 @@ fn jobbed false app name
 # A job is found by the entry's derivation, so an entry without one is
 # told what to add before anything is written.
 fn job_in app name main
-  entry = app/entry_with main "{name}_job"
+  next_main = app/entry_with main "{name}_job"
   finds = list/any? (text/split main "\n") (l -> l == job/found)
   lacks = "{app}/main.kso has no `{job/found}`, which finds a job"
   bare = "{app}/main.kso imports nothing of its own"
   return refused "{lacks}; `new` writes one" if not finds
-  return refused bare if entry == none
+  return refused bare if next_main == none
   w = written "{app}/{job/file name}" (job/module name)
-  w >> changed "{app}/main.kso" (said entry)
+  w >> changed "{app}/main.kso" (said next_main)
 
 # The names in an app's `migrations/`, which is where each generator
 # writes a migration. An app that keeps its migrations in one file,
@@ -680,11 +680,11 @@ fn unwritten there _ _
 
 fn signing app main names
   senro = senro_in main (up_from app)
-  entry = auth/entry_signed main
+  next_main = auth/entry_signed main
   held = migration/holding names "create_users"
   passkeys_held = migration/holding names "create_credentials"
   odd = "{app}/main.kso no longer serves as `new` wrote it"
-  return refused odd if entry == none
+  return refused odd if next_main == none
   return refused "{app}/migrations/{held} is there already" if held != ""
   there = "{app}/migrations/{passkeys_held} is there already"
   return refused there if passkeys_held != ""
@@ -693,7 +693,7 @@ fn signing app main names
   c2 = c1 >> shaped app names "create_users" (users_made senro)
   now = c2 >> migrations_in app
   c3 = shaped app now "create_credentials" (credentials_made senro)
-  c3 >> changed "{app}/main.kso" (said entry)
+  c3 >> changed "{app}/main.kso" (said next_main)
 
 fn users_made senro
   fields = scaffold/fields_of auth/fields

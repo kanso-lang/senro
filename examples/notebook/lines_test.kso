@@ -1,43 +1,43 @@
 import "../../visit"
 import "../../web"
 import "./given"
-import "std/expect"
-import "std/spec"
+import e "std/expect"
+import s "std/spec"
 
 # The lines, asked for as a browser asks. `senro test` runs these against
 # the test database, and each example runs in a transaction that is rolled
 # back, so none of them sees what another wrote.
-test_lines = describe "lines" [
-  around (visit/within routes connected)
-  it "are listed" listed
-  it "are begun from a form for a new one" offered
-  it "are made from the form and shown" made
-  it "are changed from the form" changed
-  it "are gone once removed" removed
+test_lines = s/describe "lines" [
+  s/around (visit/within routes connected)
+  s/it "are listed" listed
+  s/it "are begun from a form for a new one" offered
+  s/it "are made from the form and shown" made
+  s/it "are changed from the form" changed
+  s/it "are gone once removed" removed
 ]
 
 fn listed v
   at = lines_path v
   page = visit/get v at
-  expect page.status . to (equal 200)
+  e/expect page.status . e/to (e/equal 200)
 
 fn offered v
   at = lines_path v
   page = visit/get v "{at}/new"
-  expect page.status . to (equal 200)
+  e/expect page.status . e/to (e/equal 200)
 
 fn made v
   at = lines_path v
   sent = visit/post v at given/line
   page = visit/followed sent
-  expect page.body . to (contain "milk")
+  e/expect page.body . e/to (e/contain "milk")
 
 fn changed v
   at = lines_path v
   sent = visit/post v at given/line
   patched = visit/patch sent (visit/location sent) edited
   page = visit/followed patched
-  expect page.body . to (contain "bread")
+  e/expect page.body . e/to (e/contain "bread")
 
 fn removed v
   at = lines_path v
@@ -47,7 +47,7 @@ fn removed v
 fn gone v at
   left = visit/remove v at
   page = visit/get left at
-  expect page.status . to (equal 404)
+  e/expect page.status . e/to (e/equal 404)
 
 # A page for an example's lines to sit under, and the path to them. One that
 # could not be made leaves no path to them.

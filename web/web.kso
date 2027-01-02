@@ -311,7 +311,7 @@ fn heard_from raw t from s
 # proxy wrote in `x-forwarded-for`. Without that, every visitor would be
 # 127.0.0.1 and share one rate limit. A request from anywhere else is its
 # own connection's, whatever it says.
-fn arrived raw t from drawn
+fn arrived raw t from draws
   parts = text/split raw "\r\n\r\n"
   return http/parsed raw if length parts < 2
   rest = text/join (list/to_list (list/drop parts 1)) "\r\n\r\n"
@@ -319,14 +319,14 @@ fn arrived raw t from drawn
   asked = text/split (said lines[1]) " "
   return http/parsed raw if length asked < 3
   cut = text/split (said asked[2]) "?"
-  query = text/join (list/to_list (list/drop cut 1)) "?"
+  qs = text/join (list/to_list (list/drop cut 1)) "?"
   path = list/concat [asked[1] cut[1]] (list/to_list (list/drop asked 2))
   line = text/join path " "
   theirs = list/to_list (list/drop lines 1)
   client = proxied_for from theirs
   drawable = navigated? theirs and not crashed_drawing? theirs
-  said_by = if (drawn and drawable) "yes" "no"
-  heard_as = ["senro-at: {t}" "senro-peer: {client}" "senro-query: {query}"]
+  said_by = if (draws and drawable) "yes" "no"
+  heard_as = ["senro-at: {t}" "senro-peer: {client}" "senro-query: {qs}"]
   ours = push heard_as "senro-drawn: {said_by}"
   head = list/concat (list/concat [line] theirs) ours
   http/parsed "{text/join head "\r\n"}\r\n\r\n{rest}"
@@ -998,13 +998,13 @@ fn page none _ r
   r
 
 fn page row req r
-  drawn = fiber/contain (_ -> row["action"] req)
-  paged_or r drawn
+  rendered = fiber/contain (_ -> row["action"] req)
+  paged_or r rendered
 
 # An error page that could not be drawn, as when its layout is broken, leaves
 # the server's plain answer standing.
-fn paged_or _ drawn:http/response
-  drawn
+fn paged_or _ rendered:http/response
+  rendered
 
 fn paged_or r f
   told_broken f >> r
