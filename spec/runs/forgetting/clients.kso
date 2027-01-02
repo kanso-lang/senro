@@ -14,14 +14,13 @@ later = began + 61000
 # Two thousand clients call at once; a minute later sixty new ones call; then
 # one client calls three times.
 pub fn told calls
-  called calls 1 2000 began
-  held calls "two thousand clients"
-  after calls
+  a = called calls 1 2000 began
+  a >> held calls "two thousand clients" >> after calls
 
 fn after calls
-  called calls 3001 3060 later
-  held calls "a minute later, sixty new ones"
-  print "a third call inside the window: {thrice calls later}"
+  b = called calls 3001 3060 later
+  c = b >> held calls "a minute later, sixty new ones"
+  c >> print "a third call inside the window: {thrice calls later}"
 
 fn held calls what
   n = web/remembered calls
@@ -34,11 +33,11 @@ fn asked from t
 # One call from each client numbered `from` through `upto`, all at `t`.
 fn called calls from upto t
   return true if from > upto
-  web/admits calls limit (asked "10.0.{from}" t)
-  called calls (from + 1) upto t
+  w = web/admits calls limit (asked "10.0.{from}" t)
+  w >> called calls (from + 1) upto t
 
 # Three calls from one client at `t`, answering whether the third was let in.
 fn thrice calls t
-  web/admits calls limit (asked "192.0.2.1" t)
-  web/admits calls limit (asked "192.0.2.1" t)
-  web/admits calls limit (asked "192.0.2.1" t)
+  a = web/admits calls limit (asked "192.0.2.1" t)
+  b = a >> web/admits calls limit (asked "192.0.2.1" t)
+  b >> web/admits calls limit (asked "192.0.2.1" t)

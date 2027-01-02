@@ -22,24 +22,14 @@ fresh = """
 db = pg/connect "127.0.0.1" 54329 "postgres" "postgres" ""
 db2 = step/ran db [fresh]
 db3 = step/sure (models/migrated db2 "counted" migrations/all)
-counting/tried db3 "a visitor makes eve"
-db4 = db3
-counting/opened db4
-db5 = db4
-counting/missed db5 "a visitor counts"
-db6 = db5
-counting/missed (pg/asked_by db6 "bob") "bob counts"
-db7 = db6
-counting/missed (pg/asked_by db7 "ada") "ada counts"
-db8 = db7
-counting/missed (models/as_app db8) "the app counts"
-db9 = db8
-counting/cleared db9 "a visitor clears"
-db10 = db9
-counting/cleared (models/as_app db10) "the app clears"
-db11 = db10
-counting/untouched (models/as_app db11) "no change"
-db12 = db11
-counting/raced db12 8
-db13 = db12
+db4 = counting/tried db3 "a visitor makes eve" >> db3
+db5 = counting/opened db4 >> db4
+db6 = counting/missed db5 "a visitor counts" >> db5
+db7 = counting/missed (pg/asked_by db6 "bob") "bob counts" >> db6
+db8 = counting/missed (pg/asked_by db7 "ada") "ada counts" >> db7
+db9 = counting/missed (models/as_app db8) "the app counts" >> db8
+db10 = counting/cleared db9 "a visitor clears" >> db9
+db11 = counting/cleared (models/as_app db10) "the app clears" >> db10
+db12 = counting/untouched (models/as_app db11) "no change" >> db11
+db13 = counting/raced db12 8 >> db12
 step/told (counting/missed_in db13 "name; drop table accounts")

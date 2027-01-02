@@ -184,8 +184,8 @@ fn from_parts h body boundary
 # A file that could not be kept is the server's trouble, so the request is
 # answered 500 and the reason goes to standard error.
 fn formed _ f:refused
-  io/write_err "senro: an upload failed: {f}\n"
-  refused_with 500 "Internal Server Error"
+  err = refused_with 500 "Internal Server Error"
+  io/write_err "senro: an upload failed: {f}\n" >> err
 
 fn formed h pairs
   joined h (encoded_form pairs)

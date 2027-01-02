@@ -1,6 +1,7 @@
 import "../../../mail"
 import "../../step"
 import "./sink"
+import "std/list"
 import "std/text"
 
 # A message's text, dated and named so it reads the same on every run: its
@@ -35,17 +36,26 @@ long = mail/composed sender "ana@example.com" "hi" (text/pad_start "" 999 "x")
 
 insecure = "smtp+insecure://ana%40guestbook.test:s3cret@127.0.0.1"
 
-print (sink/shown (mail/text_at sink/plain at "spec"))
-print (sink/shown (mail/text_at wide at "spec"))
-print (sink/dated sink/plain 951782400000)
-print (sink/dated sink/plain 4107542399000)
-print (sink/encoding fits)
-print (sink/encoding long)
-step/sure (mail/sent_through "" (mail/text_at sink/plain at "spec") sink/plain)
-step/sure (sink/filed sink/plain)
-u = mail/url_for "/resets/a.b.c/edit"
-print u
-print (mail/refusal injected)
-print (mail/refusal nameless)
-sink/conversed insecure
-sink/conversed "smtp://127.0.0.1"
+plain_text = mail/text_at sink/plain at "spec"
+
+sent_stderr = (() -> step/sure (mail/sent_through "" plain_text sink/plain))
+
+shown_url = (() -> print (mail/url_for "/resets/a.b.c/edit"))
+
+steps = [
+  (() -> print (sink/shown (mail/text_at sink/plain at "spec")))
+  (() -> print (sink/shown (mail/text_at wide at "spec")))
+  (() -> print (sink/dated sink/plain 951782400000))
+  (() -> print (sink/dated sink/plain 4107542399000))
+  (() -> print (sink/encoding fits))
+  (() -> print (sink/encoding long))
+  sent_stderr
+  (() -> step/sure (sink/filed sink/plain))
+  shown_url
+  (() -> print (mail/refusal injected))
+  (() -> print (mail/refusal nameless))
+  (() -> sink/conversed insecure)
+  (() -> sink/conversed "smtp://127.0.0.1")
+]
+
+list/each steps (f -> f ())

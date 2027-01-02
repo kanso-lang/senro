@@ -1,6 +1,5 @@
 import "../../../pg"
 import "../../step"
-import "std/fiber"
 import "std/list"
 import "std/net"
 import "std/text"
@@ -16,7 +15,8 @@ fn asked_at l challenge
   paired l p challenge
 
 fn paired l p challenge
-  fiber/beside (() -> serve l challenge) (() -> joined p)
+  serve l challenge
+  joined p
 
 fn joined p
   answer = pg/connect "127.0.0.1" p "u" "d" "secret"
@@ -30,15 +30,13 @@ fn outcome _
 
 fn serve l challenge
   c = net/or_exit (net/accept l)
-  net/or_exit (net/read c)
-  asks c challenge
-  net/close_listener l
+  net/or_exit (net/read c) >> asks c challenge >> net/close_listener l
 
 fn asks c challenge
-  net/or_exit (net/write c (asking 10 "SCRAM-SHA-256"))
-  net/or_exit (net/read c)
-  net/or_exit (net/write c (asking 11 challenge))
-  net/close_conn c
+  w1 = net/or_exit (net/write c (asking 10 "SCRAM-SHA-256"))
+  r = w1 >> net/or_exit (net/read c)
+  w2 = r >> net/or_exit (net/write c (asking 11 challenge))
+  w2 >> net/close_conn c
 
 # An authentication request: its kind, its length, a method, and the rest.
 fn asking method rest

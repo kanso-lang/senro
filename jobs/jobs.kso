@@ -298,12 +298,10 @@ pub fn turned connect db queue table
   carried_on connect db said
 
 fn carried_on connect db f:pg/failure
-  told "the queue could not be read: {f}"
-  renewed connect db
+  told "the queue could not be read: {f}" >> renewed connect db
 
 fn carried_on _ db said
-  told said
-  db
+  told said >> db
 
 # A claim that fails has usually lost its connection, because Postgres
 # restarted or ended it. The worker closes the session and opens another,
@@ -311,9 +309,7 @@ fn carried_on _ db said
 # whose database restarted carries on with the jobs and the mail rather than
 # stopping for as long as the server runs (`spec/db/rejoined`).
 fn renewed connect db
-  pg/close db
-  time/sleep 1000
-  opened connect
+  pg/close db >> time/sleep 1000 >> opened connect
 
 # A session, however long it takes to get one.
 fn opened connect
@@ -321,8 +317,7 @@ fn opened connect
   open_or_again connect db
 
 fn open_or_again connect _:pg/failure
-  time/sleep 1000
-  opened connect
+  time/sleep 1000 >> opened connect
 
 fn open_or_again _ db
   db
@@ -341,16 +336,16 @@ fn started "migrate" _ _ _ served
 # A table with no performers has nothing to work, so no worker starts.
 fn started _ connect queue table served
   return served () if length (keys table) == 0
-  fiber/beside (() -> working connect queue table) served
+  working connect queue table
+  served ()
 
 fn working connect queue table
   db = prepared (opened connect)
   begun connect queue table db
 
 fn begun connect queue table f:pg/failure
-  told "the queue could not be made: {f}"
-  time/sleep 1000
-  working connect queue table
+  w = told "the queue could not be made: {f}"
+  w >> time/sleep 1000 >> working connect queue table
 
 fn begun connect queue table db
   worker connect db queue table

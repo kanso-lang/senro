@@ -37,10 +37,9 @@ fn font ()
 
 fn font_from c
   ask = "GET /fonts/tiny.woff2 HTTP/1.1\r\nhost: localhost\r\n\r\n"
-  step/sure (net/write c ask)
-  raw = step/sure (net/read_bytes c)
-  net/close_conn c
-  font_shown raw
+  w = step/sure (net/write c ask)
+  raw = w >> step/sure (net/read_bytes c)
+  raw >> net/close_conn c >> font_shown raw
 
 woff = step/bytes [119 79 70 50 0 255 254 16]
 

@@ -50,39 +50,53 @@ fn stand_in_matched d
   told "the stand-in, matched" (passwords/matches? "" d)
 
 fn fresh a b
-  told "two digests of one password differ" (a != b)
-  told "the first matches" (passwords/matches? "hunter2" a)
-  told "the second matches" (passwords/matches? "hunter2" b)
-  told "a wrong guess" (passwords/matches? "hunter3" a)
-  told "names its rounds" (text/starts_with? a "pbkdf2-sha256$20$")
+  steps = [
+    (() -> told "two digests of one password differ" (a != b))
+    (() -> told "the first matches" (passwords/matches? "hunter2" a))
+    (() -> told "the second matches" (passwords/matches? "hunter2" b))
+    (() -> told "a wrong guess" (passwords/matches? "hunter3" a))
+    (() -> told "names its rounds" (text/starts_with? a "pbkdf2-sha256$20$"))
+  ]
+  list/each steps (f -> f ())
 
-pub fn all ()
-  told "the RFC vector" (passwords/matches? "passwd" vector)
-  told "fifty rounds" (passwords/matches? "hunter2" fifty)
-  told "the vector, wrong" (passwords/matches? "passw0rd" vector)
-  told "a password kept as itself" (passwords/matches? "x" "x")
-  told "no rounds" (passwords/matches? "passwd" none_rounds)
-  told "rounds in words" (passwords/matches? "passwd" worded_rounds)
-  told "an empty digest" (passwords/matches? "passwd" empty)
+fn stand_in_checks ()
   d = passwords/stand_in ()
-  told "the stand-in" d
-  stand_in_matched d
+  told "the stand-in" d >> stand_in_matched d
+
+fn fresh_checks ()
   a = passwords/digested_at 20 "hunter2"
   b = passwords/digested_at 20 "hunter2"
   fresh a b
+
+fn env_check ()
   d2 = passwords/digested "hunter2"
   told "rounds from the environment" (text/split d2 "$")[2]
-  told "a reset token" token
-  told "the account it names" (tokens/id_of token)
-  told "good when made" (valid_at? token made)
-  told "good at its last moment" (valid_at? token (made + 900000))
-  told "stale a moment later" (valid_at? token (made + 900001))
-  told "after the password changes" (changed? token)
-  told "under another secret" (elsewhere? token)
-  told "naming another account" (valid_at? "8.{tail}" made)
-  told "with its expiry moved" (valid_at? (moved signature) made)
-  told "no token at all" (valid_at? "x" made)
-  told "the account no token names" (tokens/id_of "a.b.c")
+
+pub fn all ()
+  steps = [
+    (() -> told "the RFC vector" (passwords/matches? "passwd" vector))
+    (() -> told "fifty rounds" (passwords/matches? "hunter2" fifty))
+    (() -> told "the vector, wrong" (passwords/matches? "passw0rd" vector))
+    (() -> told "a password kept as itself" (passwords/matches? "x" "x"))
+    (() -> told "no rounds" (passwords/matches? "passwd" none_rounds))
+    (() -> told "rounds in words" (passwords/matches? "passwd" worded_rounds))
+    (() -> told "an empty digest" (passwords/matches? "passwd" empty))
+    &stand_in_checks
+    &fresh_checks
+    &env_check
+    (() -> told "a reset token" token)
+    (() -> told "the account it names" (tokens/id_of token))
+    (() -> told "good when made" (valid_at? token made))
+    (() -> told "good at its last moment" (valid_at? token (made + 900000)))
+    (() -> told "stale a moment later" (valid_at? token (made + 900001)))
+    (() -> told "after the password changes" (changed? token))
+    (() -> told "under another secret" (elsewhere? token))
+    (() -> told "naming another account" (valid_at? "8.{tail}" made))
+    (() -> told "with its expiry moved" (valid_at? (moved signature) made))
+    (() -> told "no token at all" (valid_at? "x" made))
+    (() -> told "the account no token names" (tokens/id_of "a.b.c"))
+  ]
+  list/each steps (f -> f ())
 
 fn changed? held
   tokens/valid? "reset" under held vector made

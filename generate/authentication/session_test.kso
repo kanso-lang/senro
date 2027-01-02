@@ -81,7 +81,7 @@ fn keyed v u
   key = { "counter":"0" "key_id":"k" "user_id":"{u.id}" "x":"x" "y":"y" }
   w = credential/create (models/as_app v.db) key
   n = web/then w (_ -> credential/count_of v.db "user_id" u.id)
-  status = begun_again v
+  status = n >> begun_again v
   [n status]
 
 # What the address is answered when it makes an account a day later.
@@ -111,7 +111,7 @@ fn split_run v queued
   early = list/to_list (list/drop queued 1)
   d = ran v early
   early_on = web/then d held
-  late = last_run v queued
+  late = early_on >> last_run v queued
   [early_on late]
 
 fn last_run v queued

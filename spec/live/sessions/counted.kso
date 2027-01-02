@@ -11,9 +11,7 @@ others = """
 pub fn held ()
   db = step/sure (pg/connect "127.0.0.1" 54329 "postgres" "postgres" "")
   r = pg/query db others []
-  pg/close db
-  r2 = step/sure r
-  first_cell r2
+  r >> pg/close db >> first_cell (step/sure r)
 
 fn first_cell r
   cell (list/first r.rows)

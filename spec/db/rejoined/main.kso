@@ -18,9 +18,9 @@ fresh = """
 """
 
 db = step/sure (pg/connect "127.0.0.1" 54329 "postgres" "postgres" "")
-step/sure (pg/run db fresh)
-pg/close db
-w = steps/connect ()
+r = step/sure (pg/run db fresh)
+c = r >> pg/close db
+w = c >> steps/connect ()
 w2 = step/sure (jobs/prepared w)
-db2 = steps/connect ()
+db2 = w2 >> steps/connect ()
 steps/worked w2 db2 performers

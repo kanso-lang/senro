@@ -16,5 +16,4 @@ pub fn moved none
 
 pub fn moved name
   db = step/sure (pg/connect "127.0.0.1" 54329 "postgres" "postgres" "")
-  step/sure (pg/query db earlier [name])
-  pg/close db
+  step/sure (pg/query db earlier [name]) >> pg/close db

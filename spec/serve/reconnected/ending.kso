@@ -12,8 +12,7 @@ fn ending f:pg/failure
 
 fn ending other
   r = pg/query other ended []
-  pg/close other
-  closed r
+  r >> pg/close other >> closed r
 
 fn closed f:pg/failure
   f

@@ -212,12 +212,11 @@ fn continued ()
   waited (step/sure (net/dial "127.0.0.1" 24410))
 
 fn waited c
-  step/sure (net/write c (text/join asking_lines "\r\n"))
-  first = step/sure (net/read c)
-  step/sure (net/write c body)
-  first2 = first
-  r = step/rest c
-  told_both first2 r
+  w1 = step/sure (net/write c (text/join asking_lines "\r\n"))
+  first = w1 >> step/sure (net/read c)
+  w2 = first >> step/sure (net/write c body)
+  r = w2 >> step/rest c
+  told_both first r
 
 fn told_both first r
   both_told first r

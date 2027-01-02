@@ -36,5 +36,5 @@ db4 = step/ran db3 [written]
 db5 = told/told db4 listed [] 1
 db6 = told/told db5 listed [] 3
 db7 = told/told db6 listed [] 4
-told/told db7 after ["1"] 2
-print "asked {text/join asked ","}: {text/join numbers " "}"
+db8 = told/told db7 after ["1"] 2
+db8 >> print "asked {text/join asked ","}: {text/join numbers " "}"

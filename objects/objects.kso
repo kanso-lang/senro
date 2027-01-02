@@ -74,8 +74,7 @@ fn sent c head body
   w = net/write c head
   w2 = then w (_ -> net/write c body)
   raw = then w2 (_ -> net/read c)
-  net/close_conn c
-  answered raw
+  raw >> net/close_conn c >> answered raw
 
 fn then f:net/failure _
   f

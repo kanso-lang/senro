@@ -18,5 +18,4 @@ made = models/made schema
 db = pg/connect "127.0.0.1" 54329 "postgres" "postgres" ""
 db2 = step/ran db [fresh made]
 db3 = step/sure (models/compared db2 schema)
-step/sure (models/compared db3 schema)
-print "the database agrees"
+step/sure (models/compared db3 schema) >> print "the database agrees"

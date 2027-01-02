@@ -4,12 +4,10 @@ import "../../step"
 import "./note"
 
 pub fn made db fields
-  step/sure (models/created "" db note/note_model fields)
-  db
+  step/sure (models/created "" db note/note_model fields) >> db
 
 pub fn changed db id fields
-  step/sure (models/updated "" db note/note_model "{id}" fields)
-  db
+  step/sure (models/updated "" db note/note_model "{id}" fields) >> db
 
 stamps = """
   select (created_at > '2020-01-01')::text as created,
@@ -20,5 +18,4 @@ stamps = """
 
 pub fn asked db label
   r = step/sure (pg/query db stamps [])
-  print "{label}: {r.rows}"
-  db
+  print "{label}: {r.rows}" >> db

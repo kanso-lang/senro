@@ -176,9 +176,7 @@ fn relayed f:os/failure
   declined "{f}"
 
 fn relayed r
-  io/write r.stdout
-  io/write_err r.stderr
-  os/exit r.status
+  io/write r.stdout >> io/write_err r.stderr >> os/exit r.status
 
 # The app's routes, from what `kanso derived` printed for it. An app that
 # does not compile says why, as it would to `kanso check`.
@@ -206,15 +204,13 @@ fn told db _ false
   pg/close db
 
 fn told db name true
-  io/write "senro: made the database `{name}`\n"
-  pg/close db
+  io/write "senro: made the database `{name}`\n" >> pg/close db
 
 fn told _ _ f:pg/failure
   declined "{f}"
 
 fn declined why
-  io/write_err "senro: {why}\n"
-  os/exit 2
+  io/write_err "senro: {why}\n" >> os/exit 2
 
 fn worded none
   ""

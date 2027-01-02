@@ -40,13 +40,11 @@ default_beat = 15000
 
 fn watching ()
   p = pool/make 1
-  pool/give p (audience [] [])
-  p
+  pool/give p (audience [] []) >> p
 
 fn fresh_seat ()
   mail = pool/make 1
-  pool/give mail []
-  belled mail
+  pool/give mail [] >> belled mail
 
 stream_head = "HTTP/1.1 200 OK\r\n{event_stream}\r\n{uncached}\r\n\r\n"
 
@@ -66,18 +64,17 @@ fn live c pages
 
 fn streamed c pages s
   w = net/write c stream_head
-  passed w c s
-  vacated pages s
+  passed w c s >> vacated pages s
 
 # `w` is what the last write to the page answered.
 fn passed _:net/failure _ _
   none
 
 fn passed _ c s
-  pool/take s.bell
-  held = pool/take s.mail
-  pool/give s.mail []
-  w = net/write c (text/join held "")
+  b = pool/take s.bell
+  held = b >> pool/take s.mail
+  g = held >> pool/give s.mail []
+  w = g >> net/write c (text/join held "")
   passed w c s
 
 # A seat that was sat in before may hold a line or two its last page never
@@ -95,8 +92,7 @@ fn placed pages a s
   sat pages (push a.listening s) (list/to_list (list/drop a.spare 1)) s
 
 fn sat pages listening spare s
-  pool/give pages (audience listening spare)
-  s
+  pool/give pages (audience listening spare) >> s
 
 fn vacated pages s
   a = pool/take pages
@@ -111,9 +107,7 @@ fn emptied a s
 # mail whether or not the page is reading.
 fn announced pages line
   a = pool/take pages
-  pool/give pages a
-  seats = a.listening
-  posted_to seats line
+  pool/give pages a >> posted_to a.listening line
 
 fn posted_to seats line
   list/each seats (s -> posted s line)
@@ -123,8 +117,7 @@ fn posted s line
   added s held line
 
 fn added s held line
-  pool/give s.mail (push held line)
-  rung s (length held)
+  pool/give s.mail (push held line) >> rung s (length held)
 
 # The bell is rung for the first line in an empty mail and no other, so it
 # never holds two marks and ringing it never waits.
@@ -139,17 +132,14 @@ fn rung _ _
 # miss what changed in between.
 fn relaying connect pages
   db = connect ()
-  heard_through db pages
-  time/sleep 1000
-  relaying connect pages
+  heard_through db pages >> time/sleep 1000 >> relaying connect pages
 
 fn heard_through f:pg/failure _
   relay_lost f
 
 fn heard_through db pages
   l = pg/listen db "senro"
-  relay_lost (relayed l pages)
-  pg/close db
+  relay_lost (relayed l pages) >> pg/close db
 
 fn relayed f:pg/failure _
   f
@@ -162,8 +152,8 @@ fn relayed_on f:pg/failure _
   f
 
 fn relayed_on n pages
-  announced pages "data: changed {n.payload}\n\n"
-  relayed n.listener pages
+  w = announced pages "data: changed {n.payload}\n\n"
+  w >> relayed n.listener pages
 
 fn relay_lost f
   io/write_err "senro: the live listener stopped: {f}\n"
@@ -174,9 +164,7 @@ fn beating pages
   kept_time pages (beat_of set)
 
 fn kept_time pages every
-  time/sleep every
-  announced pages ": beat\n\n"
-  kept_time pages every
+  time/sleep every >> announced pages ": beat\n\n" >> kept_time pages every
 
 fn beat_of none
   default_beat

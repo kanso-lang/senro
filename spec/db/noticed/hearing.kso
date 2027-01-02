@@ -13,13 +13,12 @@ twice = """
 
 pub fn both l
   other = connected ()
-  step/sure (pg/run other twice)
-  pg/close other
-  n = told_one l
+  w = step/sure (pg/run other twice)
+  c = w >> pg/close other
+  n = c >> told_one l
   n2 = told_one n.listener
   pg/close n2.listener
 
 fn told_one l
   n = step/sure (pg/notified l)
-  print n.payload
-  n
+  print n.payload >> n
